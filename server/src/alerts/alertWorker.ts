@@ -1,0 +1,126 @@
+import { env } from '../config/env.js';
+import { logger } from '../lib/logger.js';
+import { AlertModel, type IAlert } from './alerts.model.js';
+import { ConsoleAlertProvider } from './console.provider.js';
+import type { AlertProvider } from './provider.js';
+import { SesAlertProvider } from './ses.provider.js';
+import { SnsAlertProvider } from './sns.provider.js';
+
+const BACKOFF_MS = [5000, 15000, 45000, 45000, 45000];
+const MAX_ATTEMPTS = 5;
+
+export interface AlertProviders {
+  email: AlertProvider;
+  sms: AlertProvider;
+}
+
+export function createDefaultProviders(): AlertProviders {
+  if (env.ALERT_PROVIDER === 'aws') {
+    return {
+      email: new SesAlertProvider(),
+      sms: new SnsAlertProvider(),
+    };
+  }
+  const consoleProvider = new ConsoleAlertProvider();
+  return {
+    email: consoleProvider,
+    sms: consoleProvider,
+  };
+}
+
+let activeProviders: AlertProviders = createDefaultProviders();
+let intervalHandle: NodeJS.Timeout | null = null;
+
+export function setAlertProviders(providers: AlertProviders): void {
+  activeProviders = providers;
+}
+
+export async function processDueAlerts(now = new Date()): Promise<number> {
+  let processed = 0;
+
+  while (true) {
+    // Atomically claim a due alert by pushing nextAttemptAt into the future temporarily
+    const claimUntil = new Date(now.getTime() + 60_000);
+    const alert: IAlert | null = await AlertModel.findOneAndUpdate(
+      {
+        status: { $in: ['pending', 'retry'] },
+        nextAttemptAt: { $lte: now },
+      },
+      {
+        $set: { nextAttemptAt: claimUntil },
+      },
+      { sort: { nextAttemptAt: 1 }, new: true },
+    );
+
+    if (!alert) break;
+    processed++;
+
+    const provider = alert.channel === 'email' ? activeProviders.email : activeProviders.sms;
+    const nextAttemptNumber = alert.attempts + 1;
+
+    try {
+      const result = await provider.send({
+        channel: alert.channel,
+        to: alert.to,
+        subject: alert.subject,
+        body: alert.body,
+      });
+
+      await AlertModel.updateOne(
+        { _id: alert._id },
+        {
+          $set: {
+            status: 'sent',
+            attempts: nextAttemptNumber,
+            providerMessageId: result.id,
+            lastError: null,
+          },
+        },
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown provider error';
+      if (nextAttemptNumber >= MAX_ATTEMPTS) {
+        await AlertModel.updateOne(
+          { _id: alert._id },
+          {
+            $set: {
+              status: 'failed',
+              attempts: nextAttemptNumber,
+              lastError: message,
+            },
+          },
+        );
+        logger.error({ alertId: alert._id, err: message }, 'Alert permanently failed');
+      } else {
+        const delayMs = BACKOFF_MS[Math.min(nextAttemptNumber - 1, BACKOFF_MS.length - 1)];
+        await AlertModel.updateOne(
+          { _id: alert._id },
+          {
+            $set: {
+              status: 'retry',
+              attempts: nextAttemptNumber,
+              nextAttemptAt: new Date(now.getTime() + delayMs),
+              lastError: message,
+            },
+          },
+        );
+      }
+    }
+  }
+
+  return processed;
+}
+
+export function startAlertWorker(pollIntervalMs = 2000): void {
+  if (intervalHandle) return;
+  intervalHandle = setInterval(() => {
+    void processDueAlerts();
+  }, pollIntervalMs);
+}
+
+export function stopAlertWorker(): void {
+  if (intervalHandle) {
+    clearInterval(intervalHandle);
+    intervalHandle = null;
+  }
+}

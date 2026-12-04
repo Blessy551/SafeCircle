@@ -1,0 +1,133 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../services/api/api_client.dart';
+import '../../services/location/location_service.dart';
+import '../../services/outbox/outbox_service.dart';
+import '../../services/shake/shake_service.dart';
+import '../l10n/app_strings.dart';
+
+final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
+
+final outboxServiceProvider = Provider<OutboxService>((ref) {
+  return OutboxService(ref.watch(apiClientProvider));
+});
+
+final locationBatchServiceProvider = Provider<LocationBatchService>((ref) {
+  return LocationBatchService(ref.watch(outboxServiceProvider));
+});
+
+final shakeServiceProvider = Provider<ShakeService>((ref) => ShakeService());
+
+final highContrastProvider = StateProvider<bool>((ref) => false);
+final languageProvider = StateProvider<AppLanguage>((ref) => AppLanguage.en);
+
+final stringsProvider = Provider<AppStrings>((ref) {
+  return AppStrings(ref.watch(languageProvider));
+});
+
+class AuthState {
+  final bool loading;
+  final bool authenticated;
+  final Map<String, dynamic>? user;
+
+  const AuthState({
+    this.loading = true,
+    this.authenticated = false,
+    this.user,
+  });
+
+  AuthState copyWith({
+    bool? loading,
+    bool? authenticated,
+    Map<String, dynamic>? user,
+  }) {
+    return AuthState(
+      loading: loading ?? this.loading,
+      authenticated: authenticated ?? this.authenticated,
+      user: user ?? this.user,
+    );
+  }
+}
+
+class AuthNotifier extends StateNotifier<AuthState> {
+  final ApiClient _api;
+
+  AuthNotifier(this._api) : super(const AuthState());
+
+  Future<void> init() async {
+    await _api.loadTokens();
+    if (!_api.isAuthenticated) {
+      state = const AuthState(loading: false, authenticated: false);
+      return;
+    }
+    try {
+      final res = await _api.request('GET', '/me');
+      state = AuthState(
+        loading: false,
+        authenticated: true,
+        user: res['user'] as Map<String, dynamic>,
+      );
+    } catch (_) {
+      await _api.clearTokens();
+      state = const AuthState(loading: false, authenticated: false);
+    }
+  }
+
+  Future<void> login(String email, String password) async {
+    final res = await _api.request(
+      'POST',
+      '/auth/login',
+      body: {'email': email, 'password': password},
+      auth: false,
+    );
+    await _api.saveTokens(
+      res['accessToken'] as String,
+      res['refreshToken'] as String,
+    );
+    state = AuthState(
+      loading: false,
+      authenticated: true,
+      user: res['user'] as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> register(String name, String email, String phone, String password) async {
+    final res = await _api.request(
+      'POST',
+      '/auth/register',
+      body: {
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'password': password,
+      },
+      auth: false,
+    );
+    await _api.saveTokens(
+      res['accessToken'] as String,
+      res['refreshToken'] as String,
+    );
+    state = AuthState(
+      loading: false,
+      authenticated: true,
+      user: res['user'] as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> refreshMe() async {
+    final res = await _api.request('GET', '/me');
+    state = state.copyWith(user: res['user'] as Map<String, dynamic>);
+  }
+
+  Future<void> logout() async {
+    await _api.clearTokens();
+    state = const AuthState(loading: false, authenticated: false);
+  }
+}
+
+final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
+  return AuthNotifier(ref.watch(apiClientProvider));
+});
+
+final activeTripProvider = StateProvider<Map<String, dynamic>?>((ref) => null);
+final shakeSensitivityProvider = StateProvider<double>((ref) => 2.7);
+final duressPinProvider = StateProvider<String?>((ref) => null);

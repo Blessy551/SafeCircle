@@ -1,0 +1,190 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import '../../core/l10n/app_strings.dart';
+import '../../core/providers/app_providers.dart';
+import '../../core/theme/app_theme.dart';
+
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _duressCtrl = TextEditingController();
+  bool _shakeEnabled = true;
+  List<Map<String, dynamic>> _routes = [];
+  bool _loadingRoutes = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = ref.read(authProvider).user;
+    _shakeEnabled = (user?['shakeEnabled'] as bool?) ?? true;
+    _loadRoutes();
+  }
+
+  Future<void> _loadRoutes() async {
+    setState(() => _loadingRoutes = true);
+    try {
+      final api = ref.read(apiClientProvider);
+      final res = await api.request('GET', '/me/routes');
+      if (mounted) {
+        setState(() => _routes = List<Map<String, dynamic>>.from(res['routes'] as List));
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingRoutes = false);
+    }
+  }
+
+  Future<void> _saveSettings() async {
+    final api = ref.read(apiClientProvider);
+    final pin = _duressCtrl.text.trim();
+    await api.request('PUT', '/me', body: {
+      'shakeEnabled': _shakeEnabled,
+      if (pin.isNotEmpty) 'duressPin': pin,
+    });
+    if (pin.isNotEmpty) {
+      ref.read(duressPinProvider.notifier).state = pin;
+    }
+    await ref.read(authProvider.notifier).refreshMe();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Settings saved')),
+      );
+    }
+  }
+
+  Future<void> _deleteRoutes() async {
+    final api = ref.read(apiClientProvider);
+    await api.request('DELETE', '/me/routes');
+    await _loadRoutes();
+  }
+
+  @override
+  void dispose() {
+    _duressCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final highContrast = ref.watch(highContrastProvider);
+    final sensitivity = ref.watch(shakeSensitivityProvider);
+    final lang = ref.watch(languageProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: AppTheme.cardDecoration(highContrast: highContrast),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SwitchListTile(
+                    title: const Text('Shake to trigger SOS'),
+                    value: _shakeEnabled,
+                    onChanged: (v) => setState(() => _shakeEnabled = v),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Shake sensitivity (${sensitivity.toStringAsFixed(1)} g)'),
+                  Slider(
+                    value: sensitivity,
+                    min: 1.8,
+                    max: 4.0,
+                    divisions: 11,
+                    label: '${sensitivity.toStringAsFixed(1)} g',
+                    onChanged: (v) => ref.read(shakeSensitivityProvider.notifier).state = v,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _duressCtrl,
+                    obscureText: true,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Duress PIN (4 to 6 digits)',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton(
+                    onPressed: _saveSettings,
+                    child: const Text('Save safety settings'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: AppTheme.cardDecoration(highContrast: highContrast),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SwitchListTile(
+                    title: const Text('High contrast mode'),
+                    value: highContrast,
+                    onChanged: (v) => ref.read(highContrastProvider.notifier).state = v,
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<AppLanguage>(
+                    value: lang,
+                    decoration: const InputDecoration(labelText: 'Language'),
+                    items: AppLanguage.values
+                        .map((l) => DropdownMenuItem(
+                              value: l,
+                              child: Text(AppStrings.languageLabel(l)),
+                            ))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) ref.read(languageProvider.notifier).state = v;
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: AppTheme.cardDecoration(highContrast: highContrast),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Learned routes', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  if (_loadingRoutes)
+                    const Text('Loading learned routes...')
+                  else if (_routes.isEmpty)
+                    const Text('No learned routes yet.')
+                  else
+                    ..._routes.map((r) => ListTile(
+                          title: Text('${r['originCell']} to ${r['destCell']}'),
+                          subtitle: Text('Trips completed: ${r['tripCount']}'),
+                        )),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _routes.isEmpty ? null : _deleteRoutes,
+                    icon: const Icon(LucideIcons.trash2),
+                    label: const Text('Delete learned routes'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () => ref.read(authProvider.notifier).logout(),
+              icon: const Icon(LucideIcons.logOut),
+              label: const Text('Sign out'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

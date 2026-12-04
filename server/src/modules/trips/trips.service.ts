@@ -1,0 +1,306 @@
+import bcrypt from 'bcrypt';
+import mongoose from 'mongoose';
+import { rememberShareUrl } from '../../agents/dispatcherAgent.js';
+import { eventBus } from '../../agents/eventBus.js';
+import { env } from '../../config/env.js';
+import { AppError } from '../../lib/errors.js';
+import { randomToken, sha256 } from '../../lib/ids.js';
+import { emitToTrip } from '../../realtime/socket.js';
+import { scheduleTimer } from '../../timers/timerService.js';
+import { TimerModel } from '../../timers/timers.model.js';
+import { AlertModel } from '../../alerts/alerts.model.js';
+import { CheckinModel } from '../checkins/checkins.model.js';
+import { RiskEventModel } from '../checkins/riskEvents.model.js';
+import { CircleModel } from '../circles/circles.model.js';
+import { ContactModel } from '../contacts/contacts.model.js';
+import { LocationModel } from '../locations/locations.model.js';
+import { isUnusualHourForRoute, UNUSUAL_HOUR_CHECKIN_MS } from '../routes/routes.service.js';
+import { ResponderAckModel } from '../share/responderAck.model.js';
+import { ShareLinkModel } from '../share/share.model.js';
+import { SosEventModel } from '../sos/sosEvents.model.js';
+import { type ITrip, TripModel, type TripStatus } from './trips.model.js';
+
+const HOURS_12_MS = 12 * 60 * 60 * 1000;
+const HOURS_24_MS = 24 * 60 * 60 * 1000;
+
+export function getStatusLabel(status: TripStatus): string {
+  const labels: Record<TripStatus, string> = {
+    active: 'On trip',
+    checkin_due: 'Check-in due',
+    alert: 'Alert sent',
+    sos: 'SOS active',
+    arrived: 'Arrived safe',
+    cancelled: 'Cancelled',
+    expired: 'Expired',
+  };
+  return labels[status];
+}
+
+function assertObjectId(id: string, label: string): void {
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new AppError(400, 'INVALID_ID', `Invalid ${label} id.`);
+  }
+}
+
+export interface CreatedShareLinkInfo {
+  contactId: string;
+  contactName: string;
+  role: string;
+  token: string;
+  url: string;
+}
+
+export async function startTrip(
+  userId: string,
+  input: {
+    circleId: string;
+    buddyContactId?: string | null;
+    origin?: { lat: number; lng: number };
+    destination: { lat: number; lng: number; label: string };
+    expectedArrival: string;
+    pin?: string;
+  },
+): Promise<{ trip: ITrip; shareLinks: CreatedShareLinkInfo[] }> {
+  assertObjectId(input.circleId, 'circle');
+  const circle = await CircleModel.findOne({ _id: input.circleId, ownerId: userId });
+  if (!circle) {
+    throw new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');
+  }
+
+  const contacts = await ContactModel.find({ circleId: circle._id });
+  if (contacts.length === 0) {
+    throw new AppError(
+      400,
+      'NO_CONTACTS',
+      'Add at least one contact to your circle before starting a trip.',
+    );
+  }
+
+  if (input.buddyContactId) {
+    assertObjectId(input.buddyContactId, 'buddy contact');
+    const isMember = contacts.some((c) => String(c._id) === input.buddyContactId);
+    if (!isMember) {
+      throw new AppError(400, 'INVALID_BUDDY', 'Buddy must belong to the selected circle.');
+    }
+  }
+
+  const expectedArrival = new Date(input.expectedArrival);
+  const now = new Date();
+  let checkinWindowMs: number | null = null;
+  if (input.origin) {
+    const unusual = await isUnusualHourForRoute(
+      userId,
+      input.origin,
+      input.destination,
+      now,
+    );
+    if (unusual) {
+      checkinWindowMs = UNUSUAL_HOUR_CHECKIN_MS;
+    }
+  }
+
+  const trip = await TripModel.create({
+    userId,
+    circleId: circle._id,
+    buddyContactId: input.buddyContactId || null,
+    origin: input.origin ?? null,
+    destination: input.destination,
+    expectedArrival,
+    status: 'active',
+    startedAt: now,
+    checkinWindowMs,
+  });
+
+  const pinHash = input.pin ? await bcrypt.hash(input.pin, 10) : null;
+  const expiresAt = new Date(expectedArrival.getTime() + HOURS_12_MS);
+
+  const shareLinks: CreatedShareLinkInfo[] = [];
+  const linkDocs = contacts.map((contact) => {
+    const token = randomToken(24);
+    const url = `${env.WEB_BASE_URL}/t/${token}`;
+    rememberShareUrl(String(trip._id), String(contact._id), url);
+    shareLinks.push({
+      contactId: String(contact._id),
+      contactName: contact.name,
+      role: contact.role,
+      token,
+      url,
+    });
+    return {
+      tripId: trip._id,
+      contactId: contact._id,
+      tokenHash: sha256(token),
+      pinHash,
+      expiresAt,
+    };
+  });
+
+  await ShareLinkModel.insertMany(linkDocs);
+  await Promise.all([
+    scheduleTimer('eta_due', String(trip._id), expectedArrival),
+    scheduleTimer('trip_expire', String(trip._id), expiresAt),
+  ]);
+
+  return { trip, shareLinks };
+}
+
+export async function listTrips(userId: string): Promise<ITrip[]> {
+  return TripModel.find({ userId }).sort({ startedAt: -1 }).limit(50);
+}
+
+export async function getTrip(userId: string, tripId: string): Promise<ITrip> {
+  assertObjectId(tripId, 'trip');
+  const trip = await TripModel.findOne({ _id: tripId, userId });
+  if (!trip) {
+    throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
+  }
+  return trip;
+}
+
+export async function transitionTripStatus(params: {
+  tripId: string;
+  userId?: string;
+  from: TripStatus[];
+  to: TripStatus;
+  extraFilter?: Record<string, unknown>;
+  set?: Record<string, unknown>;
+  inc?: Record<string, number>;
+}): Promise<{ trip: ITrip; previousStatus: TripStatus }> {
+  assertObjectId(params.tripId, 'trip');
+  const existing = await TripModel.findOne({
+    _id: params.tripId,
+    ...(params.userId ? { userId: params.userId } : {}),
+  });
+  if (!existing) {
+    throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
+  }
+
+  const previousStatus = existing.status;
+  const filter: Record<string, unknown> = {
+    _id: params.tripId,
+    status: { $in: params.from },
+    ...(params.userId ? { userId: params.userId } : {}),
+    ...(params.extraFilter ?? {}),
+  };
+
+  const update: Record<string, unknown> = {
+    $set: {
+      status: params.to,
+      ...(params.set ?? {}),
+    },
+  };
+  if (params.inc) {
+    update.$inc = params.inc;
+  }
+
+  const updated = await TripModel.findOneAndUpdate(filter, update, { new: true });
+  if (!updated) {
+    throw new AppError(
+      409,
+      'INVALID_TRIP_TRANSITION',
+      `Cannot move trip from ${existing.status} to ${params.to}.`,
+    );
+  }
+
+  emitToTrip(String(updated._id), 'status', {
+    state: updated.status,
+    label: getStatusLabel(updated.status),
+    updatedAt: new Date().toISOString(),
+  });
+
+  return { trip: updated, previousStatus };
+}
+
+async function finalizeTripRetention(tripId: string, endedAt: Date): Promise<void> {
+  const deleteAt = new Date(endedAt.getTime() + HOURS_24_MS);
+  await Promise.all([
+    LocationModel.updateMany({ tripId }, { $set: { deleteAt } }),
+    ShareLinkModel.updateMany(
+      { tripId, expiresAt: { $gt: endedAt } },
+      { $set: { expiresAt: endedAt } },
+    ),
+  ]);
+}
+
+export async function arriveTrip(userId: string, tripId: string): Promise<ITrip> {
+  const endedAt = new Date();
+  const { trip, previousStatus } = await transitionTripStatus({
+    tripId,
+    userId,
+    from: ['active', 'checkin_due', 'alert', 'sos'],
+    to: 'arrived',
+    set: { endedAt, endedReason: 'arrived' },
+  });
+
+  await finalizeTripRetention(tripId, endedAt);
+
+  eventBus.emit('trip.arrived', {
+    tripId: String(trip._id),
+    userId: String(trip.userId),
+    previousStatus,
+  });
+  eventBus.emit('trip.ended', {
+    tripId: String(trip._id),
+    reason: 'arrived',
+  });
+
+  return trip;
+}
+
+export async function cancelTrip(userId: string, tripId: string): Promise<ITrip> {
+  const endedAt = new Date();
+  const { trip } = await transitionTripStatus({
+    tripId,
+    userId,
+    from: ['active', 'checkin_due'],
+    to: 'cancelled',
+    set: { endedAt, endedReason: 'cancelled' },
+  });
+
+  await finalizeTripRetention(tripId, endedAt);
+
+  eventBus.emit('trip.ended', {
+    tripId: String(trip._id),
+    reason: 'cancelled',
+  });
+
+  return trip;
+}
+
+export async function expireTrip(tripId: string): Promise<ITrip> {
+  const endedAt = new Date();
+  const { trip } = await transitionTripStatus({
+    tripId,
+    from: ['active'],
+    to: 'expired',
+    set: { endedAt, endedReason: 'expired' },
+  });
+
+  await finalizeTripRetention(tripId, endedAt);
+
+  eventBus.emit('trip.ended', {
+    tripId: String(trip._id),
+    reason: 'expired',
+  });
+
+  return trip;
+}
+
+export async function deleteTrip(userId: string, tripId: string): Promise<void> {
+  assertObjectId(tripId, 'trip');
+  const trip = await TripModel.findOneAndDelete({ _id: tripId, userId });
+  if (!trip) {
+    throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
+  }
+
+  await Promise.all([
+    LocationModel.deleteMany({ tripId: trip._id }),
+    ShareLinkModel.deleteMany({ tripId: trip._id }),
+    ResponderAckModel.deleteMany({ tripId: trip._id }),
+    CheckinModel.deleteMany({ tripId: trip._id }),
+    RiskEventModel.deleteMany({ tripId: trip._id }),
+    SosEventModel.deleteMany({ tripId: trip._id }),
+    AlertModel.deleteMany({ tripId: trip._id }),
+    TimerModel.deleteMany({ tripId: trip._id }),
+  ]);
+}

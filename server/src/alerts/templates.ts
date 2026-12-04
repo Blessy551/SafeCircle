@@ -1,0 +1,82 @@
+import type { AlertReason } from './alerts.model.js';
+
+export interface TemplateContext {
+  name: string;
+  time: string;
+  link: string;
+  locationLink: string;
+  summary?: string;
+}
+
+function clampSms(text: string): string {
+  return text.length <= 160 ? text : `${text.slice(0, 157)}...`;
+}
+
+export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string {
+  switch (reason) {
+    case 'sos':
+      return clampSms(
+        `SafeCircle: ${ctx.name} pressed SOS at ${ctx.time}. Live location: ${ctx.link} Please call them now.`,
+      );
+    case 'missed_checkin':
+      return clampSms(
+        `SafeCircle: ${ctx.name} has not confirmed arrival. Last seen ${ctx.time}. Live: ${ctx.link}`,
+      );
+    case 'buddy_nudge':
+      return clampSms(
+        `SafeCircle: ${ctx.name} missed a check-in at ${ctx.time}. Please check on them: ${ctx.link}`,
+      );
+    case 'all_clear':
+      return clampSms(`${ctx.name} has arrived safely. You no longer need to follow this trip.`);
+  }
+}
+
+export function renderEmailContent(
+  reason: AlertReason,
+  ctx: TemplateContext,
+): { subject: string; body: string } {
+  switch (reason) {
+    case 'sos':
+      return {
+        subject: `SafeCircle SOS: ${ctx.name} needs help`,
+        body: [
+          `SafeCircle: ${ctx.name} pressed SOS at ${ctx.time}.`,
+          ctx.summary ? `Summary: ${ctx.summary}` : null,
+          `Last known location: ${ctx.locationLink}`,
+          `Follow live trip: ${ctx.link}`,
+          'Please call them now.',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      };
+    case 'missed_checkin':
+      return {
+        subject: `SafeCircle Alert: ${ctx.name} has not confirmed arrival`,
+        body: [
+          `SafeCircle: ${ctx.name} has not confirmed arrival as of ${ctx.time}.`,
+          ctx.summary ? `Summary: ${ctx.summary}` : null,
+          `Last known location: ${ctx.locationLink}`,
+          `Follow live trip: ${ctx.link}`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      };
+    case 'buddy_nudge':
+      return {
+        subject: `SafeCircle Check-in: Please check on ${ctx.name}`,
+        body: [
+          `SafeCircle: ${ctx.name} missed a check-in at ${ctx.time}.`,
+          ctx.summary ? `Summary: ${ctx.summary}` : null,
+          `Last known location: ${ctx.locationLink}`,
+          `Follow live trip: ${ctx.link}`,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      };
+    case 'all_clear':
+      return {
+        subject: `SafeCircle All-Clear: ${ctx.name} arrived safely`,
+        body: `${ctx.name} has arrived safely. You no longer need to follow this trip.`,
+      };
+  }
+}

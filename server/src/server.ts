@@ -1,0 +1,31 @@
+import http from 'node:http';
+import mongoose from 'mongoose';
+import { registerAgents } from './agents/index.js';
+import { startAlertWorker } from './alerts/alertWorker.js';
+import { createApp } from './app.js';
+import { env } from './config/env.js';
+import { logger } from './lib/logger.js';
+import { initSocket } from './realtime/socket.js';
+import { startTimerWorker } from './timers/worker.js';
+
+async function main(): Promise<void> {
+  await mongoose.connect(env.MONGO_URI);
+  logger.info('Connected to MongoDB');
+
+  registerAgents();
+  await startTimerWorker();
+  startAlertWorker();
+
+  const app = createApp();
+  const server = http.createServer(app);
+  initSocket(server);
+
+  server.listen(env.PORT, () => {
+    logger.info({ port: env.PORT }, 'SafeCircle server listening');
+  });
+}
+
+main().catch((err) => {
+  logger.error({ err }, 'Failed to start server');
+  process.exit(1);
+});
