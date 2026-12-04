@@ -1,0 +1,69 @@
+import mongoose, { type Document, Schema, type Types } from 'mongoose';
+
+export type TripStatus =
+  | 'active'
+  | 'checkin_due'
+  | 'alert'
+  | 'sos'
+  | 'arrived'
+  | 'cancelled'
+  | 'expired';
+
+export interface ITrip extends Document {
+  userId: Types.ObjectId;
+  circleId: Types.ObjectId;
+  buddyContactId?: Types.ObjectId | null;
+  origin?: { lat: number; lng: number } | null;
+  destination: {
+    lat: number;
+    lng: number;
+    label: string;
+  };
+  expectedArrival: Date;
+  extensions: number;
+  status: TripStatus;
+  startedAt: Date;
+  endedAt?: Date | null;
+  endedReason?: string | null;
+  checkinWindowMs?: number | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const tripSchema = new Schema<ITrip>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    circleId: { type: Schema.Types.ObjectId, ref: 'Circle', required: true },
+    buddyContactId: { type: Schema.Types.ObjectId, ref: 'Contact', default: null },
+    origin: {
+      type: {
+        lat: { type: Number, required: true },
+        lng: { type: Number, required: true },
+      },
+      default: null,
+      _id: false,
+    },
+    destination: {
+      lat: { type: Number, required: true },
+      lng: { type: Number, required: true },
+      label: { type: String, required: true, trim: true },
+    },
+    expectedArrival: { type: Date, required: true },
+    extensions: { type: Number, default: 0 },
+    status: {
+      type: String,
+      enum: ['active', 'checkin_due', 'alert', 'sos', 'arrived', 'cancelled', 'expired'],
+      default: 'active',
+      required: true,
+    },
+    startedAt: { type: Date, default: () => new Date(), required: true },
+    endedAt: { type: Date, default: null },
+    endedReason: { type: String, default: null },
+    checkinWindowMs: { type: Number, default: null },
+  },
+  { timestamps: true },
+);
+
+tripSchema.index({ userId: 1, status: 1 });
+
+export const TripModel = mongoose.model<ITrip>('Trip', tripSchema);

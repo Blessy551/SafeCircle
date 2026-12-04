@@ -1,0 +1,85 @@
+import mongoose from 'mongoose';
+import { eventBus } from '../../agents/eventBus.js';
+import { AppError } from '../../lib/errors.js';
+import { emitToTrip } from '../../realtime/socket.js';
+import { TripModel } from '../trips/trips.model.js';
+import { LocationModel } from './locations.model.js';
+
+export interface LocationPointInput {
+  pointId: string;
+  lat: number;
+  lng: number;
+  accuracy: number;
+  ts: string;
+}
+
+export async function recordLocations(
+  userId: string,
+  tripId: string,
+  points: LocationPointInput[],
+): Promise<{ inserted: number; total: number }> {
+  if (!mongoose.Types.ObjectId.isValid(tripId)) {
+    throw new AppError(400, 'INVALID_ID', 'Invalid trip id.');
+  }
+
+  const trip = await TripModel.findOne({ _id: tripId, userId });
+  if (!trip) {
+    throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
+  }
+  if (trip.status === 'arrived' || trip.status === 'cancelled' || trip.status === 'expired') {
+    throw new AppError(409, 'TRIP_ENDED', 'Cannot add locations after a trip has ended.');
+  }
+
+  const sorted = [...points].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+
+  const ops = sorted.map((p) => ({
+    updateOne: {
+      filter: { tripId: trip._id, pointId: p.pointId },
+      update: {
+        $setOnInsert: {
+          tripId: trip._id,
+          pointId: p.pointId,
+          lat: p.lat,
+          lng: p.lng,
+          accuracy: p.accuracy,
+          ts: new Date(p.ts),
+          deleteAt: null,
+        },
+      },
+      upsert: true,
+    },
+  }));
+
+  const bulkResult = await LocationModel.bulkWrite(ops, { ordered: false });
+  const inserted = bulkResult.upsertedCount ?? 0;
+
+  if (!trip.origin && sorted.length > 0) {
+    await TripModel.updateOne(
+      { _id: trip._id, origin: null },
+      { $set: { origin: { lat: sorted[0].lat, lng: sorted[0].lng } } },
+    );
+  }
+
+  if (inserted > 0) {
+    const latest = sorted[sorted.length - 1];
+    emitToTrip(String(trip._id), 'location', {
+      lat: latest.lat,
+      lng: latest.lng,
+      accuracy: latest.accuracy,
+      ts: latest.ts,
+    });
+
+    eventBus.emit('location.received', {
+      tripId: String(trip._id),
+      points: sorted.map((p) => ({
+        pointId: p.pointId,
+        lat: p.lat,
+        lng: p.lng,
+        accuracy: p.accuracy,
+        ts: new Date(p.ts),
+      })),
+    });
+  }
+
+  return { inserted, total: sorted.length };
+}

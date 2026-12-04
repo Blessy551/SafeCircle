@@ -1,0 +1,517 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { io, type Socket } from 'socket.io-client';
+import {
+  CircleMarker,
+  MapContainer,
+  Polyline,
+  TileLayer,
+  Tooltip,
+  useMap,
+} from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Lock,
+  MapPin,
+  Navigation,
+  RefreshCw,
+  Shield,
+} from 'lucide-react';
+
+interface ShareViewData {
+  trip: {
+    id: string;
+    userName: string;
+    status: 'active' | 'checkin_due' | 'alert' | 'sos' | 'arrived' | 'cancelled' | 'expired';
+    statusLabel: string;
+    destination: { lat: number; lng: number; label: string };
+    expectedArrival: string;
+    startedAt: string;
+    updatedAt: string;
+  };
+  lastLocation: {
+    lat: number;
+    lng: number;
+    accuracy: number;
+    ts: string;
+  } | null;
+  route: Array<{ lat: number; lng: number; ts: string }>;
+  acks: Array<{ contactId: string; contactName: string; at: string }>;
+  role: 'watcher' | 'responder';
+  contactName: string;
+  lastOpenedAt: string;
+}
+
+type ScreenState =
+  | { kind: 'loading' }
+  | { kind: 'pin'; message: string; locked: boolean }
+  | { kind: 'expired'; message: string }
+  | { kind: 'revoked'; message: string }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready'; data: ShareViewData };
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL ?? '';
+
+function formatRelativeTime(iso: string): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
+  if (diffSec < 10) return 'just now';
+  if (diffSec < 60) return `${diffSec} seconds ago`;
+  const mins = Math.floor(diffSec / 60);
+  if (mins === 1) return '1 minute ago';
+  if (mins < 60) return `${mins} minutes ago`;
+  const hrs = Math.floor(mins / 60);
+  return hrs === 1 ? '1 hour ago' : `${hrs} hours ago`;
+}
+
+function RecenterMap({ lat, lng }: { lat: number; lng: number }) {
+  const map = useMap();
+  useEffect(() => {
+    map.setView([lat, lng], map.getZoom());
+  }, [lat, lng, map]);
+  return null;
+}
+
+export function CircleView() {
+  const { token = '' } = useParams();
+  const [pin, setPin] = useState('');
+  const [submittedPin, setSubmittedPin] = useState('');
+  const [screen, setScreen] = useState<ScreenState>({ kind: 'loading' });
+  const [ackSending, setAckSending] = useState(false);
+  const [ackConfirmed, setAckConfirmed] = useState(false);
+  const [socketConnected, setSocketConnected] = useState(false);
+  const socketRef = useRef<Socket | null>(null);
+
+  const fetchShareView = useCallback(
+    async (pinValue: string) => {
+      try {
+        const headers: Record<string, string> = {};
+        if (pinValue) {
+          headers['x-share-pin'] = pinValue;
+        }
+        const res = await fetch(`${API_BASE}/share/${encodeURIComponent(token)}`, {
+          headers,
+        });
+        const body = await res.json();
+
+        if (res.ok) {
+          setScreen({ kind: 'ready', data: body as ShareViewData });
+          return;
+        }
+
+        const code = body?.error?.code as string | undefined;
+        const message =
+          (body?.error?.message as string | undefined) ?? 'Unable to load this trip.';
+
+        if (code === 'PIN_REQUIRED' || code === 'INVALID_PIN') {
+          setScreen({ kind: 'pin', message, locked: false });
+        } else if (code === 'PIN_LOCKED') {
+          setScreen({ kind: 'pin', message, locked: true });
+        } else if (code === 'LINK_EXPIRED') {
+          setScreen({ kind: 'expired', message });
+        } else if (code === 'LINK_REVOKED') {
+          setScreen({ kind: 'revoked', message });
+        } else {
+          setScreen({ kind: 'error', message });
+        }
+      } catch {
+        setScreen({
+          kind: 'error',
+          message: 'Unable to reach SafeCircle. Check your internet connection and try again.',
+        });
+      }
+    },
+    [token],
+  );
+
+  useEffect(() => {
+    void fetchShareView(submittedPin);
+  }, [fetchShareView, submittedPin]);
+
+  // Socket.IO live updates + 10s polling fallback
+  useEffect(() => {
+    if (screen.kind !== 'ready') return;
+
+    const socket = io(SOCKET_URL || undefined, {
+      transports: ['websocket', 'polling'],
+    });
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      setSocketConnected(true);
+      socket.emit('join_trip', { shareToken: token });
+    });
+
+    socket.on('disconnect', () => {
+      setSocketConnected(false);
+    });
+
+    socket.on(
+      'location',
+      (loc: { lat: number; lng: number; accuracy: number; ts: string }) => {
+        setScreen((prev) => {
+          if (prev.kind !== 'ready') return prev;
+          return {
+            kind: 'ready',
+            data: {
+              ...prev.data,
+              lastLocation: loc,
+              route: [...prev.data.route, { lat: loc.lat, lng: loc.lng, ts: loc.ts }],
+              trip: { ...prev.data.trip, updatedAt: loc.ts },
+            },
+          };
+        });
+      },
+    );
+
+    socket.on(
+      'status',
+      (st: { state: ShareViewData['trip']['status']; label: string; updatedAt: string }) => {
+        if (st.state === 'arrived' || st.state === 'cancelled' || st.state === 'expired') {
+          setScreen({
+            kind: 'expired',
+            message: 'This trip has ended. Thank you for following along.',
+          });
+          return;
+        }
+        setScreen((prev) => {
+          if (prev.kind !== 'ready') return prev;
+          return {
+            kind: 'ready',
+            data: {
+              ...prev.data,
+              trip: {
+                ...prev.data.trip,
+                status: st.state,
+                statusLabel: st.label,
+                updatedAt: st.updatedAt,
+              },
+            },
+          };
+        });
+      },
+    );
+
+    socket.on('ack', (ack: { contactName: string; at: string }) => {
+      setScreen((prev) => {
+        if (prev.kind !== 'ready') return prev;
+        const exists = prev.data.acks.some((a) => a.contactName === ack.contactName);
+        const nextAcks = exists
+          ? prev.data.acks.map((a) =>
+              a.contactName === ack.contactName ? { ...a, at: ack.at } : a,
+            )
+          : [{ contactId: ack.contactName, contactName: ack.contactName, at: ack.at }, ...prev.data.acks];
+        return {
+          kind: 'ready',
+          data: { ...prev.data, acks: nextAcks },
+        };
+      });
+    });
+
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+      setSocketConnected(false);
+    };
+  }, [screen.kind, token]);
+
+  // 10s polling fallback when socket is down
+  useEffect(() => {
+    if (screen.kind !== 'ready' || socketConnected) return;
+    const id = setInterval(() => {
+      void fetchShareView(submittedPin);
+    }, 10_000);
+    return () => clearInterval(id);
+  }, [screen.kind, socketConnected, fetchShareView, submittedPin]);
+
+  async function handlePinSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmittedPin(pin.trim());
+  }
+
+  async function handleResponderAck() {
+    setAckSending(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (submittedPin) headers['x-share-pin'] = submittedPin;
+      const res = await fetch(`${API_BASE}/share/${encodeURIComponent(token)}/ack`, {
+        method: 'POST',
+        headers,
+      });
+      if (res.ok) {
+        setAckConfirmed(true);
+        await fetchShareView(submittedPin);
+      }
+    } finally {
+      setAckSending(false);
+    }
+  }
+
+  return (
+    <div className="sc-page">
+      <header className="sc-appbar">
+        <div className="sc-brand">
+          <Shield size={24} aria-hidden="true" />
+          <span>SafeCircle</span>
+        </div>
+        {screen.kind === 'ready' && (
+          <span
+            className={`sc-status-pill ${
+              screen.data.trip.status === 'sos'
+                ? 'sc-status-pill--sos'
+                : screen.data.trip.status === 'arrived'
+                  ? 'sc-status-pill--safe'
+                  : ''
+            }`}
+            aria-live="polite"
+          >
+            {screen.data.trip.statusLabel}
+          </span>
+        )}
+      </header>
+
+      <main className="sc-main">
+        {screen.kind === 'loading' && (
+          <section className="sc-card" aria-live="polite">
+            <p>Loading trip details...</p>
+          </section>
+        )}
+
+        {screen.kind === 'pin' && (
+          <section className="sc-card">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+              <Lock size={24} aria-hidden="true" />
+              <h1>Enter trip PIN</h1>
+            </div>
+            <p className="sc-muted" role="alert">
+              {screen.message}
+            </p>
+            <form onSubmit={handlePinSubmit} style={{ display: 'grid', gap: 14, marginTop: 12 }}>
+              <div>
+                <label className="sc-label" htmlFor="share-pin-input">
+                  4 to 6 digit PIN
+                </label>
+                <input
+                  id="share-pin-input"
+                  className="sc-input"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  disabled={screen.locked}
+                  required
+                />
+              </div>
+              <button type="submit" className="sc-btn" disabled={screen.locked || !pin.trim()}>
+                Unlock trip view
+              </button>
+            </form>
+          </section>
+        )}
+
+        {(screen.kind === 'expired' || screen.kind === 'revoked') && (
+          <section className="sc-card sc-card--safe">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <CheckCircle2 size={26} aria-hidden="true" />
+              <h1>{screen.kind === 'revoked' ? 'Link revoked' : 'Trip ended'}</h1>
+            </div>
+            <p style={{ fontSize: 18, margin: 0 }}>{screen.message}</p>
+          </section>
+        )}
+
+        {screen.kind === 'error' && (
+          <section className="sc-card" role="alert">
+            <h1>Could not load trip</h1>
+            <p>{screen.message}</p>
+            <button
+              type="button"
+              className="sc-btn"
+              onClick={() => void fetchShareView(submittedPin)}
+            >
+              <RefreshCw size={20} aria-hidden="true" />
+              Try again
+            </button>
+          </section>
+        )}
+
+        {screen.kind === 'ready' && (
+          <>
+            {screen.data.trip.status === 'sos' && (
+              <div className="sc-banner-sos" role="alert" aria-live="assertive">
+                <AlertTriangle size={28} aria-hidden="true" />
+                <div>
+                  <div>SOS active: {screen.data.trip.userName} needs help right now.</div>
+                  <div style={{ fontSize: 16, fontWeight: 400, marginTop: 4 }}>
+                    Please call them immediately or coordinate with other responders.
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {screen.data.trip.status === 'alert' && (
+              <div className="sc-banner-alert" role="alert" aria-live="assertive">
+                <AlertTriangle size={26} aria-hidden="true" />
+                <div>
+                  <div>Alert sent: {screen.data.trip.userName} missed a safety check-in.</div>
+                  <div style={{ fontSize: 16, fontWeight: 400, marginTop: 4 }}>
+                    Please call or message them to confirm they are safe.
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <section className="sc-card">
+              <h1 style={{ fontSize: 22, marginBottom: 6 }}>
+                Following {screen.data.trip.userName}
+              </h1>
+              <p style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <MapPin size={18} aria-hidden="true" />
+                <span>Destination: {screen.data.trip.destination.label}</span>
+              </p>
+              <p className="sc-muted" style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Clock size={18} aria-hidden="true" />
+                <span>
+                  Status: {screen.data.trip.statusLabel}
+                  {screen.data.lastLocation
+                    ? ` | Last update ${formatRelativeTime(screen.data.lastLocation.ts)}`
+                    : ' | Waiting for first location update'}
+                </span>
+              </p>
+              <p className="sc-muted" style={{ margin: '4px 0', fontSize: 14 }}>
+                Last opened: {formatRelativeTime(screen.data.lastOpenedAt)}
+              </p>
+            </section>
+
+            <section aria-label="Live trip map">
+              <div className="sc-map-wrap">
+                {(() => {
+                  const centerLat =
+                    screen.data.lastLocation?.lat ?? screen.data.trip.destination.lat;
+                  const centerLng =
+                    screen.data.lastLocation?.lng ?? screen.data.trip.destination.lng;
+                  const polylinePositions = screen.data.route.map(
+                    (pt) => [pt.lat, pt.lng] as [number, number],
+                  );
+                  return (
+                    <MapContainer
+                      center={[centerLat, centerLng]}
+                      zoom={15}
+                      style={{ width: '100%', height: '100%' }}
+                    >
+                      <TileLayer
+                        attribution="&copy; OpenStreetMap contributors"
+                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                      />
+                      <RecenterMap lat={centerLat} lng={centerLng} />
+                      {polylinePositions.length > 1 && (
+                        <Polyline
+                          positions={polylinePositions}
+                          pathOptions={{ color: '#3E2A1A', weight: 4 }}
+                        />
+                      )}
+                      <CircleMarker
+                        center={[
+                          screen.data.trip.destination.lat,
+                          screen.data.trip.destination.lng,
+                        ]}
+                        radius={10}
+                        pathOptions={{
+                          color: '#1F5130',
+                          fillColor: '#BFE3B4',
+                          fillOpacity: 0.9,
+                          weight: 3,
+                        }}
+                      >
+                        <Tooltip permanent direction="top">
+                          Destination: {screen.data.trip.destination.label}
+                        </Tooltip>
+                      </CircleMarker>
+                      {screen.data.lastLocation && (
+                        <>
+                          <CircleMarker
+                            center={[
+                              screen.data.lastLocation.lat,
+                              screen.data.lastLocation.lng,
+                            ]}
+                            radius={14}
+                            pathOptions={{
+                              color: '#3E2A1A',
+                              fillColor: '#FFE066',
+                              fillOpacity: 0.5,
+                              weight: 2,
+                            }}
+                          />
+                          <CircleMarker
+                            center={[
+                              screen.data.lastLocation.lat,
+                              screen.data.lastLocation.lng,
+                            ]}
+                            radius={7}
+                            pathOptions={{
+                              color: '#3E2A1A',
+                              fillColor:
+                                screen.data.trip.status === 'sos' ? '#B3261E' : '#FFE066',
+                              fillOpacity: 1,
+                              weight: 2,
+                            }}
+                          >
+                            <Tooltip direction="top">
+                              {screen.data.trip.userName}
+                            </Tooltip>
+                          </CircleMarker>
+                        </>
+                      )}
+                    </MapContainer>
+                  );
+                })()}
+              </div>
+              <p className="sc-muted" style={{ fontSize: 14, marginTop: 8 }}>
+                {screen.data.lastLocation
+                  ? `Map text summary: ${screen.data.trip.userName} is at coordinates ${screen.data.lastLocation.lat.toFixed(4)}, ${screen.data.lastLocation.lng.toFixed(4)}, heading to ${screen.data.trip.destination.label}.`
+                  : `Map text summary: Destination is ${screen.data.trip.destination.label}. Waiting for GPS location.`}
+              </p>
+            </section>
+
+            {screen.data.role === 'responder' && (
+              <section className="sc-card">
+                <button
+                  type="button"
+                  className="sc-btn sc-btn--safe"
+                  style={{ width: '100%' }}
+                  onClick={handleResponderAck}
+                  disabled={ackSending}
+                >
+                  <Navigation size={20} aria-hidden="true" />
+                  {ackSending
+                    ? 'Sending confirmation...'
+                    : ackConfirmed
+                      ? 'Confirmed: I am on my way'
+                      : 'I am on my way'}
+                </button>
+              </section>
+            )}
+
+            {screen.data.acks.length > 0 && (
+              <section className="sc-card sc-card--safe" aria-live="polite">
+                <h2 style={{ fontSize: 18, marginBottom: 8, color: 'var(--forest)' }}>
+                  Responder updates
+                </h2>
+                <ul style={{ margin: 0, paddingLeft: 20 }}>
+                  {screen.data.acks.map((ack) => (
+                    <li key={ack.contactId}>
+                      {ack.contactName} is on the way ({formatRelativeTime(ack.at)})
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

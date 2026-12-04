@@ -1,0 +1,214 @@
+:root {
+  --butter: #FFE066;
+  --butter-light: #FFF8D6;
+  --sand: #F3E3CC;
+  --light-brown: #96683F;
+  --light-green: #BFE3B4;
+  --forest: #1F5130;
+  --deep-brown: #3E2A1A;
+  --mid-brown: #6B4A2F;
+  --sos-red: #B3261E;
+
+  --radius-card: 20px;
+  --radius-pill: 9999px;
+  --shadow-offset: 3px 3px 0 var(--light-brown);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--butter-light);
+  color: var(--deep-brown);
+  font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  margin: 0;
+  color: var(--deep-brown);
+}
+
+button,
+input,
+a {
+  font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--deep-brown);
+  outline-offset: 2px;
+}
+
+.sc-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.sc-appbar {
+  background-color: var(--butter);
+  border-bottom: 2px solid var(--deep-brown);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sc-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--deep-brown);
+}
+
+.sc-main {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sc-card {
+  background-color: var(--sand);
+  border: 2px solid var(--deep-brown);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-offset);
+  padding: 16px;
+}
+
+.sc-card--safe {
+  background-color: var(--light-green);
+  color: var(--forest);
+}
+
+.sc-banner-sos {
+  background-color: var(--sos-red);
+  color: #ffffff;
+  border: 2px solid var(--deep-brown);
+  border-radius: var(--radius-card);
+  padding: 16px;
+  font-size: 20px;
+  font-weight: 700;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sc-banner-alert {
+  background-color: var(--butter);
+  color: var(--deep-brown);
+  border: 2px solid var(--deep-brown);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-offset);
+  padding: 16px;
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 22px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--deep-brown);
+  box-shadow: var(--shadow-offset);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--deep-brown);
+  background-color: var(--butter);
+}
+
+.sc-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sc-btn--secondary {
+  background-color: var(--sand);
+}
+
+.sc-btn--safe {
+  background-color: var(--light-green);
+  color: var(--forest);
+}
+
+.sc-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--deep-brown);
+  background-color: #ffffff;
+  color: var(--deep-brown);
+  font-size: 18px;
+}
+
+.sc-label {
+  display: block;
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--deep-brown);
+}
+
+.sc-muted {
+  color: var(--mid-brown);
+}
+
+.sc-map-wrap {
+  border: 2px solid var(--deep-brown);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  box-shadow: var(--shadow-offset);
+  height: 320px;
+  background-color: var(--sand);
+}
+
+.sc-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--deep-brown);
+  font-size: 16px;
+  font-weight: 700;
+  background-color: var(--butter);
+  color: var(--deep-brown);
+}
+
+.sc-status-pill--safe {
+  background-color: var(--light-green);
+  color: var(--forest);
+}
+
+.sc-status-pill--sos {
+  background-color: var(--sos-red);
+  color: #ffffff;
+}

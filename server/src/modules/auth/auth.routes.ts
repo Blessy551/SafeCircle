@@ -1,0 +1,66 @@
+import { Router } from 'express';
+import { type AuthRequest, requireAuth } from './auth.middleware.js';
+import { loginSchema, refreshSchema, registerSchema, updateMeSchema } from './auth.schema.js';
+import * as authService from './auth.service.js';
+
+export const authRouter = Router();
+export const meRouter = Router();
+
+authRouter.post('/register', async (req, res, next) => {
+  try {
+    const data = registerSchema.parse(req.body);
+    const result = await authService.register(data);
+    res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/login', async (req, res, next) => {
+  try {
+    const data = loginSchema.parse(req.body);
+    const result = await authService.login(data);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/refresh', async (req, res, next) => {
+  try {
+    const { refreshToken } = refreshSchema.parse(req.body);
+    const result = await authService.refreshTokens(refreshToken);
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/logout', async (req, res, next) => {
+  try {
+    const { refreshToken } = refreshSchema.parse(req.body);
+    await authService.logout(refreshToken);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+meRouter.get('/', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const user = await authService.getMe(req.userId!);
+    res.json({ user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+meRouter.put('/', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const data = updateMeSchema.parse(req.body);
+    const user = await authService.updateMe(req.userId!, data);
+    res.json({ user });
+  } catch (err) {
+    next(err);
+  }
+});
