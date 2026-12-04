@@ -13,6 +13,8 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16).default('dev-refresh-secret-change-me-32-chars'),
   APP_BASE_URL: z.string().url().default('http://localhost:4000'),
   WEB_BASE_URL: z.string().url().default('http://localhost:5173'),
+  // Extra browser origins allowed by CORS, comma separated (e.g. the deployed Flutter website).
+  CORS_ORIGINS: z.string().default(''),
   ALERT_PROVIDER: z.enum(['console', 'aws']).default('console'),
   AWS_REGION: z.string().default('ap-south-1'),
   SES_FROM: z.string().default('alerts@safecircle.local'),

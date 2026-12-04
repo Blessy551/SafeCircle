@@ -1,10 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../core/config/app_config.dart';
 import '../../core/providers/app_providers.dart';
@@ -48,11 +49,15 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     _socket = socket;
     socket.connect();
     socket.onConnect((_) {
-      socket.emit('join_trip', {'tripId': tripId});
+      socket.emit('join_trip', {
+        'tripId': tripId,
+        'token': ref.read(apiClientProvider).accessToken,
+      });
     });
     socket.on('status', (data) {
       if (!mounted) return;
       final map = data as Map<dynamic, dynamic>;
+      ref.read(checkinDueProvider.notifier).state = map['state'] == 'checkin_due';
       setState(() => _statusLabel = (map['label'] as String?) ?? _statusLabel);
     });
     socket.on('ack', (data) {
@@ -159,6 +164,32 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (kIsWeb) ...[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: AppTheme.cardDecoration(
+                    highContrast: highContrast,
+                    color: AppTokens.butter,
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(LucideIcons.smartphone, color: AppTokens.deepBrown),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Keep this page open and your screen on so your circle can follow you.',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: AppTokens.deepBrown,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: AppTheme.cardDecoration(highContrast: highContrast),

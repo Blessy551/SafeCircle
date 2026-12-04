@@ -1,7 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
+/// Android foreground service. Skipped on web, where the wake lock and the
+/// visible-page reminder on the Live trip screen take its place.
 class ForegroundTripService {
   static void init() {
+    if (kIsWeb) return;
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'safecircle_trip',
@@ -23,6 +27,7 @@ class ForegroundTripService {
   }
 
   static Future<void> start(String destinationLabel) async {
+    if (kIsWeb) return;
     if (await FlutterForegroundTask.isRunningService) return;
     await FlutterForegroundTask.startService(
       notificationTitle: 'SafeCircle trip active',
@@ -31,6 +36,7 @@ class ForegroundTripService {
   }
 
   static Future<void> stop() async {
+    if (kIsWeb) return;
     if (await FlutterForegroundTask.isRunningService) {
       await FlutterForegroundTask.stopService();
     }

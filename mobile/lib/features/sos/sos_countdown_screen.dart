@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
-import 'package:vibration/vibration.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../services/haptics/haptics.dart';
 import '../../services/outbox/outbox_service.dart';
 
 class SosCountdownScreen extends ConsumerStatefulWidget {
@@ -34,7 +34,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   }
 
   void _startCountdown() {
-    Vibration.vibrate(duration: 400);
+    Haptics.vibrate(400);
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       if (_secondsLeft <= 1) {
@@ -42,7 +42,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
         _dispatchSos(triggeredBy: 'button');
       } else {
         setState(() => _secondsLeft--);
-        Vibration.vibrate(duration: 200);
+        Haptics.vibrate(200);
       }
     });
   }

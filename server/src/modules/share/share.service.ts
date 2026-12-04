@@ -93,6 +93,15 @@ async function resolveAndValidateShareLink(
   }
 
   if (link.pinHash) {
+    if (link.lockedUntil && link.lockedUntil <= now) {
+      await ShareLinkModel.updateOne(
+        { _id: link._id, lockedUntil: { $lte: now } },
+        { $set: { failedPinAttempts: 0, lockedUntil: null } },
+      );
+      link.failedPinAttempts = 0;
+      link.lockedUntil = null;
+    }
+
     if (link.lockedUntil && link.lockedUntil > now) {
       throw new AppError(
         429,
@@ -107,21 +116,18 @@ async function resolveAndValidateShareLink(
 
     const match = await bcrypt.compare(pinHeader, link.pinHash);
     if (!match) {
-      const nextAttempts = link.failedPinAttempts + 1;
-      const lockedUntil =
-        nextAttempts >= MAX_PIN_ATTEMPTS
-          ? new Date(now.getTime() + PIN_LOCK_MINUTES * 60 * 1000)
-          : null;
-      await ShareLinkModel.updateOne(
+      // Count atomically. A read-then-write count lets parallel guesses all see the
+      // same old value, so the lockout could be bypassed by firing guesses at once.
+      const updated = await ShareLinkModel.findOneAndUpdate(
         { _id: link._id },
-        {
-          $set: {
-            failedPinAttempts: nextAttempts,
-            lockedUntil,
-          },
-        },
+        { $inc: { failedPinAttempts: 1 } },
+        { new: true },
       );
-      if (lockedUntil) {
+      if (updated && updated.failedPinAttempts >= MAX_PIN_ATTEMPTS) {
+        await ShareLinkModel.updateOne(
+          { _id: link._id, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] },
+          { $set: { lockedUntil: new Date(now.getTime() + PIN_LOCK_MINUTES * 60 * 1000) } },
+        );
         throw new AppError(
           429,
           'PIN_LOCKED',

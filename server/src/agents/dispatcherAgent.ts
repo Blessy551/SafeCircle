@@ -3,9 +3,11 @@ import { AlertModel } from '../alerts/alerts.model.js';
 import { renderEmailContent, renderSmsBody } from '../alerts/templates.js';
 import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
+import { decryptToken } from '../lib/tokenCrypto.js';
 import { UserModel } from '../modules/auth/auth.model.js';
 import { ContactModel, type IContact } from '../modules/contacts/contacts.model.js';
 import { LocationModel } from '../modules/locations/locations.model.js';
+import { ShareLinkModel } from '../modules/share/share.model.js';
 import { TripModel } from '../modules/trips/trips.model.js';
 import { emitToTrip } from '../realtime/socket.js';
 import { eventBus } from './eventBus.js';
@@ -13,14 +15,15 @@ import { writeAlertSummary } from './messageWriter.js';
 
 const SMS_REASONS = new Set<AlertReason>(['sos', 'missed_checkin', 'buddy_nudge']);
 
-const activeShareUrls = new Map<string, string>();
-
-export function rememberShareUrl(tripId: string, contactId: string, url: string): void {
-  activeShareUrls.set(`${tripId}:${contactId}`, url);
-}
-
-export function getShareUrlForContact(tripId: string, contactId: string): string {
-  return activeShareUrls.get(`${tripId}:${contactId}`) ?? env.WEB_BASE_URL;
+/** Each contact's personal link for this trip, rebuilt from the encrypted token. */
+async function loadShareUrls(tripId: string): Promise<Map<string, string>> {
+  const links = await ShareLinkModel.find({ tripId });
+  const urls = new Map<string, string>();
+  for (const link of links) {
+    const token = link.tokenEnc ? decryptToken(link.tokenEnc) : null;
+    if (token) urls.set(String(link.contactId), `${env.WEB_BASE_URL}/t/${token}`);
+  }
+  return urls;
 }
 
 export async function handleAlertRequested(payload: {
@@ -45,6 +48,8 @@ export async function handleAlertRequested(payload: {
   }
 
   if (contacts.length === 0) return;
+
+  const shareUrls = await loadShareUrls(String(trip._id));
 
   const lastLoc = await LocationModel.findOne({ tripId: trip._id }).sort({ ts: -1 });
   const locationLink = lastLoc
@@ -77,7 +82,7 @@ export async function handleAlertRequested(payload: {
   }> = [];
 
   for (const contact of contacts) {
-    const link = getShareUrlForContact(String(trip._id), String(contact._id));
+    const link = shareUrls.get(String(contact._id)) ?? env.WEB_BASE_URL;
     const ctx = {
       name: userName,
       time: timeStr,
@@ -134,13 +139,11 @@ export async function handleAlertRequested(payload: {
 }
 
 export function registerDispatcherAgent(): void {
-  eventBus.on('alert.requested', (payload) => {
-    void handleAlertRequested(payload);
-  });
+  eventBus.on('alert.requested', (payload) => handleAlertRequested(payload));
 
-  eventBus.on('trip.arrived', (payload) => {
+  eventBus.on('trip.arrived', async (payload) => {
     if (payload.previousStatus === 'alert' || payload.previousStatus === 'sos') {
-      void handleAlertRequested({
+      await handleAlertRequested({
         tripId: payload.tripId,
         reason: 'all_clear',
         windowKey: 'all-clear',

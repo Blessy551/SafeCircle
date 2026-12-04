@@ -3,6 +3,7 @@ import '../../services/api/api_client.dart';
 import '../../services/location/location_service.dart';
 import '../../services/outbox/outbox_service.dart';
 import '../../services/shake/shake_service.dart';
+import '../../services/web/web_bridge.dart';
 import '../l10n/app_strings.dart';
 
 final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
@@ -131,3 +132,11 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
 final activeTripProvider = StateProvider<Map<String, dynamic>?>((ref) => null);
 final shakeSensitivityProvider = StateProvider<double>((ref) => 2.7);
 final duressPinProvider = StateProvider<String?>((ref) => null);
+
+/// True when the browser lets us read motion sensors. iOS Safari needs a tap
+/// in Settings first; other platforms are allowed from the start.
+final motionPermissionProvider =
+    StateProvider<bool>((ref) => !WebBridge.motionPermissionRequired);
+
+/// Set when the server reports `checkin_due`; drives the in-page banner.
+final checkinDueProvider = StateProvider<bool>((ref) => false);

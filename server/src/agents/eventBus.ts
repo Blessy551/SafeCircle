@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { logger } from '../lib/logger.js';
 
 export interface EventMap {
   'location.received': {
@@ -57,8 +58,17 @@ export interface EventMap {
   };
 }
 
+type Handler<K extends keyof EventMap> = (payload: EventMap[K]) => void | Promise<void>;
+
+interface Registration {
+  event: keyof EventMap;
+  handler: unknown;
+  listener: (...args: any[]) => void;
+}
+
 class TypedEventBus {
   private emitter = new EventEmitter();
+  private registrations: Registration[] = [];
 
   constructor() {
     this.emitter.setMaxListeners(50);
@@ -68,15 +78,35 @@ class TypedEventBus {
     this.emitter.emit(event, payload);
   }
 
-  on<K extends keyof EventMap>(event: K, handler: (payload: EventMap[K]) => void | Promise<void>): void {
-    this.emitter.on(event, handler);
+  // Handlers run fire-and-forget, so a thrown error or rejected promise must never
+  // escape: an unhandled rejection would crash the whole process, including the
+  // timers and alert workers that a safety app relies on.
+  on<K extends keyof EventMap>(event: K, handler: Handler<K>): void {
+    const listener = (payload: EventMap[K]): void => {
+      try {
+        const result = handler(payload);
+        if (result && typeof result.catch === 'function') {
+          result.catch((err: unknown) => {
+            logger.error({ err, event }, 'Event handler failed');
+          });
+        }
+      } catch (err) {
+        logger.error({ err, event }, 'Event handler failed');
+      }
+    };
+    this.registrations.push({ event, handler, listener });
+    this.emitter.on(event, listener);
   }
 
-  off<K extends keyof EventMap>(event: K, handler: (payload: EventMap[K]) => void | Promise<void>): void {
-    this.emitter.off(event, handler);
+  off<K extends keyof EventMap>(event: K, handler: Handler<K>): void {
+    const idx = this.registrations.findIndex((r) => r.event === event && r.handler === handler);
+    if (idx === -1) return;
+    const [reg] = this.registrations.splice(idx, 1);
+    this.emitter.off(event, reg.listener);
   }
 
   removeAllListeners(): void {
+    this.registrations = [];
     this.emitter.removeAllListeners();
   }
 }

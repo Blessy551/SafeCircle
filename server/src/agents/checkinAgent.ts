@@ -1,8 +1,9 @@
 import { newUuid } from '../lib/ids.js';
 import { CheckinModel } from '../modules/checkins/checkins.model.js';
 import { TripModel } from '../modules/trips/trips.model.js';
-import { transitionTripStatus } from '../modules/trips/trips.service.js';
+import { isTransitionConflict, transitionTripStatus } from '../modules/trips/trips.service.js';
 import { cancelTimersForTrip, scheduleTimer } from '../timers/timerService.js';
+import { TimerModel } from '../timers/timers.model.js';
 import { registerTimerHandler } from '../timers/worker.js';
 import { eventBus } from './eventBus.js';
 
@@ -18,12 +19,6 @@ export async function triggerCheckin(tripId: string, reason: string): Promise<vo
   const trip = await TripModel.findById(tripId);
   if (!trip || trip.status !== 'active') return;
 
-  await transitionTripStatus({
-    tripId,
-    from: ['active'],
-    to: 'checkin_due',
-  });
-
   const checkinId = newUuid();
   await CheckinModel.create({
     tripId: trip._id,
@@ -33,23 +28,36 @@ export async function triggerCheckin(tripId: string, reason: string): Promise<vo
     attempt: 1,
   });
 
+  // Schedule the escalation timer BEFORE changing state. If the process dies in
+  // between, the timer fires later, sees the trip is not in check-in state and does
+  // nothing. The reverse order could leave a trip stuck in checkin_due with nothing
+  // left to escalate it.
+  const windowMs = trip.checkinWindowMs ?? LADDER_CONFIG.checkinWindowMs;
+  const timer = await scheduleTimer('checkin_reprompt', tripId, new Date(Date.now() + windowMs), {
+    checkinId,
+  });
+
+  try {
+    await transitionTripStatus({ tripId, from: ['active'], to: 'checkin_due' });
+  } catch (err) {
+    // Lost a race (for example the ETA timer and a risk event fired together, or the
+    // user arrived). Undo our bookkeeping and stand down.
+    await TimerModel.updateOne({ _id: timer._id, status: 'pending' }, { $set: { status: 'cancelled' } });
+    await CheckinModel.deleteOne({ checkinId });
+    if (isTransitionConflict(err)) return;
+    throw err;
+  }
+
   eventBus.emit('checkin.requested', {
     tripId,
     checkinId,
     attempt: 1,
     reason,
   });
-
-  const windowMs = trip.checkinWindowMs ?? LADDER_CONFIG.checkinWindowMs;
-  await scheduleTimer('checkin_reprompt', tripId, new Date(Date.now() + windowMs), {
-    checkinId,
-  });
 }
 
 export function registerCheckinAgent(): void {
-  eventBus.on('risk.detected', (payload) => {
-    void triggerCheckin(payload.tripId, payload.type);
-  });
+  eventBus.on('risk.detected', (payload) => triggerCheckin(payload.tripId, payload.type));
 
   registerTimerHandler('eta_due', async (timer) => {
     await triggerCheckin(String(timer.tripId), 'eta_passed');
@@ -104,11 +112,17 @@ export function registerCheckinAgent(): void {
     const trip = await TripModel.findById(tripId);
     if (!trip || trip.status !== 'checkin_due') return;
 
-    await transitionTripStatus({
-      tripId,
-      from: ['checkin_due'],
-      to: 'alert',
-    });
+    try {
+      await transitionTripStatus({
+        tripId,
+        from: ['checkin_due'],
+        to: 'alert',
+      });
+    } catch (err) {
+      // The user arrived or pressed SOS at the same moment: nothing to escalate.
+      if (isTransitionConflict(err)) return;
+      throw err;
+    }
 
     const checkinId = String(timer.payload?.checkinId ?? '');
     if (checkinId) {
@@ -157,7 +171,5 @@ export function registerCheckinAgent(): void {
     }
   });
 
-  eventBus.on('trip.ended', (payload) => {
-    void cancelTimersForTrip(payload.tripId);
-  });
+  eventBus.on('trip.ended', (payload) => cancelTimersForTrip(payload.tripId));
 }

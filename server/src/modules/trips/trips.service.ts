@@ -1,10 +1,10 @@
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
-import { rememberShareUrl } from '../../agents/dispatcherAgent.js';
 import { eventBus } from '../../agents/eventBus.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import { randomToken, sha256 } from '../../lib/ids.js';
+import { encryptToken } from '../../lib/tokenCrypto.js';
 import { emitToTrip } from '../../realtime/socket.js';
 import { scheduleTimer } from '../../timers/timerService.js';
 import { TimerModel } from '../../timers/timers.model.js';
@@ -22,6 +22,11 @@ import { type ITrip, TripModel, type TripStatus } from './trips.model.js';
 
 const HOURS_12_MS = 12 * 60 * 60 * 1000;
 const HOURS_24_MS = 24 * 60 * 60 * 1000;
+
+/** True when a status change lost a race (another path already moved the trip). */
+export function isTransitionConflict(err: unknown): boolean {
+  return err instanceof AppError && err.code === 'INVALID_TRIP_TRANSITION';
+}
 
 export function getStatusLabel(status: TripStatus): string {
   const labels: Record<TripStatus, string> = {
@@ -118,7 +123,6 @@ export async function startTrip(
   const linkDocs = contacts.map((contact) => {
     const token = randomToken(24);
     const url = `${env.WEB_BASE_URL}/t/${token}`;
-    rememberShareUrl(String(trip._id), String(contact._id), url);
     shareLinks.push({
       contactId: String(contact._id),
       contactName: contact.name,
@@ -130,6 +134,7 @@ export async function startTrip(
       tripId: trip._id,
       contactId: contact._id,
       tokenHash: sha256(token),
+      tokenEnc: encryptToken(token),
       pinHash,
       expiresAt,
     };

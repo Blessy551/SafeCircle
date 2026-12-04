@@ -2,6 +2,7 @@ import type http from 'node:http';
 import jwt from 'jsonwebtoken';
 import { Server as SocketIOServer } from 'socket.io';
 import { env } from '../config/env.js';
+import { corsOptions } from '../lib/cors.js';
 import { sha256 } from '../lib/ids.js';
 import { ShareLinkModel } from '../modules/share/share.model.js';
 import { TripModel } from '../modules/trips/trips.model.js';
@@ -10,10 +11,7 @@ let io: SocketIOServer | null = null;
 
 export function initSocket(server: http.Server): SocketIOServer {
   io = new SocketIOServer(server, {
-    cors: {
-      origin: env.WEB_BASE_URL,
-      credentials: true,
-    },
+    cors: corsOptions,
   });
 
   io.on('connection', (socket) => {

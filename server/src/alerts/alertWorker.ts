@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
+import { TripModel } from '../modules/trips/trips.model.js';
 import { AlertModel, type IAlert } from './alerts.model.js';
 import { ConsoleAlertProvider } from './console.provider.js';
 import type { AlertProvider } from './provider.js';
@@ -54,6 +55,19 @@ export async function processDueAlerts(now = new Date()): Promise<number> {
 
     if (!alert) break;
     processed++;
+
+    // If the provider was down and this alert sat in retry while the trip was
+    // resolved, do not send a scary "missed check-in" after the person is safe.
+    if (alert.reason === 'missed_checkin' || alert.reason === 'buddy_nudge') {
+      const trip = await TripModel.findById(alert.tripId).select('status');
+      if (!trip || ['arrived', 'cancelled', 'expired'].includes(trip.status)) {
+        await AlertModel.updateOne(
+          { _id: alert._id },
+          { $set: { status: 'skipped', lastError: 'trip_resolved' } },
+        );
+        continue;
+      }
+    }
 
     const provider = alert.channel === 'email' ? activeProviders.email : activeProviders.sms;
     const nextAttemptNumber = alert.attempts + 1;

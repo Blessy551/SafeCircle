@@ -152,7 +152,5 @@ export async function evaluateLocations(payload: {
 }
 
 export function registerRiskAgent(): void {
-  eventBus.on('location.received', (payload) => {
-    void evaluateLocations(payload);
-  });
+  eventBus.on('location.received', (payload) => evaluateLocations(payload));
 }

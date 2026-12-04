@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import pinoHttpModule from 'pino-http';
 const pinoHttp = (pinoHttpModule as unknown as { default?: typeof pinoHttpModule }).default ?? pinoHttpModule;
 import { env } from './config/env.js';
+import { corsOptions } from './lib/cors.js';
 import { errorHandler } from './lib/errors.js';
 import { newUuid } from './lib/ids.js';
 import { logger } from './lib/logger.js';
@@ -24,12 +25,7 @@ export function createApp(): express.Express {
   const app = express();
 
   app.use(helmet());
-  app.use(
-    cors({
-      origin: env.WEB_BASE_URL,
-      credentials: true,
-    }),
-  );
+  app.use(cors(corsOptions));
   app.use(express.json({ limit: '1mb' }));
 
   app.use(

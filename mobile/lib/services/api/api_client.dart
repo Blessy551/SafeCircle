@@ -24,6 +24,8 @@ class ApiClient {
     _refreshToken = prefs.getString('refreshToken');
   }
 
+  String? get accessToken => _accessToken;
+
   bool get isAuthenticated => _accessToken != null && _accessToken!.isNotEmpty;
 
   Future<void> saveTokens(String access, String refresh) async {
