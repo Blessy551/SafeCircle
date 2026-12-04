@@ -45,6 +45,27 @@ class LocationBatchService {
     });
   }
 
+  bool get isTracking => _activeTripId != null;
+
+  /// Takes one fresh fix and sends it right away (used when the page becomes
+  /// visible again on web, where background timers are throttled).
+  Future<void> sendNow() async {
+    if (_activeTripId == null) return;
+    try {
+      final pos = await Geolocator.getCurrentPosition();
+      _buffer.add({
+        'pointId': _uuid.v4(),
+        'lat': pos.latitude,
+        'lng': pos.longitude,
+        'accuracy': pos.accuracy,
+        'ts': DateTime.now().toUtc().toIso8601String(),
+      });
+    } catch (_) {
+      // Location unavailable; still flush whatever is buffered.
+    }
+    await flushBatch();
+  }
+
   Future<void> flushBatch() async {
     final tripId = _activeTripId;
     if (tripId == null || _buffer.isEmpty) return;

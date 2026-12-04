@@ -1,7 +1,6 @@
 import { eventBus } from '../../agents/eventBus.js';
 import { LADDER_CONFIG } from '../../agents/checkinAgent.js';
 import { AppError } from '../../lib/errors.js';
-import { newUuid } from '../../lib/ids.js';
 import { cancelTimersForTrip, scheduleTimer } from '../../timers/timerService.js';
 import { triggerSos } from '../sos/sos.service.js';
 import { TripModel } from '../trips/trips.model.js';
@@ -16,6 +15,17 @@ export async function answerCheckin(
   const trip = await TripModel.findOne({ _id: tripId, userId });
   if (!trip) {
     throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
+  }
+
+  // A retried answer (the client resends when a response is lost) must not fail or
+  // repeat its side effects.
+  const resultFor = { safe: 'safe', not_yet: 'extended', help: 'help' } as const;
+  const previous = await CheckinModel.findOne({ tripId: trip._id, checkinId: input.checkinId });
+  if (previous && previous.result === resultFor[input.answer]) {
+    return { trip };
+  }
+  if (input.answer === 'safe' && trip.status === 'arrived') {
+    return { trip };
   }
 
   if (input.answer === 'safe') {
@@ -81,7 +91,7 @@ export async function answerCheckin(
   await cancelTimersForTrip(tripId);
 
   const sosRes = await triggerSos(userId, tripId, {
-    sosId: `checkin-${newUuid()}`,
+    sosId: `checkin-help-${input.checkinId}`,
     triggeredBy: 'button',
   });
 

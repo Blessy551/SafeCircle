@@ -2,7 +2,7 @@ import mongoose, { type Document, Schema, type Types } from 'mongoose';
 
 export type AlertReason = 'sos' | 'missed_checkin' | 'buddy_nudge' | 'all_clear';
 export type AlertChannel = 'email' | 'sms';
-export type AlertStatus = 'pending' | 'retry' | 'sent' | 'failed';
+export type AlertStatus = 'pending' | 'retry' | 'sent' | 'failed' | 'skipped';
 
 export interface IAlert extends Document {
   tripId: Types.ObjectId;
@@ -37,7 +37,7 @@ const alertSchema = new Schema<IAlert>(
     body: { type: String, required: true },
     status: {
       type: String,
-      enum: ['pending', 'retry', 'sent', 'failed'],
+      enum: ['pending', 'retry', 'sent', 'failed', 'skipped'],
       default: 'pending',
       required: true,
     },

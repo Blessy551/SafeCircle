@@ -4,7 +4,7 @@ import { registerDispatcherAgent } from './dispatcherAgent.js';
 import { registerRiskAgent, setExpectedCellsResolver } from './riskAgent.js';
 import { registerTimerHandler } from '../timers/worker.js';
 import { getExpectedCellsForTrip, recordTripRouteProfile } from '../modules/routes/routes.service.js';
-import { expireTrip } from '../modules/trips/trips.service.js';
+import { expireTrip, isTransitionConflict } from '../modules/trips/trips.service.js';
 
 let registered = false;
 
@@ -17,12 +17,16 @@ export function registerAgents(): void {
   registerCheckinAgent();
   registerDispatcherAgent();
 
-  eventBus.on('trip.arrived', (payload) => {
-    void recordTripRouteProfile(payload.tripId);
-  });
+  eventBus.on('trip.arrived', (payload) => recordTripRouteProfile(payload.tripId));
 
   registerTimerHandler('trip_expire', async (timer) => {
-    await expireTrip(String(timer.tripId));
+    try {
+      await expireTrip(String(timer.tripId));
+    } catch (err) {
+      // Only an active trip expires; one already escalated or ended is left as is.
+      if (isTransitionConflict(err)) return;
+      throw err;
+    }
   });
 }
 

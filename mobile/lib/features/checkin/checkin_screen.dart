@@ -51,6 +51,7 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
               createdAt: DateTime.now().toUtc().toIso8601String(),
             ),
           );
+      ref.read(checkinDueProvider.notifier).state = false;
       if (!mounted) return;
       if (answer == 'safe') {
         ref.read(activeTripProvider.notifier).state = null;

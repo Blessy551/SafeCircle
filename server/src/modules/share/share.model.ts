@@ -9,6 +9,7 @@ export interface IShareLink extends Document {
   tripId: Types.ObjectId;
   contactId: Types.ObjectId;
   tokenHash: string;
+  tokenEnc?: string | null;
   pinHash?: string | null;
   failedPinAttempts: number;
   lockedUntil?: Date | null;
@@ -32,6 +33,7 @@ const shareLinkSchema = new Schema<IShareLink>(
     tripId: { type: Schema.Types.ObjectId, ref: 'Trip', required: true, index: true },
     contactId: { type: Schema.Types.ObjectId, ref: 'Contact', required: true },
     tokenHash: { type: String, required: true, unique: true },
+    tokenEnc: { type: String, default: null },
     pinHash: { type: String, default: null },
     failedPinAttempts: { type: Number, default: 0 },
     lockedUntil: { type: Date, default: null },

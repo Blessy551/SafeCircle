@@ -8,7 +8,7 @@ export type TimerType =
   | 'alert_repeat'
   | 'trip_expire';
 
-export type TimerStatus = 'pending' | 'claimed' | 'done' | 'cancelled';
+export type TimerStatus = 'pending' | 'claimed' | 'done' | 'cancelled' | 'failed';
 
 export interface ITimer extends Document {
   type: TimerType;
@@ -16,6 +16,8 @@ export interface ITimer extends Document {
   dueAt: Date;
   status: TimerStatus;
   claimedAt?: Date | null;
+  attempts: number;
+  lastError?: string | null;
   payload: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
@@ -39,11 +41,13 @@ const timerSchema = new Schema<ITimer>(
     dueAt: { type: Date, required: true },
     status: {
       type: String,
-      enum: ['pending', 'claimed', 'done', 'cancelled'],
+      enum: ['pending', 'claimed', 'done', 'cancelled', 'failed'],
       default: 'pending',
       required: true,
     },
     claimedAt: { type: Date, default: null },
+    attempts: { type: Number, default: 0 },
+    lastError: { type: String, default: null },
     payload: { type: Schema.Types.Mixed, default: {} },
   },
   { timestamps: true },

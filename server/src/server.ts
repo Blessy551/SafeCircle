@@ -25,6 +25,16 @@ async function main(): Promise<void> {
   });
 }
 
+process.on('unhandledRejection', (reason) => {
+  logger.error({ err: reason }, 'Unhandled promise rejection');
+});
+
+process.on('uncaughtException', (err) => {
+  // State may be corrupt after an uncaught exception; exit so the supervisor restarts us.
+  logger.error({ err }, 'Uncaught exception, exiting');
+  process.exit(1);
+});
+
 main().catch((err) => {
   logger.error({ err }, 'Failed to start server');
   process.exit(1);

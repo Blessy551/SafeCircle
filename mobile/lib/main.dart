@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'core/providers/app_providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/app_shell.dart';
+import 'core/widgets/trip_runtime.dart';
 import 'features/auth/login_screen.dart';
 import 'features/checkin/checkin_screen.dart';
 import 'features/circle/circle_screen.dart';
@@ -58,9 +59,13 @@ class SafeCircleApp extends ConsumerWidget {
           builder: (context, state, child) {
             final loc = state.matchedLocation;
             int idx = 0;
-            if (loc.startsWith('/circle')) idx = 1;
-            else if (loc.startsWith('/places')) idx = 2;
-            else if (loc.startsWith('/settings')) idx = 3;
+            if (loc.startsWith('/circle')) {
+              idx = 1;
+            } else if (loc.startsWith('/places')) {
+              idx = 2;
+            } else if (loc.startsWith('/settings')) {
+              idx = 3;
+            }
 
             return AppShell(
               currentIndex: idx,
@@ -88,6 +93,10 @@ class SafeCircleApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(highContrast: highContrast),
       routerConfig: router,
+      builder: (context, child) => TripRuntime(
+        router: router,
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 }

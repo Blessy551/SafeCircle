@@ -2,11 +2,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:uuid/uuid.dart';
-import 'package:vibration/vibration.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../services/haptics/haptics.dart';
 import '../../services/outbox/outbox_service.dart';
 
 class FakeCallScreen extends ConsumerStatefulWidget {
@@ -35,7 +35,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
 
   void _triggerRing() {
     if (!mounted) return;
-    Vibration.vibrate(duration: 800);
+    Haptics.vibrate(800);
     setState(() {
       _ringing = true;
       _inCall = false;

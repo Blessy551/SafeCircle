@@ -2,8 +2,8 @@ import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { cancelTimersForTrip } from '../../timers/timerService.js';
 import { type ITrip, TripModel } from '../trips/trips.model.js';
-import { transitionTripStatus } from '../trips/trips.service.js';
-import { SosEventModel, type SosTrigger } from './sosEvents.model.js';
+import { isTransitionConflict, transitionTripStatus } from '../trips/trips.service.js';
+import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
 
 export async function triggerSos(
   userId: string,
@@ -19,51 +19,68 @@ export async function triggerSos(
     throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
   }
 
-  // Idempotency check by sosId
-  const existingSos = await SosEventModel.findOne({ sosId: input.sosId });
-  if (existingSos) {
-    return { trip, sosEvent: existingSos, deduplicated: true };
-  }
-
-  const now = new Date();
-  let sosEvent;
-  try {
-    sosEvent = await SosEventModel.create({
-      sosId: input.sosId,
-      tripId: trip._id,
-      triggeredBy: input.triggeredBy,
-      location: input.location ?? null,
-      ts: now,
-    });
-  } catch (err) {
-    const code = (err as { code?: number })?.code;
-    if (code === 11000) {
-      const dup = await SosEventModel.findOne({ sosId: input.sosId });
-      return { trip, sosEvent: dup, deduplicated: true };
+  // Record first: the SOS is on file even if everything after this fails.
+  let sosEvent: ISosEvent | null = await SosEventModel.findOne({ sosId: input.sosId });
+  let created = false;
+  if (!sosEvent) {
+    try {
+      sosEvent = await SosEventModel.create({
+        sosId: input.sosId,
+        tripId: trip._id,
+        triggeredBy: input.triggeredBy,
+        location: input.location ?? null,
+        ts: new Date(),
+      });
+      created = true;
+    } catch (err) {
+      if ((err as { code?: number })?.code !== 11000) throw err;
+      sosEvent = await SosEventModel.findOne({ sosId: input.sosId });
     }
-    throw err;
+  }
+  if (!sosEvent) {
+    throw new AppError(500, 'SOS_NOT_RECORDED', 'Could not record the SOS. Please try again.');
+  }
+  if (String(sosEvent.tripId) !== String(trip._id)) {
+    throw new AppError(409, 'SOS_ID_IN_USE', 'This SOS id belongs to another trip.');
   }
 
-  let updatedTrip: ITrip = trip;
+  // Everything below is idempotent, so it also runs on a retry. If the first attempt
+  // recorded the SOS but the server died before alerting, the client's retry still
+  // gets the circle notified (the alert idempotency key prevents duplicates).
+  let currentTrip: ITrip = trip;
   if (trip.status === 'active' || trip.status === 'checkin_due' || trip.status === 'alert') {
-    const res = await transitionTripStatus({
-      tripId,
-      userId,
-      from: ['active', 'checkin_due', 'alert'],
-      to: 'sos',
-    });
-    updatedTrip = res.trip;
+    try {
+      const res = await transitionTripStatus({
+        tripId,
+        userId,
+        from: ['active', 'checkin_due', 'alert'],
+        to: 'sos',
+      });
+      currentTrip = res.trip;
+    } catch (err) {
+      // Another request already moved the trip (for example a parallel SOS retry).
+      if (!isTransitionConflict(err)) throw err;
+      currentTrip = (await TripModel.findById(tripId)) ?? trip;
+    }
   }
 
-  await cancelTimersForTrip(tripId, ['eta_due', 'checkin_reprompt', 'checkin_buddy', 'checkin_alert', 'alert_repeat']);
+  await cancelTimersForTrip(tripId, [
+    'eta_due',
+    'checkin_reprompt',
+    'checkin_buddy',
+    'checkin_alert',
+    'alert_repeat',
+  ]);
 
-  eventBus.emit('sos.triggered', {
-    tripId: String(trip._id),
-    sosId: sosEvent.sosId,
-    triggeredBy: sosEvent.triggeredBy,
-    location: sosEvent.location ?? undefined,
-    ts: now,
-  });
+  if (created) {
+    eventBus.emit('sos.triggered', {
+      tripId: String(trip._id),
+      sosId: sosEvent.sosId,
+      triggeredBy: sosEvent.triggeredBy,
+      location: sosEvent.location ?? undefined,
+      ts: sosEvent.ts,
+    });
+  }
 
   eventBus.emit('alert.requested', {
     tripId: String(trip._id),
@@ -71,5 +88,5 @@ export async function triggerSos(
     windowKey: `sos-${sosEvent.sosId}`,
   });
 
-  return { trip: updatedTrip, sosEvent, deduplicated: false };
+  return { trip: currentTrip, sosEvent, deduplicated: !created };
 }

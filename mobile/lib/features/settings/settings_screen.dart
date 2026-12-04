@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../services/web/web_bridge.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -58,6 +60,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _requestMotionAccess() async {
+    final granted = await WebBridge.requestMotionPermission();
+    ref.read(motionPermissionProvider.notifier).state = granted;
+    if (mounted && !granted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Motion access was not allowed. Reload the page and tap the button again to allow it.',
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _deleteRoutes() async {
     final api = ref.read(apiClientProvider);
     await api.request('DELETE', '/me/routes');
@@ -75,6 +91,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final highContrast = ref.watch(highContrastProvider);
     final sensitivity = ref.watch(shakeSensitivityProvider);
     final lang = ref.watch(languageProvider);
+    final motionAllowed = ref.watch(motionPermissionProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -103,6 +120,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     label: '${sensitivity.toStringAsFixed(1)} g',
                     onChanged: (v) => ref.read(shakeSensitivityProvider.notifier).state = v,
                   ),
+                  if (kIsWeb) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      motionAllowed
+                          ? 'Motion access: allowed. Shake works while this page is open.'
+                          : 'Motion access: not allowed yet. Shake needs it in this browser.',
+                    ),
+                    const Text('The SOS button on screen always works, with or without shake.'),
+                    if (!motionAllowed) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _requestMotionAccess,
+                        icon: const Icon(LucideIcons.smartphone),
+                        label: const Text('Allow motion access for shake'),
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: 12),
                   TextField(
                     controller: _duressCtrl,

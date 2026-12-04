@@ -14,7 +14,15 @@ export const createTripSchema = z.object({
     lng: z.number().min(-180).max(180),
     label: z.string().trim().min(1, 'Destination label is required').max(200),
   }),
-  expectedArrival: z.string().datetime({ message: 'Valid UTC ISO expectedArrival is required' }),
+  expectedArrival: z
+    .string()
+    .datetime({ message: 'Valid UTC ISO expectedArrival is required' })
+    .refine((v) => Date.parse(v) > Date.now(), {
+      message: 'Expected arrival must be in the future.',
+    })
+    .refine((v) => Date.parse(v) <= Date.now() + 24 * 60 * 60 * 1000, {
+      message: 'Expected arrival must be within the next 24 hours.',
+    }),
   pin: z
     .string()
     .regex(/^\d{4,6}$/, 'Share PIN must be 4 to 6 digits')
