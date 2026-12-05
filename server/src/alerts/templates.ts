@@ -28,6 +28,8 @@ export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string
       );
     case 'all_clear':
       return clampSms(`${ctx.name} has arrived safely. You no longer need to follow this trip.`);
+    case 'trip_started':
+      return clampSms(`SafeCircle: ${ctx.name} started a trip at ${ctx.time}. Follow live: ${ctx.link}`);
   }
 }
 
@@ -77,6 +79,18 @@ export function renderEmailContent(
       return {
         subject: `SafeCircle All-Clear: ${ctx.name} arrived safely`,
         body: `${ctx.name} has arrived safely. You no longer need to follow this trip.`,
+      };
+    case 'trip_started':
+      return {
+        subject: `SafeCircle: ${ctx.name} started a trip`,
+        body: [
+          `SafeCircle: ${ctx.name} started a trip at ${ctx.time} and chose you to follow along.`,
+          ctx.summary ? ctx.summary : null,
+          `Follow live trip: ${ctx.link}`,
+          'You will get another message if they need help.',
+        ]
+          .filter(Boolean)
+          .join('\n'),
       };
   }
 }

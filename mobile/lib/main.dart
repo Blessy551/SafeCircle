@@ -8,6 +8,10 @@ import 'core/widgets/trip_runtime.dart';
 import 'features/auth/login_screen.dart';
 import 'features/checkin/checkin_screen.dart';
 import 'features/circle/circle_screen.dart';
+import 'features/demo/demo_screen.dart';
+import 'features/family/family_groups_screen.dart';
+import 'features/family/family_person_screen.dart';
+import 'features/family/notifications_screen.dart';
 import 'features/fakecall/fake_call_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/places/places_screen.dart';
@@ -85,6 +89,13 @@ class SafeCircleApp extends ConsumerWidget {
         GoRoute(path: '/sos-countdown', builder: (_, __) => const SosCountdownScreen()),
         GoRoute(path: '/checkin', builder: (_, __) => const CheckinScreen()),
         GoRoute(path: '/fake-call', builder: (_, __) => const FakeCallScreen()),
+        GoRoute(path: '/demo', builder: (_, __) => const DemoScreen()),
+        GoRoute(path: '/family', builder: (_, __) => const FamilyGroupsScreen()),
+        GoRoute(
+          path: '/family/person/:userId',
+          builder: (_, state) => FamilyPersonScreen(userId: state.pathParameters['userId']!),
+        ),
+        GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
       ],
     );
 

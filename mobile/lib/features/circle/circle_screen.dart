@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -215,6 +216,12 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: () => context.push('/family'),
+                      icon: const Icon(LucideIcons.house),
+                      label: const Text('Family groups'),
+                    ),
                     const SizedBox(height: 16),
                     if (_circles.isEmpty)
                       Container(
@@ -272,9 +279,9 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
                                       height: 44,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        color: AppTokens.butter,
+                                        color: AppTokens.accentSoft,
                                         border: Border.all(
-                                          color: AppTokens.deepBrown,
+                                          color: AppTokens.ink,
                                           width: 2,
                                         ),
                                       ),

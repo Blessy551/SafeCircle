@@ -30,48 +30,47 @@ class AppShell extends ConsumerWidget {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
-          color: AppTokens.butter,
-          border: Border(top: BorderSide(color: AppTokens.deepBrown, width: 2)),
-        ),
-        child: NavigationBar(
-          backgroundColor: AppTokens.butter,
-          indicatorColor: AppTokens.lightGreen,
-          selectedIndex: currentIndex,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-          onDestinationSelected: (index) {
-            switch (index) {
-              case 0:
-                context.go('/home');
-                break;
-              case 1:
-                context.go('/circle');
-                break;
-              case 2:
-                context.go('/places');
-                break;
-              case 3:
-                context.go('/settings');
-                break;
-            }
-          },
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(LucideIcons.home),
-              label: s.navHome,
-            ),
-            NavigationDestination(
-              icon: const Icon(LucideIcons.users),
-              label: s.navCircle,
-            ),
-            NavigationDestination(
-              icon: const Icon(LucideIcons.mapPin),
-              label: s.navPlaces,
-            ),
-            NavigationDestination(
-              icon: const Icon(LucideIcons.settings),
-              label: s.navSettings,
-            ),
+          color: AppTokens.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          boxShadow: [
+            BoxShadow(color: AppTokens.shadow, offset: Offset(0, -6), blurRadius: 24),
           ],
+        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          child: NavigationBar(
+            backgroundColor: AppTokens.surface,
+            surfaceTintColor: Colors.transparent,
+            indicatorColor: AppTokens.mint,
+            selectedIndex: currentIndex,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            onDestinationSelected: (index) {
+              const paths = ['/home', '/circle', '/places', '/settings'];
+              context.go(paths[index]);
+            },
+            destinations: [
+              NavigationDestination(
+                icon: const Icon(LucideIcons.layoutGrid, color: AppTokens.inkMuted),
+                selectedIcon: const Icon(LucideIcons.layoutGrid, color: AppTokens.navy),
+                label: s.navHome,
+              ),
+              NavigationDestination(
+                icon: const Icon(LucideIcons.users, color: AppTokens.inkMuted),
+                selectedIcon: const Icon(LucideIcons.users, color: AppTokens.navy),
+                label: s.navCircle,
+              ),
+              NavigationDestination(
+                icon: const Icon(LucideIcons.mapPin, color: AppTokens.inkMuted),
+                selectedIcon: const Icon(LucideIcons.mapPin, color: AppTokens.navy),
+                label: s.navPlaces,
+              ),
+              NavigationDestination(
+                icon: const Icon(LucideIcons.settings, color: AppTokens.inkMuted),
+                selectedIcon: const Icon(LucideIcons.settings, color: AppTokens.navy),
+                label: s.navSettings,
+              ),
+            ],
+          ),
         ),
       ),
     );

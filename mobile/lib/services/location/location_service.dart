@@ -3,26 +3,90 @@ import 'package:geolocator/geolocator.dart';
 import 'package:uuid/uuid.dart';
 import '../outbox/outbox_service.dart';
 
+enum GpsStatus { off, starting, on, denied, serviceDisabled }
+
+/// What the trip screen shows: is GPS on, where are we, when did the circle last get a point.
+class GpsState {
+  final GpsStatus status;
+  final Position? position;
+  final DateTime? lastSentAt;
+  final List<Position> path;
+
+  const GpsState({
+    this.status = GpsStatus.off,
+    this.position,
+    this.lastSentAt,
+    this.path = const [],
+  });
+
+  GpsState copyWith({GpsStatus? status, Position? position, DateTime? lastSentAt, List<Position>? path}) {
+    return GpsState(
+      status: status ?? this.status,
+      position: position ?? this.position,
+      lastSentAt: lastSentAt ?? this.lastSentAt,
+      path: path ?? this.path,
+    );
+  }
+}
+
 class LocationBatchService {
   final OutboxService _outbox;
   final _uuid = const Uuid();
   final List<Map<String, dynamic>> _buffer = [];
+  final _states = StreamController<GpsState>.broadcast();
   StreamSubscription<Position>? _posSub;
   Timer? _flushTimer;
   String? _activeTripId;
+  GpsState _state = const GpsState();
 
   LocationBatchService(this._outbox);
 
-  Future<void> startTracking(String tripId, {Duration interval = const Duration(seconds: 10)}) async {
+  Stream<GpsState> get states => _states.stream;
+  GpsState get state => _state;
+  String? get activeTripId => _activeTripId;
+  bool get isTracking => _activeTripId != null && _state.status == GpsStatus.on;
+
+  void _emit(GpsState next) {
+    _state = next;
+    _states.add(next);
+  }
+
+  /// Starts sending this device's position for [tripId]. Returns the resulting status,
+  /// so the caller can tell the user when location is off or blocked.
+  Future<GpsStatus> startTracking(String tripId, {Duration interval = const Duration(seconds: 10)}) async {
     stopTracking();
     _activeTripId = tripId;
+    _emit(const GpsState(status: GpsStatus.starting));
 
-    LocationPermission perm = await Geolocator.checkPermission();
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      _emit(const GpsState(status: GpsStatus.serviceDisabled));
+      return GpsStatus.serviceDisabled;
+    }
+
+    var perm = await Geolocator.checkPermission();
     if (perm == LocationPermission.denied) {
       perm = await Geolocator.requestPermission();
     }
     if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-      return;
+      _emit(const GpsState(status: GpsStatus.denied));
+      return GpsStatus.denied;
+    }
+    if (_activeTripId != tripId) return GpsStatus.off; // stopped while asking
+
+    _emit(_state.copyWith(status: GpsStatus.on));
+
+    // Send a first fix right away so the circle sees the trip start where the user is.
+    try {
+      final first = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+      _record(first);
+      await flushBatch();
+    } catch (_) {
+      // No fix yet; the stream below keeps trying.
     }
 
     _posSub = Geolocator.getPositionStream(
@@ -30,36 +94,36 @@ class LocationBatchService {
         accuracy: LocationAccuracy.high,
         distanceFilter: 5,
       ),
-    ).listen((pos) {
-      _buffer.add({
-        'pointId': _uuid.v4(),
-        'lat': pos.latitude,
-        'lng': pos.longitude,
-        'accuracy': pos.accuracy,
-        'ts': DateTime.now().toUtc().toIso8601String(),
-      });
-    });
+    ).listen(_record, onError: (_) {});
 
     _flushTimer = Timer.periodic(interval, (_) {
       unawaited(flushBatch());
     });
+    return GpsStatus.on;
   }
 
-  bool get isTracking => _activeTripId != null;
+  void _record(Position pos) {
+    if (_activeTripId == null) return;
+    _buffer.add({
+      'pointId': _uuid.v4(),
+      'lat': pos.latitude,
+      'lng': pos.longitude,
+      'accuracy': pos.accuracy,
+      'ts': DateTime.now().toUtc().toIso8601String(),
+    });
+    final path = [..._state.path, pos];
+    _emit(_state.copyWith(
+      position: pos,
+      path: path.length > 500 ? path.sublist(path.length - 500) : path,
+    ));
+  }
 
   /// Takes one fresh fix and sends it right away (used when the page becomes
   /// visible again on web, where background timers are throttled).
   Future<void> sendNow() async {
     if (_activeTripId == null) return;
     try {
-      final pos = await Geolocator.getCurrentPosition();
-      _buffer.add({
-        'pointId': _uuid.v4(),
-        'lat': pos.latitude,
-        'lng': pos.longitude,
-        'accuracy': pos.accuracy,
-        'ts': DateTime.now().toUtc().toIso8601String(),
-      });
+      _record(await Geolocator.getCurrentPosition());
     } catch (_) {
       // Location unavailable; still flush whatever is buffered.
     }
@@ -81,6 +145,7 @@ class LocationBatchService {
         createdAt: DateTime.now().toUtc().toIso8601String(),
       ),
     );
+    _emit(_state.copyWith(lastSentAt: DateTime.now()));
   }
 
   void stopTracking() {
@@ -90,5 +155,6 @@ class LocationBatchService {
     _flushTimer = null;
     _activeTripId = null;
     _buffer.clear();
+    _emit(const GpsState());
   }
 }

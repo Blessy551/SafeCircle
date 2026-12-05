@@ -13,7 +13,7 @@ import { emitToTrip } from '../realtime/socket.js';
 import { eventBus } from './eventBus.js';
 import { writeAlertSummary } from './messageWriter.js';
 
-const SMS_REASONS = new Set<AlertReason>(['sos', 'missed_checkin', 'buddy_nudge']);
+const SMS_REASONS = new Set<AlertReason>(['sos', 'missed_checkin', 'buddy_nudge', 'trip_started']);
 
 /** Each contact's personal link for this trip, rebuilt from the encrypted token. */
 async function loadShareUrls(tripId: string): Promise<Map<string, string>> {
@@ -140,6 +140,11 @@ export async function handleAlertRequested(payload: {
 
 export function registerDispatcherAgent(): void {
   eventBus.on('alert.requested', (payload) => handleAlertRequested(payload));
+
+  // Everyone in the circle hears that a trip started, with their own live link.
+  eventBus.on('trip.started', (payload) =>
+    handleAlertRequested({ tripId: payload.tripId, reason: 'trip_started', windowKey: 'start' }),
+  );
 
   eventBus.on('trip.arrived', async (payload) => {
     if (payload.previousStatus === 'alert' || payload.previousStatus === 'sos') {

@@ -42,10 +42,14 @@ export interface EventMap {
   };
   'alert.requested': {
     tripId: string;
-    reason: 'sos' | 'missed_checkin' | 'buddy_nudge' | 'all_clear';
+    reason: 'sos' | 'missed_checkin' | 'buddy_nudge' | 'all_clear' | 'trip_started';
     contactId?: string;
     summary?: string;
     windowKey?: string;
+  };
+  'trip.started': {
+    tripId: string;
+    userId: string;
   };
   'trip.arrived': {
     tripId: string;

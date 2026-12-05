@@ -114,10 +114,11 @@ class OutboxService {
   }
 
   Future<void> _dispatch(OutboxEntry entry) async {
-    final tripId = entry.payload['tripId'] as String;
+    final tripId = entry.payload['tripId'] as String?;
     switch (entry.type) {
       case 'sos':
-        await _api.request('POST', '/trips/$tripId/sos', body: {
+        // No trip running when SOS was pressed: the server opens an emergency trip.
+        await _api.request('POST', tripId == null ? '/me/sos' : '/trips/$tripId/sos', body: {
           'sosId': entry.id,
           'triggeredBy': entry.payload['triggeredBy'],
           if (entry.payload['location'] != null) 'location': entry.payload['location'],

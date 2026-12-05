@@ -279,6 +279,11 @@ describe('Agents, Timers, and Alerts', () => {
 
   it('retries failed alerts with backoff up to 5 attempts then marks failed', async () => {
     const { tripId } = await setupTripFixture(false);
+    // Starting a trip queues "trip started" messages in the background; this test is about other alerts.
+    for (let i = 0; i < 50 && (await AlertModel.countDocuments({ tripId, reason: 'trip_started' })) === 0; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await AlertModel.deleteMany({ reason: 'trip_started' });
     let sendCalls = 0;
     setAlertProviders({
       email: {

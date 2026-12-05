@@ -39,12 +39,20 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
     try {
       // Without a real location the results would be for the wrong city, so say so.
       try {
-        final pos = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 12),
-          ),
-        );
+        // Reuse the live trip fix when it is fresh; a street-level fix is enough here.
+        final live = ref.read(locationBatchServiceProvider).state.position;
+        final pos = live != null && DateTime.now().difference(live.timestamp).inMinutes < 5
+            ? live
+            : await Geolocator.getCurrentPosition(
+                locationSettings: const LocationSettings(
+                  accuracy: LocationAccuracy.medium,
+                  timeLimit: Duration(seconds: 6),
+                ),
+              ).catchError((Object _) async {
+                final last = await Geolocator.getLastKnownPosition();
+                if (last == null) throw Exception('no fix');
+                return last;
+              });
         _center = LatLng(pos.latitude, pos.longitude);
       } catch (_) {
         throw Exception(
@@ -106,7 +114,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                         ChoiceChip(
                           label: Text(opt.$2),
                           selected: _type == opt.$1,
-                          selectedColor: AppTokens.lightGreen,
+                          selectedColor: AppTokens.mintDeep,
                           onSelected: (_) {
                             setState(() => _type = opt.$1);
                             _load();
@@ -193,7 +201,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                                               label: p['name'] as String,
                                               child: const Icon(
                                                 LucideIcons.mapPin,
-                                                color: AppTokens.forest,
+                                                color: AppTokens.navy,
                                                 size: 30,
                                               ),
                                             ),

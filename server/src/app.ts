@@ -14,11 +14,13 @@ import { authRouter, meRouter } from './modules/auth/auth.routes.js';
 import { checkinsRouter } from './modules/checkins/checkins.routes.js';
 import { circlesRouter } from './modules/circles/circles.routes.js';
 import { circleContactsRouter, contactsRouter } from './modules/contacts/contacts.routes.js';
+import { demoRouter } from './modules/demo/demo.routes.js';
+import { familyRouter, notificationsRouter } from './modules/family/family.routes.js';
 import { locationsRouter } from './modules/locations/locations.routes.js';
 import { placesRouter } from './modules/places/places.routes.js';
 import { routesRouter } from './modules/routes/routes.routes.js';
 import { sharePublicRouter, tripShareLinksRouter } from './modules/share/share.routes.js';
-import { sosRouter } from './modules/sos/sos.routes.js';
+import { emergencySosRouter, sosRouter } from './modules/sos/sos.routes.js';
 import { tripsRouter } from './modules/trips/trips.routes.js';
 
 export function createApp(): express.Express {
@@ -83,6 +85,7 @@ export function createApp(): express.Express {
   });
 
   app.use('/auth', authRouter);
+  app.use('/me/sos', emergencySosRouter);
   app.use('/me', meRouter);
   app.use('/me/routes', routesRouter);
   app.use('/places', placesRouter);
@@ -95,6 +98,11 @@ export function createApp(): express.Express {
   app.use('/trips/:id/sos', sosRouter);
   app.use('/trips/:id/share-links', tripShareLinksRouter);
   app.use('/share', sharePublicRouter);
+  app.use('/family', familyRouter);
+  app.use('/notifications', notificationsRouter);
+  if (env.DEMO_ENABLED && env.NODE_ENV !== 'production') {
+    app.use('/demo', demoRouter);
+  }
 
   app.use(errorHandler);
   return app;

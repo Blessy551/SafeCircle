@@ -18,6 +18,8 @@ function templateSummary(input: SummaryInput): string {
       return `${input.name} missed a safety check-in on the way to ${input.destinationLabel}.`;
     case 'all_clear':
       return `${input.name} has arrived safely at ${input.destinationLabel}.`;
+    case 'trip_started':
+      return `${input.name} started a trip to ${input.destinationLabel}.`;
   }
 }
 

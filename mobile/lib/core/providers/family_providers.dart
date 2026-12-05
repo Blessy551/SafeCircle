@@ -1,0 +1,98 @@
+import 'dart:async';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'app_providers.dart';
+
+/// Everyone who shares their trips with the user, with their current or latest trip.
+final familyStatusProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  if (!ref.watch(authProvider).authenticated) return [];
+  final res = await ref.read(apiClientProvider).request('GET', '/family/status');
+  return List<Map<String, dynamic>>.from((res['people'] as List?) ?? []);
+});
+
+class NotificationsState {
+  final int unread;
+  final List<Map<String, dynamic>> items;
+
+  /// Unread notices that arrived since the last poll; drives the in-app banner.
+  final List<Map<String, dynamic>> fresh;
+
+  const NotificationsState({this.unread = 0, this.items = const [], this.fresh = const []});
+}
+
+/// Polls /notifications while signed in. Trip starts, SOS, missed check-ins and
+/// arrivals of family members show up here within a few seconds.
+class NotificationsNotifier extends StateNotifier<NotificationsState> {
+  final Ref _ref;
+  Timer? _timer;
+  final Set<String> _seen = {};
+  bool _primed = false;
+
+  NotificationsNotifier(this._ref) : super(const NotificationsState()) {
+    _ref.listen<AuthState>(authProvider, (_, next) => _sync(next.authenticated), fireImmediately: true);
+  }
+
+  void _sync(bool authenticated) {
+    _timer?.cancel();
+    _timer = null;
+    _seen.clear();
+    _primed = false;
+    state = const NotificationsState();
+    if (!authenticated) return;
+    unawaited(refresh());
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(refresh()));
+  }
+
+  Future<void> refresh() async {
+    try {
+      final res = await _ref.read(apiClientProvider).request('GET', '/notifications');
+      final items = List<Map<String, dynamic>>.from((res['notifications'] as List?) ?? []);
+      // The first load after sign-in is history, not news.
+      final fresh = _primed
+          ? items.where((n) => n['read'] != true && !_seen.contains(n['id'])).toList()
+          : <Map<String, dynamic>>[];
+      _seen.addAll(items.map((n) => n['id'] as String));
+      _primed = true;
+      state = NotificationsState(unread: (res['unread'] as num?)?.toInt() ?? 0, items: items, fresh: fresh);
+      if (fresh.isNotEmpty) _ref.invalidate(familyStatusProvider);
+    } catch (_) {
+      // Offline; try again on the next tick.
+    }
+  }
+
+  Future<void> markAllRead() async {
+    try {
+      await _ref.read(apiClientProvider).request('POST', '/notifications/read');
+    } catch (_) {}
+    state = NotificationsState(
+      items: [for (final n in state.items) {...n, 'read': true}],
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+}
+
+final notificationsProvider = StateNotifierProvider<NotificationsNotifier, NotificationsState>(
+  (ref) => NotificationsNotifier(ref),
+);
+
+/// Short written status, never color alone.
+String personStatusText(Map<String, dynamic> person) {
+  final trip = person['trip'] as Map<String, dynamic>?;
+  if (trip == null) return 'No trip right now';
+  final label = trip['statusLabel'] as String? ?? '';
+  final dest = (trip['destination'] as Map?)?['label'] ?? '';
+  return trip['open'] == true ? '$label to $dest' : '$label at $dest';
+}
+
+String agoText(String? iso) {
+  final t = iso == null ? null : DateTime.tryParse(iso);
+  if (t == null) return '';
+  final d = DateTime.now().difference(t.toLocal());
+  if (d.inSeconds < 60) return 'just now';
+  if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+  return '${d.inHours} h ago';
+}

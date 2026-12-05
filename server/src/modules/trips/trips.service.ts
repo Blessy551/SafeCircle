@@ -65,6 +65,7 @@ export async function startTrip(
     expectedArrival: string;
     pin?: string;
   },
+  opts: { emergencySosId?: string } = {},
 ): Promise<{ trip: ITrip; shareLinks: CreatedShareLinkInfo[] }> {
   assertObjectId(input.circleId, 'circle');
   const circle = await CircleModel.findOne({ _id: input.circleId, ownerId: userId });
@@ -114,6 +115,7 @@ export async function startTrip(
     status: 'active',
     startedAt: now,
     checkinWindowMs,
+    ...(opts.emergencySosId ? { emergencySosId: opts.emergencySosId } : {}),
   });
 
   const pinHash = input.pin ? await bcrypt.hash(input.pin, 10) : null;
@@ -145,6 +147,9 @@ export async function startTrip(
     scheduleTimer('eta_due', String(trip._id), expectedArrival),
     scheduleTimer('trip_expire', String(trip._id), expiresAt),
   ]);
+
+  // An emergency trip goes straight to SOS; a "started a trip" message would only confuse.
+  if (!opts.emergencySosId) eventBus.emit('trip.started', { tripId: String(trip._id), userId });
 
   return { trip, shareLinks };
 }

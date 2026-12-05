@@ -1,6 +1,7 @@
 import { eventBus } from './eventBus.js';
 import { registerCheckinAgent } from './checkinAgent.js';
 import { registerDispatcherAgent } from './dispatcherAgent.js';
+import { registerFamilyAgent } from './familyAgent.js';
 import { registerRiskAgent, setExpectedCellsResolver } from './riskAgent.js';
 import { registerTimerHandler } from '../timers/worker.js';
 import { getExpectedCellsForTrip, recordTripRouteProfile } from '../modules/routes/routes.service.js';
@@ -16,6 +17,7 @@ export function registerAgents(): void {
   registerRiskAgent();
   registerCheckinAgent();
   registerDispatcherAgent();
+  registerFamilyAgent();
 
   eventBus.on('trip.arrived', (payload) => recordTripRouteProfile(payload.tripId));
 

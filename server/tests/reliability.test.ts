@@ -369,6 +369,11 @@ describe('Reliability fixes', () => {
   it('skips a stale "missed check-in" alert once the trip is resolved, but still sends SOS alerts', async () => {
     const { tripId, shareLinks } = await startTripFixture();
     const contactId = shareLinks[0].contactId;
+    // Starting a trip queues "trip started" messages in the background; this test is about other alerts.
+    for (let i = 0; i < 50 && (await AlertModel.countDocuments({ tripId, reason: 'trip_started' })) === 0; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    await AlertModel.deleteMany({ reason: 'trip_started' });
     const sent: string[] = [];
     const provider = {
       send: async (a: { body: string }) => {
@@ -427,23 +432,28 @@ describe('Nearby places failure handling', () => {
     await PlacesCacheModel.deleteMany({});
 
     const hospital = { id: 7, type: 'node', lat: 17.386, lon: 78.487, tags: { name: 'City Hospital' } };
-    const fetchMock = vi
-      .fn()
-      // 1st server: rate limited
-      .mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({}) })
-      // 2nd server: 200 but the query silently failed
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ elements: [], remark: 'runtime error: Query timed out' }) })
-      // retry round: 2 km empty, then 5 km finds one
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ elements: [] }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ elements: [hospital] }) });
+    // Round 1: every server fails (rate limited, or 200 with a failure remark).
+    // Round 2: only the first server works; 2 km is empty, 5 km finds one.
+    let round = 1;
+    const fetchMock = vi.fn(async (url: string, init: { body: string }) => {
+      const body = decodeURIComponent(init.body);
+      if (round === 1) {
+        return url.includes('overpass-api.de')
+          ? { ok: false, status: 429, json: async () => ({}) }
+          : { ok: true, json: async () => ({ elements: [], remark: 'runtime error: Query timed out' }) };
+      }
+      if (!url.includes('overpass-api.de')) return { ok: false, status: 503, json: async () => ({}) };
+      return { ok: true, json: async () => ({ elements: body.includes('around:5000') ? [hospital] : [] }) };
+    });
     vi.stubGlobal('fetch', fetchMock);
 
-    // Both servers fail -> error, and nothing is cached
+    // All servers fail -> error, and nothing is cached
     await expect(
       findNearbyPlaces({ lat: 17.385, lng: 78.4867, type: 'hospital', radius: 2000 }),
     ).rejects.toMatchObject({ statusCode: 502, code: 'PLACES_UNAVAILABLE' });
     expect(await PlacesCacheModel.countDocuments()).toBe(0);
 
+    round = 2;
     // Now it works, widening the radius once, and the result is cached
     const ok = await findNearbyPlaces({ lat: 17.385, lng: 78.4867, type: 'hospital', radius: 2000 });
     expect(ok.places).toHaveLength(1);

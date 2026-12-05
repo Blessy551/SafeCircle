@@ -88,7 +88,7 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
                 liveRegion: true,
                 child: Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: AppTheme.cardDecoration(color: AppTokens.butter),
+                  decoration: AppTheme.cardDecoration(color: AppTokens.accentSoft),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -102,8 +102,8 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
                       LinearProgressIndicator(
                         value: _secondsLeft / 120,
                         minHeight: 10,
-                        color: AppTokens.deepBrown,
-                        backgroundColor: AppTokens.sand,
+                        color: AppTokens.ink,
+                        backgroundColor: AppTokens.mint,
                       ),
                     ],
                   ),
@@ -112,8 +112,8 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
               const SizedBox(height: 24),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTokens.lightGreen,
-                  foregroundColor: AppTokens.forest,
+                  backgroundColor: AppTokens.mintDeep,
+                  foregroundColor: AppTokens.navy,
                   minimumSize: const Size.fromHeight(56),
                 ),
                 onPressed: _sending ? null : () => _answer('safe'),

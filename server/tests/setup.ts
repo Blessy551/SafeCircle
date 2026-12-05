@@ -8,6 +8,8 @@ export function setupTestDb(): void {
   beforeAll(async () => {
     mongoServer = await MongoMemoryServer.create();
     await mongoose.connect(mongoServer.getUri());
+    // Same as the server: unique indexes must exist before the first test writes.
+    await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
   });
 
   afterEach(async () => {

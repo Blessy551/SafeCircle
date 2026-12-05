@@ -16,6 +16,13 @@ final locationBatchServiceProvider = Provider<LocationBatchService>((ref) {
   return LocationBatchService(ref.watch(outboxServiceProvider));
 });
 
+/// Live GPS state for the active trip: on/off, current fix, path, last send.
+final gpsStateProvider = StreamProvider<GpsState>((ref) async* {
+  final svc = ref.watch(locationBatchServiceProvider);
+  yield svc.state;
+  yield* svc.states;
+});
+
 final shakeServiceProvider = Provider<ShakeService>((ref) => ShakeService());
 
 final highContrastProvider = StateProvider<bool>((ref) => false);
@@ -113,6 +120,31 @@ class AuthNotifier extends StateNotifier<AuthState> {
       user: res['user'] as Map<String, dynamic>,
     );
   }
+
+  /// Demo sign-in. The student gets a session; the parent and friend get
+  /// their private watcher link, which is returned for the caller to open.
+  Future<String?> demoLogin(String persona) async {
+    final res = await _api.request(
+      'POST',
+      '/demo/login',
+      body: {'persona': persona},
+      auth: false,
+    );
+    if (res['opens'] == 'link') return res['url'] as String;
+    await _api.saveTokens(
+      res['accessToken'] as String,
+      res['refreshToken'] as String,
+    );
+    state = AuthState(
+      loading: false,
+      authenticated: true,
+      user: res['user'] as Map<String, dynamic>,
+    );
+    return null;
+  }
+
+  bool get isDemoUser =>
+      (state.user?['email'] as String? ?? '').endsWith('@demo.safecircle.local');
 
   Future<void> refreshMe() async {
     final res = await _api.request('GET', '/me');

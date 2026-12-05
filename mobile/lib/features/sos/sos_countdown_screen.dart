@@ -1,16 +1,13 @@
 import 'dart:async';
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:uuid/uuid.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/haptics/haptics.dart';
-import '../../services/outbox/outbox_service.dart';
+import '../../services/sos/sos_sender.dart';
 
 class SosCountdownScreen extends ConsumerStatefulWidget {
   const SosCountdownScreen({super.key});
@@ -24,7 +21,8 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   Timer? _timer;
   bool _sent = false;
   bool _cancelled = false;
-  bool _isOffline = false;
+  bool _sending = false;
+  SosResult? _result;
   final _pinCtrl = TextEditingController();
 
   @override
@@ -48,41 +46,16 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   }
 
   Future<void> _dispatchSos({required String triggeredBy, bool silentUi = false}) async {
-    final trip = ref.read(activeTripProvider);
-    final tripId = (trip?['_id'] as String?) ?? 'none';
-
-    Map<String, dynamic>? loc;
-    try {
-      final pos = await Geolocator.getCurrentPosition();
-      loc = {'lat': pos.latitude, 'lng': pos.longitude};
-    } catch (_) {}
-
-    final conn = await Connectivity().checkConnectivity();
-    final offline = conn.every((c) => c == ConnectivityResult.none);
-
-    if (trip != null) {
-      await ref.read(outboxServiceProvider).enqueue(
-            OutboxEntry(
-              id: const Uuid().v4(),
-              type: 'sos',
-              payload: {
-                'tripId': tripId,
-                'triggeredBy': triggeredBy,
-                if (loc != null) 'location': loc,
-              },
-              createdAt: DateTime.now().toUtc().toIso8601String(),
-            ),
-          );
+    if (!silentUi && mounted) setState(() => _sending = true);
+    final result = await sendSos(ref, triggeredBy: triggeredBy);
+    if (result.outcome == SosOutcome.queued && !silentUi) {
+      await _openSmsFallback(ref.read(activeTripProvider), result.location);
     }
-
-    if (offline && !silentUi) {
-      await _openSmsFallback(trip, loc);
-    }
-
     if (mounted && !silentUi) {
       setState(() {
+        _sending = false;
         _sent = true;
-        _isOffline = offline;
+        _result = result;
       });
     }
   }
@@ -150,8 +123,6 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
-    final trip = ref.watch(activeTripProvider);
-    final contacts = List<Map<String, dynamic>>.from((trip?['contacts'] as List?) ?? []);
 
     return Scaffold(
       appBar: AppBar(title: const Text('SOS')),
@@ -165,10 +136,10 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(20),
-                      decoration: AppTheme.cardDecoration(color: AppTokens.lightGreen),
+                      decoration: AppTheme.cardDecoration(color: AppTokens.mintDeep),
                       child: const Text(
                         'SOS cancelled.',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppTokens.forest),
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppTokens.navy),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -179,43 +150,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
                   ],
                 )
               : _sent
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Semantics(
-                          liveRegion: true,
-                          child: Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: AppTheme.cardDecoration(
-                              color: _isOffline ? AppTokens.butter : AppTokens.sosRed,
-                            ),
-                            child: Text(
-                              _isOffline ? s.offlineSos : s.sosSent,
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                color: _isOffline ? AppTokens.deepBrown : Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        if (contacts.isNotEmpty) ...[
-                          Text('Alerted contacts', style: Theme.of(context).textTheme.titleLarge),
-                          const SizedBox(height: 8),
-                          ...contacts.map((c) => ListTile(
-                                leading: const Icon(LucideIcons.checkCircle, color: AppTokens.forest),
-                                title: Text('${c['name']} (${c['role']})'),
-                                subtitle: Text('Email: ${c['email']} | SMS: ${c['phone']}'),
-                              )),
-                        ],
-                        const Spacer(),
-                        ElevatedButton(
-                          onPressed: () => context.pop(),
-                          child: const Text('Back'),
-                        ),
-                      ],
-                    )
+                  ? _SosResultView(result: _result!, onBack: () => context.pop())
                   : Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -227,7 +162,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: AppTokens.sosRed,
-                              border: Border.all(color: AppTokens.deepBrown, width: 3),
+                              border: Border.all(color: AppTokens.ink, width: 3),
                             ),
                             alignment: Alignment.center,
                             child: Text(
@@ -241,8 +176,8 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
                           ),
                         ),
                         const SizedBox(height: 24),
-                        const Text(
-                          'Sending SOS to your circle...',
+                        Text(
+                          _sending ? 'Sending now...' : 'Sending SOS to your circle...',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                         ),
@@ -250,7 +185,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             minimumSize: const Size.fromHeight(64),
-                            backgroundColor: AppTokens.butter,
+                            backgroundColor: AppTokens.accent,
                           ),
                           onPressed: _handleCancel,
                           icon: const Icon(LucideIcons.x),
@@ -260,6 +195,73 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
                     ),
         ),
       ),
+    );
+  }
+}
+
+/// Says plainly what happened: who was told, or that it is waiting for signal, or that
+/// nobody could be told.
+class _SosResultView extends ConsumerWidget {
+  final SosResult result;
+  final VoidCallback onBack;
+
+  const _SosResultView({required this.result, required this.onBack});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final String headline;
+    final Color bg;
+    final Color fg;
+    switch (result.outcome) {
+      case SosOutcome.delivered:
+        headline = s.sosSent;
+        bg = AppTokens.sosRed;
+        fg = Colors.white;
+      case SosOutcome.queued:
+        headline = s.offlineSos;
+        bg = AppTokens.accentSoft;
+        fg = AppTokens.ink;
+      case SosOutcome.noContacts:
+        headline = 'Nobody is in your circle yet, so this SOS could not reach anyone. Call 112 now.';
+        bg = AppTokens.accentSoft;
+        fg = AppTokens.ink;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: AppTheme.cardDecoration(color: bg),
+            child: Text(headline, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: fg)),
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (result.outcome == SosOutcome.delivered && result.alerted.isNotEmpty) ...[
+          Text('Alerted by email and SMS', style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          for (final name in result.alerted)
+            ListTile(
+              leading: const Icon(LucideIcons.checkCircle, color: AppTokens.navy),
+              title: Text(name),
+            ),
+        ],
+        if (result.location == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('Your location could not be read yet. It will be shared as soon as GPS has a fix.'),
+          ),
+        const Spacer(),
+        ElevatedButton.icon(
+          onPressed: () => launchUrl(Uri.parse('tel:112')),
+          icon: const Icon(LucideIcons.phone),
+          label: const Text('Call 112'),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(onPressed: onBack, child: const Text('Back')),
+      ],
     );
   }
 }

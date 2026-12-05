@@ -101,6 +101,23 @@ export async function login(input: {
   return { user: toSafeUser(user), accessToken, refreshToken: refresh.token };
 }
 
+/** Signs in a user without a password. Used only by the demo module. */
+export async function issueSession(
+  userId: string,
+): Promise<{ user: SafeUser; accessToken: string; refreshToken: string }> {
+  const user = await UserModel.findById(userId);
+  if (!user) {
+    throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');
+  }
+  const now = new Date();
+  user.refreshTokens = user.refreshTokens.filter((t) => t.expiresAt > now);
+  const accessToken = signAccessToken(String(user._id));
+  const refresh = signRefreshToken(String(user._id));
+  user.refreshTokens.push({ tokenHash: sha256(refresh.token), expiresAt: refresh.expiresAt });
+  await user.save();
+  return { user: toSafeUser(user), accessToken, refreshToken: refresh.token };
+}
+
 export async function refreshTokens(
   rawRefreshToken: string,
 ): Promise<{ accessToken: string; refreshToken: string }> {

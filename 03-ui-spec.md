@@ -4,8 +4,8 @@ Two clients: Flutter app (the user) and a small React web view (circle members v
 
 ## Rules
 1. No emoji anywhere: screens, buttons, notifications, errors, email, SMS. Icons come from one rounded line-icon set (Lucide for React, `lucide_icons` for Flutter).
-2. Theme: butter yellow leads, light brown for structure, light green for safe and confirmed states.
-3. Not a default Material or Bootstrap look. Rounded shapes, own type, flat offset shadows.
+2. Theme: deep navy leads, warm orange for actions and highlights, soft mint for tiles and safe states, on a pale blue-grey page.
+3. Not a default Material or Bootstrap look. Rounded shapes, own type, soft shadows.
 4. Friendly, calm copy. Sentence case. Capitals only for SOS.
 5. Every option is visible. No hamburger menus, no icon-only buttons, no action that depends only on a gesture or shake.
 6. Status is always written in words, never color or icon alone.
@@ -13,21 +13,23 @@ Two clients: Flutter app (the user) and a small React web view (circle members v
 ## Tokens
 | Token | Hex | Use |
 |---|---|---|
-| butter | #FFE066 | App bar, primary buttons |
-| butterLight | #FFF8D6 | Page background |
-| sand | #F3E3CC | Cards, secondary buttons |
-| lightBrown | #96683F | Borders, dividers, decoration only, never text |
-| lightGreen | #BFE3B4 | Safe, arrived, selected |
-| forest | #1F5130 | Text and icons on light green |
-| deepBrown | #3E2A1A | Primary text and icons |
-| midBrown | #6B4A2F | Secondary text |
+| background | #EAF2F2 | Page background |
+| surface | #FFFFFF | Cards, inputs, bottom nav, secondary buttons |
+| navy | #1F3A5F | Hero cards, selected nav icon, text and icons on mint |
+| accent | #F5A341 | Primary buttons, highlighted headline word, ring badges |
+| accentSoft | #FDE6C4 | Notices, banners, demo tiles |
+| mint | #D3EAE7 | Feature tiles, nav indicator |
+| mintDeep | #B2D8D3 | Safe, arrived, selected |
+| ink | #15263C | Primary text and icons |
+| inkMuted | #55667A | Secondary text |
+| line | #D5E2E4 | Borders, dividers, decoration only, never text |
 | sosRed | #B3261E | SOS only, nothing else |
 
-Buttons and inputs get a 2 px deepBrown outline. Offer a high-contrast mode in Settings (deeper brown, no light brown outlines). Verify contrast with a checker.
+Primary buttons are accent with ink text. Inputs and secondary buttons get a 1.5 px line outline. Offer a high-contrast mode in Settings (black text, 2 px black outlines, no shadows). Verify contrast with a checker.
 
 ## Type, shape, motion
 - Nunito for headings, Atkinson Hyperlegible for body. Body 16 sp minimum, buttons and labels 18 sp, check-in and SOS text 22 sp or more, line height 1.5.
-- 20 dp card radius, fully rounded buttons, 2 px outlines, flat offset shadow in lightBrown.
+- 24 dp card radius, fully rounded buttons, no card outlines, soft navy-tinted shadow. Navy hero card at the top of a screen, mint tiles with a white icon circle below it.
 - Circle motif: circle members as ringed initials avatars, a ringed position marker, SOS with a double ring.
 - Slow pulse on the live-trip ring. Off when reduce motion is on. Nothing flashes more than 3 times a second.
 

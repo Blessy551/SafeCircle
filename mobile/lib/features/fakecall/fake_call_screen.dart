@@ -1,13 +1,26 @@
 import 'dart:async';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:uuid/uuid.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/haptics/haptics.dart';
-import '../../services/outbox/outbox_service.dart';
+import '../../services/sos/sos_sender.dart';
+
+enum _Phase { setup, waiting, ringing, inCall }
+
+/// What the caller says once answered. Gaps let the user "reply" out loud.
+const _script = [
+  'Hi, where are you right now?',
+  'Okay. Stay on the line with me, I am leaving now.',
+  'I can see where you are. I will be there in about five minutes.',
+  'Keep walking towards the main road, where it is bright.',
+  'Are you still there? Talk to me.',
+  'Good. I am almost there. Do not hang up.',
+];
 
 class FakeCallScreen extends ConsumerStatefulWidget {
   const FakeCallScreen({super.key});
@@ -18,174 +31,331 @@ class FakeCallScreen extends ConsumerStatefulWidget {
 
 class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
   final _callerCtrl = TextEditingController(text: 'Mom');
+  final _ring = AudioPlayer();
+  final _tts = FlutterTts();
   int _delaySeconds = 0;
-  bool _ringing = false;
-  bool _inCall = false;
-  bool _quietSent = false;
-  Timer? _delayTimer;
+  int _countdown = 0;
+  _Phase _phase = _Phase.setup;
+  Duration _talkTime = Duration.zero;
+  bool _muted = false;
+  bool _speaker = false;
+  String? _quietStatus;
+  Timer? _tick;
+  Timer? _vibrate;
+  int _callId = 0;
 
-  void _startFakeCall() {
-    _delayTimer?.cancel();
-    if (_delaySeconds == 0) {
-      _triggerRing();
-    } else {
-      _delayTimer = Timer(Duration(seconds: _delaySeconds), _triggerRing);
-    }
+  String get _caller => _callerCtrl.text.trim().isEmpty ? 'Unknown' : _callerCtrl.text.trim();
+
+  String get _initials {
+    final parts = _caller.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    return parts.take(2).map((p) => p[0].toUpperCase()).join();
   }
 
-  void _triggerRing() {
-    if (!mounted) return;
-    Haptics.vibrate(800);
+  @override
+  void initState() {
+    super.initState();
+    _ring.setReleaseMode(ReleaseMode.loop);
+    _tts.awaitSpeakCompletion(true);
+    _tts.setSpeechRate(0.45);
+    _tts.setPitch(1.0);
+  }
+
+  void _start() {
+    _stopAll();
+    if (_delaySeconds == 0) {
+      _ringNow();
+      return;
+    }
     setState(() {
-      _ringing = true;
-      _inCall = false;
+      _phase = _Phase.waiting;
+      _countdown = _delaySeconds;
+    });
+    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      if (_countdown <= 1) {
+        t.cancel();
+        _ringNow();
+      } else {
+        setState(() => _countdown--);
+      }
     });
   }
 
-  Future<void> _sendQuietSos() async {
-    final trip = ref.read(activeTripProvider);
-    if (trip != null) {
-      await ref.read(outboxServiceProvider).enqueue(
-            OutboxEntry(
-              id: const Uuid().v4(),
-              type: 'sos',
-              payload: {
-                'tripId': trip['_id'],
-                'triggeredBy': 'quiet',
-              },
-              createdAt: DateTime.now().toUtc().toIso8601String(),
-            ),
-          );
+  Future<void> _ringNow() async {
+    if (!mounted) return;
+    setState(() => _phase = _Phase.ringing);
+    Haptics.vibrate(800);
+    _vibrate = Timer.periodic(const Duration(seconds: 3), (_) => Haptics.vibrate(800));
+    try {
+      await _ring.play(AssetSource('sounds/ringtone.wav'), volume: 1.0);
+    } catch (_) {
+      // Sound blocked (silent mode or browser policy): the screen still rings visually.
     }
-    if (mounted) {
-      setState(() => _quietSent = true);
+  }
+
+  Future<void> _answer() async {
+    _vibrate?.cancel();
+    await _ring.stop();
+    final id = ++_callId;
+    setState(() {
+      _phase = _Phase.inCall;
+      _talkTime = Duration.zero;
+    });
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _talkTime += const Duration(seconds: 1));
+    });
+    await Future.delayed(const Duration(milliseconds: 900));
+    for (var i = 0; id == _callId && mounted; i = (i + 1) % _script.length) {
+      if (!_muted) await _tts.speak(_script[i]);
+      // Pause so it sounds like a conversation, not a recording.
+      await Future.delayed(Duration(seconds: 4 + (i % 3)));
     }
+  }
+
+  void _stopAll() {
+    _callId++;
+    _tick?.cancel();
+    _vibrate?.cancel();
+    _ring.stop();
+    _tts.stop();
+  }
+
+  void _hangUp() {
+    _stopAll();
+    setState(() => _phase = _Phase.setup);
+  }
+
+  Future<void> _quietSos() async {
+    setState(() => _quietStatus = 'Sending quiet SOS...');
+    final r = await sendSos(ref, triggeredBy: 'quiet');
+    if (!mounted) return;
+    setState(() {
+      _quietStatus = switch (r.outcome) {
+        SosOutcome.delivered => r.alerted.isEmpty ? 'Quiet SOS sent.' : 'Quiet SOS sent to ${r.alerted.join(', ')}.',
+        SosOutcome.queued => 'No signal. Quiet SOS will send as soon as you are back online.',
+        SosOutcome.noContacts => 'Nobody is in your circle yet. Call 112 if you are in danger.',
+      };
+    });
   }
 
   @override
   void dispose() {
-    _delayTimer?.cancel();
+    _stopAll();
+    _ring.dispose();
     _callerCtrl.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final s = ref.watch(stringsProvider);
+  String get _clock {
+    final m = _talkTime.inMinutes.toString().padLeft(2, '0');
+    final s = (_talkTime.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
 
-    if (_ringing || _inCall) {
-      return Scaffold(
-        backgroundColor: AppTokens.deepBrown,
-        body: SafeArea(
+  Widget _roundButton({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required Color iconColor,
+    required VoidCallback onTap,
+    double size = 72,
+  }) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: color,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(width: size, height: size, child: Icon(icon, color: iconColor, size: size * 0.4)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(label, style: const TextStyle(color: Colors.white, fontSize: 14)),
+        ],
+      ),
+    );
+  }
+
+  Widget _callScreen() {
+    final ringing = _phase == _Phase.ringing;
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF16263B), AppTokens.navy, Color(0xFF0F1B2B)],
+          ),
+        ),
+        child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Column(
+                Text(
+                  ringing ? 'Incoming call' : _clock,
+                  style: const TextStyle(color: Color(0xFFD6E0EC), fontSize: 16, letterSpacing: 0.5),
+                ),
+                const SizedBox(height: 28),
+                CircleAvatar(
+                  radius: 52,
+                  backgroundColor: AppTokens.mintDeep,
+                  child: Text(
+                    _initials,
+                    style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: AppTokens.navy),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  _caller,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                const Text('Mobile', style: TextStyle(fontSize: 17, color: Color(0xFFD6E0EC))),
+                const Spacer(),
+                if (!ringing)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 36),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _roundButton(
+                          icon: _muted ? LucideIcons.micOff : LucideIcons.mic,
+                          label: _muted ? 'Unmute' : 'Mute',
+                          color: _muted ? Colors.white : const Color(0x33FFFFFF),
+                          iconColor: _muted ? AppTokens.navy : Colors.white,
+                          size: 64,
+                          onTap: () {
+                            setState(() => _muted = !_muted);
+                            if (_muted) _tts.stop();
+                          },
+                        ),
+                        _roundButton(
+                          icon: LucideIcons.grid3x3,
+                          label: 'Keypad',
+                          color: const Color(0x33FFFFFF),
+                          iconColor: Colors.white,
+                          size: 64,
+                          onTap: () {},
+                        ),
+                        _roundButton(
+                          icon: LucideIcons.volume2,
+                          label: 'Speaker',
+                          color: _speaker ? Colors.white : const Color(0x33FFFFFF),
+                          iconColor: _speaker ? AppTokens.navy : Colors.white,
+                          size: 64,
+                          onTap: () => setState(() => _speaker = !_speaker),
+                        ),
+                      ],
+                    ),
+                  ),
+                Row(
+                  mainAxisAlignment: ringing ? MainAxisAlignment.spaceAround : MainAxisAlignment.center,
                   children: [
-                    const SizedBox(height: 40),
-                    const Icon(LucideIcons.phoneCall, size: 56, color: AppTokens.butter),
-                    const SizedBox(height: 16),
-                    Text(
-                      _callerCtrl.text.trim().isEmpty ? 'Caller' : _callerCtrl.text.trim(),
-                      style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: Colors.white),
+                    _roundButton(
+                      icon: LucideIcons.phoneOff,
+                      label: ringing ? 'Decline' : 'End',
+                      color: AppTokens.accent,
+                      iconColor: AppTokens.navy,
+                      onTap: _hangUp,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _inCall ? 'Call connected' : 'Incoming call...',
-                      style: const TextStyle(fontSize: 18, color: AppTokens.butterLight),
-                    ),
+                    if (ringing)
+                      _roundButton(
+                        icon: LucideIcons.phone,
+                        label: 'Accept',
+                        color: AppTokens.mintDeep,
+                        iconColor: AppTokens.navy,
+                        onTap: _answer,
+                      ),
                   ],
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!_inCall)
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(backgroundColor: AppTokens.lightGreen),
-                        onPressed: () => setState(() {
-                          _ringing = false;
-                          _inCall = true;
-                        }),
-                        child: const Text('Answer call'),
-                      ),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppTokens.butter),
-                      onPressed: () => setState(() {
-                        _ringing = false;
-                        _inCall = false;
-                      }),
-                      child: const Text('End call'),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: _sendQuietSos,
-                      child: Text(_quietSent ? 'Quiet SOS sent' : s.quietSos),
-                    ),
-                  ],
+                const SizedBox(height: 20),
+                TextButton(
+                  onPressed: _quietStatus == null ? _quietSos : null,
+                  child: Text(
+                    _quietStatus ?? ref.read(stringsProvider).quietSos,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFFD6E0EC), fontSize: 14),
+                  ),
                 ),
               ],
             ),
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_phase == _Phase.ringing || _phase == _Phase.inCall) return _callScreen();
+    final s = ref.watch(stringsProvider);
+    final waiting = _phase == _Phase.waiting;
 
     return Scaffold(
       appBar: AppBar(title: Text(s.fakeCall)),
       body: SafeArea(
-        child: Padding(
+        child: ListView(
           padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: _callerCtrl,
-                decoration: const InputDecoration(labelText: 'Caller name'),
-              ),
-              const SizedBox(height: 16),
-              const Text('Delay', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final opt in const [
-                    (0, 'Now'),
-                    (10, '10 seconds'),
-                    (30, '30 seconds'),
-                    (60, '1 minute'),
-                  ])
-                    ChoiceChip(
-                      label: Text(opt.$2),
-                      selected: _delaySeconds == opt.$1,
-                      selectedColor: AppTokens.lightGreen,
-                      onSelected: (_) => setState(() => _delaySeconds = opt.$1),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton.icon(
-                onPressed: _startFakeCall,
-                icon: const Icon(LucideIcons.phone),
-                label: const Text('Start fake call'),
+          children: [
+            TextField(
+              controller: _callerCtrl,
+              enabled: !waiting,
+              decoration: const InputDecoration(labelText: 'Caller name'),
+            ),
+            const SizedBox(height: 16),
+            const Text('Delay', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final opt in const [(0, 'Now'), (10, '10 seconds'), (30, '30 seconds'), (60, '1 minute')])
+                  ChoiceChip(
+                    label: Text(opt.$2),
+                    selected: _delaySeconds == opt.$1,
+                    selectedColor: AppTokens.mintDeep,
+                    onSelected: waiting ? null : (_) => setState(() => _delaySeconds = opt.$1),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            if (waiting) ...[
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  'Your phone will ring in $_countdown seconds.',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _sendQuietSos,
-                icon: const Icon(LucideIcons.shieldAlert),
-                label: Text(_quietSent ? 'Quiet SOS queued' : s.quietSos),
+              OutlinedButton(onPressed: _hangUp, child: const Text('Cancel call')),
+            ] else
+              ElevatedButton.icon(
+                onPressed: _start,
+                icon: const Icon(LucideIcons.phone),
+                label: const Text('Start'),
               ),
-              const Spacer(),
-              TextButton(
-                onPressed: () => context.pop(),
-                child: const Text('Close'),
-              ),
-            ],
-          ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _quietStatus == null ? _quietSos : null,
+              icon: const Icon(LucideIcons.shieldAlert),
+              label: Text(_quietStatus ?? s.quietSos),
+            ),
+            const SizedBox(height: 24),
+            TextButton(
+              onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+              child: const Text('Close'),
+            ),
+          ],
         ),
       ),
     );

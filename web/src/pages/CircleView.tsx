@@ -410,7 +410,7 @@ export function CircleView() {
                       {polylinePositions.length > 1 && (
                         <Polyline
                           positions={polylinePositions}
-                          pathOptions={{ color: '#3E2A1A', weight: 4 }}
+                          pathOptions={{ color: '#1F3A5F', weight: 4 }}
                         />
                       )}
                       <CircleMarker
@@ -420,8 +420,8 @@ export function CircleView() {
                         ]}
                         radius={10}
                         pathOptions={{
-                          color: '#1F5130',
-                          fillColor: '#BFE3B4',
+                          color: '#1F3A5F',
+                          fillColor: '#B2D8D3',
                           fillOpacity: 0.9,
                           weight: 3,
                         }}
@@ -439,8 +439,8 @@ export function CircleView() {
                             ]}
                             radius={14}
                             pathOptions={{
-                              color: '#3E2A1A',
-                              fillColor: '#FFE066',
+                              color: '#1F3A5F',
+                              fillColor: '#F5A341',
                               fillOpacity: 0.5,
                               weight: 2,
                             }}
@@ -452,9 +452,9 @@ export function CircleView() {
                             ]}
                             radius={7}
                             pathOptions={{
-                              color: '#3E2A1A',
+                              color: '#1F3A5F',
                               fillColor:
-                                screen.data.trip.status === 'sos' ? '#B3261E' : '#FFE066',
+                                screen.data.trip.status === 'sos' ? '#B3261E' : '#F5A341',
                               fillOpacity: 1,
                               weight: 2,
                             }}
@@ -497,7 +497,7 @@ export function CircleView() {
 
             {screen.data.acks.length > 0 && (
               <section className="sc-card sc-card--safe" aria-live="polite">
-                <h2 style={{ fontSize: 18, marginBottom: 8, color: 'var(--forest)' }}>
+                <h2 style={{ fontSize: 18, marginBottom: 8, color: 'var(--navy)' }}>
                   Responder updates
                 </h2>
                 <ul style={{ margin: 0, paddingLeft: 20 }}>

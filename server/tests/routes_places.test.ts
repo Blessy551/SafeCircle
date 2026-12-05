@@ -189,7 +189,9 @@ describe('Route Profiles and Nearby Places', () => {
     expect(res1.body.places).toHaveLength(2);
     expect(res1.body.places[0].hoursListed).toBe(false);
     expect(res1.body.places[1].hoursListed).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Every Overpass server is asked once, in parallel.
+    const callsAfterFirst = fetchMock.mock.calls.length;
+    expect(callsAfterFirst).toBeGreaterThanOrEqual(1);
 
     // Second call hits cache
     const res2 = await request(app)
@@ -197,6 +199,6 @@ describe('Route Profiles and Nearby Places', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(res2.status).toBe(200);
     expect(res2.body.cached).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(callsAfterFirst);
   });
 });

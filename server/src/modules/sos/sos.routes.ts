@@ -16,3 +16,18 @@ sosRouter.post('/', async (req: AuthRequest, res, next) => {
     next(err);
   }
 });
+
+/** SOS with no trip running: POST /me/sos. */
+export const emergencySosRouter = Router();
+
+emergencySosRouter.use(requireAuth);
+
+emergencySosRouter.post('/', async (req: AuthRequest, res, next) => {
+  try {
+    const data = triggerSosSchema.parse(req.body);
+    const result = await sosService.triggerEmergencySos(req.userId!, data);
+    res.status(result.deduplicated ? 200 : 201).json(result);
+  } catch (err) {
+    next(err);
+  }
+});

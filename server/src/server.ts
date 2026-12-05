@@ -10,6 +10,9 @@ import { startTimerWorker } from './timers/worker.js';
 
 async function main(): Promise<void> {
   await mongoose.connect(env.MONGO_URI);
+  // Unique indexes (alert idempotency keys, SOS ids, location point ids) must exist before
+  // the first request, or duplicate alerts can slip in on a fresh database.
+  await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
   logger.info('Connected to MongoDB');
 
   registerAgents();

@@ -24,6 +24,11 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   GEMINI_API_KEY: z.string().default(''),
+  // Demo personas and test scenarios (/demo). Never served when NODE_ENV is production.
+  DEMO_ENABLED: z
+    .string()
+    .default('true')
+    .transform((v) => v === 'true'),
   OVERPASS_URL: z.string().url().default('https://overpass-api.de/api/interpreter'),
 });
 

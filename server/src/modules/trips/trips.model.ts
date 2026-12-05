@@ -26,6 +26,8 @@ export interface ITrip extends Document {
   endedAt?: Date | null;
   endedReason?: string | null;
   checkinWindowMs?: number | null;
+  /** Set when the trip was opened by an SOS pressed with no trip running. */
+  emergencySosId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -60,10 +62,12 @@ const tripSchema = new Schema<ITrip>(
     endedAt: { type: Date, default: null },
     endedReason: { type: String, default: null },
     checkinWindowMs: { type: Number, default: null },
+    emergencySosId: { type: String, default: undefined },
   },
   { timestamps: true },
 );
 
 tripSchema.index({ userId: 1, status: 1 });
+tripSchema.index({ emergencySosId: 1 }, { unique: true, sparse: true });
 
 export const TripModel = mongoose.model<ITrip>('Trip', tripSchema);

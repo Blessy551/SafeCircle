@@ -1,8 +1,10 @@
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { cancelTimersForTrip } from '../../timers/timerService.js';
+import { CircleModel } from '../circles/circles.model.js';
+import { ContactModel } from '../contacts/contacts.model.js';
 import { type ITrip, TripModel } from '../trips/trips.model.js';
-import { isTransitionConflict, transitionTripStatus } from '../trips/trips.service.js';
+import { isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
 import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
 
 export async function triggerSos(
@@ -89,4 +91,61 @@ export async function triggerSos(
   });
 
   return { trip: currentTrip, sosEvent, deduplicated: !created };
+}
+
+const OPEN_STATUSES = ['active', 'checkin_due', 'alert', 'sos'];
+const EMERGENCY_TRIP_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * SOS pressed with no trip running. Uses the open trip if there is one; otherwise opens an
+ * emergency trip on the user's first circle that has contacts, so every contact gets their
+ * live link with the SOS. Idempotent on sosId: a retry never opens a second trip.
+ */
+export async function triggerEmergencySos(
+  userId: string,
+  input: { sosId: string; triggeredBy: SosTrigger; location?: { lat: number; lng: number } },
+) {
+  let trip: ITrip | null =
+    (await TripModel.findOne({ userId, emergencySosId: input.sosId })) ??
+    (await TripModel.findOne({ userId, status: { $in: OPEN_STATUSES } }).sort({ startedAt: -1 }));
+
+  if (!trip) {
+    const circles = await CircleModel.find({ ownerId: userId }).sort({ createdAt: 1 });
+    let circleId: string | null = null;
+    for (const c of circles) {
+      if (await ContactModel.exists({ circleId: c._id })) {
+        circleId = String(c._id);
+        break;
+      }
+    }
+    if (!circleId) {
+      throw new AppError(
+        400,
+        'NO_CONTACTS',
+        'Nobody is in your circle yet, so SOS cannot reach anyone. Add a contact, or call 112 now.',
+      );
+    }
+    const loc = input.location;
+    try {
+      ({ trip } = await startTrip(
+        userId,
+        {
+          circleId,
+          origin: loc,
+          destination: loc
+            ? { ...loc, label: 'SOS location' }
+            : { lat: 0, lng: 0, label: 'Location not shared yet' },
+          expectedArrival: new Date(Date.now() + EMERGENCY_TRIP_MS).toISOString(),
+        },
+        { emergencySosId: input.sosId },
+      ));
+    } catch (err) {
+      // A parallel retry created it first.
+      if ((err as { code?: number })?.code !== 11000) throw err;
+      trip = await TripModel.findOne({ userId, emergencySosId: input.sosId });
+      if (!trip) throw err;
+    }
+  }
+
+  return triggerSos(userId, String(trip!._id), input);
 }

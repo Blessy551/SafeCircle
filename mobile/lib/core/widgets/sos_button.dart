@@ -19,8 +19,11 @@ class SosButton extends StatelessWidget {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: AppTokens.butterLight,
+            color: AppTokens.background,
             border: Border.all(color: AppTokens.sosRed, width: 3),
+            boxShadow: const [
+              BoxShadow(color: AppTokens.shadow, offset: Offset(0, 6), blurRadius: 16),
+            ],
           ),
           child: Container(
             width: 72,

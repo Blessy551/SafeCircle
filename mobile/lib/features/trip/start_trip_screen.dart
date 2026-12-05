@@ -115,7 +115,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       };
       ref.read(activeTripProvider.notifier).state = tripState;
 
-      await ref.read(locationBatchServiceProvider).startTracking(trip['_id'] as String);
+      // GPS tracking starts in TripRuntime as soon as the trip is active.
       await ForegroundTripService.start(_labelCtrl.text.trim());
 
       if (mounted) context.go('/live-trip');
@@ -153,7 +153,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                         padding: const EdgeInsets.all(12),
                         decoration: AppTheme.cardDecoration(
                           highContrast: highContrast,
-                          color: AppTokens.butter,
+                          color: AppTokens.accentSoft,
                         ),
                         child: Text(_error!, style: const TextStyle(fontWeight: FontWeight.w700)),
                       ),
@@ -168,7 +168,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                       height: 220,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppTokens.deepBrown, width: 2),
+                        border: Border.all(color: AppTokens.line, width: 1.5),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: FlutterMap(
@@ -190,7 +190,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                                 height: 40,
                                 child: const Icon(
                                   LucideIcons.mapPin,
-                                  color: AppTokens.forest,
+                                  color: AppTokens.navy,
                                   size: 32,
                                 ),
                               ),

@@ -12,6 +12,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/sos_button.dart';
 import '../../services/foreground/foreground_service.dart';
+import '../../services/location/location_service.dart';
 
 class LiveTripScreen extends ConsumerStatefulWidget {
   const LiveTripScreen({super.key});
@@ -26,16 +27,18 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
   final List<String> _responderReplies = [];
   LatLng? _currentPos;
   bool _arriving = false;
+  final _mapController = MapController();
+  bool _mapReady = false;
 
   @override
   void initState() {
     super.initState();
     final trip = ref.read(activeTripProvider);
     if (trip != null) {
-      final dest = trip['destination'] as Map<String, dynamic>;
+      final start = (trip['origin'] ?? trip['destination']) as Map<String, dynamic>;
       _currentPos = LatLng(
-        (dest['lat'] as num).toDouble(),
-        (dest['lng'] as num).toDouble(),
+        (start['lat'] as num).toDouble(),
+        (start['lng'] as num).toDouble(),
       );
       _connectSocket(trip['_id'] as String);
     }
@@ -97,7 +100,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
   void _showShareLinks(List<Map<String, dynamic>> links) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTokens.butterLight,
+      backgroundColor: AppTokens.background,
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -130,9 +133,35 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     super.dispose();
   }
 
+  String _gpsText(GpsState gps) {
+    switch (gps.status) {
+      case GpsStatus.on:
+        final pos = gps.position;
+        if (pos == null) return 'GPS on. Waiting for the first fix...';
+        final sent = gps.lastSentAt;
+        final ago = sent == null ? 'not sent yet' : 'sent ${DateTime.now().difference(sent).inSeconds} seconds ago';
+        return 'GPS on, accurate to ${pos.accuracy.round()} m. Last location $ago.';
+      case GpsStatus.starting:
+        return 'Turning on GPS...';
+      case GpsStatus.denied:
+        return 'Location is blocked, so your circle cannot follow you. Allow location for this app, then tap Retry.';
+      case GpsStatus.serviceDisabled:
+        return 'Location is turned off on this device. Turn it on, then tap Retry.';
+      case GpsStatus.off:
+        return 'GPS is off for this trip.';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final trip = ref.watch(activeTripProvider);
+    final gps = ref.watch(gpsStateProvider).valueOrNull ?? const GpsState();
+    ref.listen<AsyncValue<GpsState>>(gpsStateProvider, (_, next) {
+      final pos = next.valueOrNull?.position;
+      if (pos != null && _mapReady) {
+        _mapController.move(LatLng(pos.latitude, pos.longitude), _mapController.camera.zoom);
+      }
+    });
     final highContrast = ref.watch(highContrastProvider);
     final s = ref.watch(stringsProvider);
 
@@ -153,6 +182,9 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     final links = List<Map<String, dynamic>>.from((trip['shareLinks'] as List?) ?? []);
     final eta = DateTime.tryParse((trip['expectedArrival'] as String?) ?? '');
     final minsLeft = eta != null ? eta.difference(DateTime.now()).inMinutes.clamp(0, 999) : 0;
+    final myPos = gps.position != null ? LatLng(gps.position!.latitude, gps.position!.longitude) : _currentPos;
+    final path = gps.path.map((p) => LatLng(p.latitude, p.longitude)).toList();
+    final gpsProblem = gps.status == GpsStatus.denied || gps.status == GpsStatus.serviceDisabled;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Live trip')),
@@ -169,11 +201,11 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
                   padding: const EdgeInsets.all(14),
                   decoration: AppTheme.cardDecoration(
                     highContrast: highContrast,
-                    color: AppTokens.butter,
+                    color: AppTokens.accentSoft,
                   ),
                   child: const Row(
                     children: [
-                      Icon(LucideIcons.smartphone, color: AppTokens.deepBrown),
+                      Icon(LucideIcons.smartphone, color: AppTokens.ink),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -181,7 +213,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
-                            color: AppTokens.deepBrown,
+                            color: AppTokens.ink,
                           ),
                         ),
                       ),
@@ -202,6 +234,41 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text('Destination: ${dest['label']}'),
+                    const SizedBox(height: 10),
+                    Semantics(
+                      liveRegion: gpsProblem,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            gpsProblem ? LucideIcons.mapPinOff : LucideIcons.locateFixed,
+                            size: 20,
+                            color: AppTokens.navy,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _gpsText(gps),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: gpsProblem ? FontWeight.w800 : FontWeight.w600,
+                                color: AppTokens.ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (gpsProblem) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: () => ref
+                            .read(locationBatchServiceProvider)
+                            .startTracking(trip['_id'] as String),
+                        icon: const Icon(LucideIcons.rotateCcw),
+                        label: const Text('Retry'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -211,7 +278,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
                   padding: const EdgeInsets.all(14),
                   decoration: AppTheme.cardDecoration(
                     highContrast: highContrast,
-                    color: AppTokens.lightGreen,
+                    color: AppTokens.mintDeep,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,7 +286,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
                         .map((msg) => Text(
                               msg,
                               style: const TextStyle(
-                                color: AppTokens.forest,
+                                color: AppTokens.navy,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 18,
                               ),
@@ -235,33 +302,47 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
                   height: 240,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppTokens.deepBrown, width: 2),
+                    border: Border.all(color: AppTokens.line, width: 1.5),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: FlutterMap(
+                    mapController: _mapController,
                     options: MapOptions(
-                      initialCenter: _currentPos ?? destLatLng,
+                      initialCenter: myPos ?? destLatLng,
                       initialZoom: 15,
+                      onMapReady: () => _mapReady = true,
                     ),
                     children: [
                       TileLayer(
                         urlTemplate: AppConfig.osmTileUrl,
                         userAgentPackageName: 'com.safecircle.app',
                       ),
+                      if (path.length > 1)
+                        PolylineLayer(
+                          polylines: [
+                            Polyline(points: path, strokeWidth: 4, color: AppTokens.navy),
+                          ],
+                        ),
                       MarkerLayer(
                         markers: [
                           Marker(
                             point: destLatLng,
                             width: 36,
                             height: 36,
-                            child: const Icon(LucideIcons.flag, color: AppTokens.forest),
+                            child: const Icon(LucideIcons.flag, color: AppTokens.navy),
                           ),
-                          if (_currentPos != null)
+                          if (myPos != null)
                             Marker(
-                              point: _currentPos!,
-                              width: 36,
-                              height: 36,
-                              child: const Icon(LucideIcons.navigation, color: AppTokens.deepBrown),
+                              point: myPos,
+                              width: 28,
+                              height: 28,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: AppTokens.accent,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: AppTokens.navy, width: 4),
+                                ),
+                              ),
                             ),
                         ],
                       ),
@@ -272,8 +353,8 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
               const SizedBox(height: 16),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTokens.lightGreen,
-                  foregroundColor: AppTokens.forest,
+                  backgroundColor: AppTokens.mintDeep,
+                  foregroundColor: AppTokens.navy,
                 ),
                 onPressed: _arriving ? null : _markArrivedSafe,
                 icon: const Icon(LucideIcons.checkCircle),
