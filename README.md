@@ -7,14 +7,19 @@ SafeCircle runs as a **website** (Flutter web) with a lightweight **circle view*
 ## Features
 
 - **Live trip sharing** on OpenStreetMap. Your circle follows you in real time.
-- **One-tap SOS** and **shake-to-SOS**, with a short countdown so accidental triggers can be cancelled.
+- **One-tap SOS** and **shake-to-SOS**, with a short countdown so accidental triggers can be cancelled. SOS works with or without a trip: without one, the server opens an emergency trip so your circle can follow you. It never waits more than 3 seconds for GPS, and it tells you who was alerted. If you are offline, it says so and opens a text message to your contacts as a backup.
+- **Fake call** that looks and sounds real: a looping ringtone, vibration, a caller voice with natural pauses, a call timer, and a Quiet SOS that sends silently.
+- **Family.** Link family members by circle email or a family group with an invite code. See everyone's trip status on the home screen. When a family member starts a trip, sends an SOS, misses a check-in or arrives, everyone gets an in-app notice plus email or SMS.
 - **Check-ins.** If you haven't arrived by your ETA, SafeCircle asks if you're safe. Answer "safe", "not yet" or "help".
 - **Escalation ladder.** No answer means a re-prompt, then an alert to your watchers.
 - **Trusted circle.** Watchers get a link to follow your trip. Responders can acknowledge an SOS.
 - **Share links** with hashed tokens, an optional PIN, and lockout after repeated wrong PINs.
 - **Email and SMS alerts** through AWS SES and SNS. A console provider is used for local development.
 - **Offline-safe SOS.** The client queues SOS, check-ins and location points and retries them until they go through.
-- **Learned routes and safe places** to flag deviations.
+- **Live GPS tracking** with your path drawn on the map and the GPS status in words.
+- **Safe places nearby** (police, hospitals, pharmacies) from several OpenStreetMap servers at once, with the last saved list shown if they are all down.
+- **Learned routes** to flag deviations.
+- **Demo logins and test scenarios** for trying every flow without real contacts.
 
 SafeCircle is for personal safety between a student and the people they choose. It has no admin, warden or hostel features, by design.
 
@@ -82,10 +87,10 @@ Then:
 
 ```bash
 flutter pub get
-flutter run -d chrome --web-port 5174 --dart-define=SAFECIRCLE_API_URL=http://localhost:4000
+flutter run -d chrome --release --web-port 5174 --dart-define=SAFECIRCLE_API_URL=http://localhost:4000
 ```
 
-If you leave out `SAFECIRCLE_API_URL`, the website uses `http://localhost:4000`.
+If you leave out `SAFECIRCLE_API_URL`, the website uses `http://localhost:4000`. Use `--release`: a debug build is several times slower and makes the app feel laggy.
 
 ### 5. Circle view (optional)
 
@@ -99,7 +104,20 @@ npm run dev
 
 It runs at http://localhost:5173. Alert links look like `WEB_BASE_URL/t/<token>`, and in local development you can copy them from the server terminal.
 
-### Trying it out
+### Trying it out with demo logins
+
+The login screen has a **Try a demo** card with four people, signed in with one tap:
+
+| Person | Role |
+| --- | --- |
+| Ananya Rao | Student. Starts trips and presses SOS |
+| Meera Rao | Parent. Follows Ananya through her circle |
+| Rohan Rao | Brother. In the "Rao family" group (invite code `RAOFAM`) |
+| Kiran Shah | Friend. Watches through a share link only, no account |
+
+Open **Test scenarios** on the home screen to run a situation on Ananya's trip: normal trip, check-in due, missed check-in, off route, SOS, duress PIN, arrived safe, or reset. Alerts print in the server terminal. Demo logins are on by default in development (`DEMO_ENABLED=true`) and are never served when `NODE_ENV=production`.
+
+### Trying it out by hand
 
 1. Open the website, create an account, and add a trusted contact.
 2. Start a trip with an ETA a few minutes away.
@@ -110,11 +128,12 @@ It runs at http://localhost:5173. Alert links look like `WEB_BASE_URL/t/<token>`
 ## Tests
 
 ```bash
-cd server
-npm test
+cd server && npm test        # API, agents, timers, alerts, family, demo
+cd mobile && flutter test    # app smoke test
+node scripts/check-repo.mjs  # no emoji, no admin, warden or hostel roles
 ```
 
-The tests run against an in-memory MongoDB and cover trip transitions, check-in and SOS idempotency, timers, alerts, share-link PIN lockout and CORS.
+The server tests run against an in-memory MongoDB and cover trip transitions, check-in and SOS idempotency, emergency SOS without a trip, family notifications, timers, alerts, share-link PIN lockout and CORS. The database's unique indexes are built before the first request, so duplicate alerts cannot slip in on a fresh database.
 
 ## Configuration
 
@@ -131,7 +150,8 @@ All server settings are environment variables. See `.env.example`.
 | `ALERT_PROVIDER` | `console` (log only) or `aws` (SES email and SNS SMS) |
 | `AWS_REGION`, `SES_FROM`, `SNS_SENDER_ID` | Used when `ALERT_PROVIDER=aws` |
 | `LLM_ENABLED`, `GEMINI_API_KEY` | Optional message wording. Off by default |
-| `OVERPASS_URL` | OpenStreetMap Overpass endpoint for nearby safe places |
+| `OVERPASS_URL` | OpenStreetMap Overpass endpoint for nearby safe places. Backup servers are tried at the same time |
+| `DEMO_ENABLED` | `true` (default) turns on demo logins and test scenarios. Ignored when `NODE_ENV=production` |
 
 In development, any `http://localhost:<port>` or `http://127.0.0.1:<port>` origin is allowed by CORS. In production only `WEB_BASE_URL` and `CORS_ORIGINS` are.
 
@@ -156,6 +176,7 @@ In development, any `http://localhost:<port>` or `http://127.0.0.1:<port>` origi
 - If the page goes quiet, the server still escalates on its own and your circle sees your last known location.
 - Shake-to-SOS needs motion sensors. On iPhone, Safari asks for motion permission once, after a tap in Settings.
 - Vibration is not available on iOS Safari. An alert tone is played instead.
+- The fake call's voice uses the browser's built-in speech. It needs the sound on, and on iOS the phone must not be on silent.
 
 ## Project docs
 
