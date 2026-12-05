@@ -419,3 +419,46 @@ describe('CORS', () => {
     expect(blocked.headers['access-control-allow-origin']).toBeUndefined();
   });
 });
+
+describe('Nearby places failure handling', () => {
+  it('does not cache a failed lookup, retries another server, and widens an empty search', async () => {
+    const { findNearbyPlaces } = await import('../src/modules/places/places.service.js');
+    const { PlacesCacheModel } = await import('../src/modules/places/places.model.js');
+    await PlacesCacheModel.deleteMany({});
+
+    const hospital = { id: 7, type: 'node', lat: 17.386, lon: 78.487, tags: { name: 'City Hospital' } };
+    const fetchMock = vi
+      .fn()
+      // 1st server: rate limited
+      .mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({}) })
+      // 2nd server: 200 but the query silently failed
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ elements: [], remark: 'runtime error: Query timed out' }) })
+      // retry round: 2 km empty, then 5 km finds one
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ elements: [] }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ elements: [hospital] }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // Both servers fail -> error, and nothing is cached
+    await expect(
+      findNearbyPlaces({ lat: 17.385, lng: 78.4867, type: 'hospital', radius: 2000 }),
+    ).rejects.toMatchObject({ statusCode: 502, code: 'PLACES_UNAVAILABLE' });
+    expect(await PlacesCacheModel.countDocuments()).toBe(0);
+
+    // Now it works, widening the radius once, and the result is cached
+    const ok = await findNearbyPlaces({ lat: 17.385, lng: 78.4867, type: 'hospital', radius: 2000 });
+    expect(ok.places).toHaveLength(1);
+    expect(ok.places[0].name).toBe('City Hospital');
+    expect(await PlacesCacheModel.countDocuments()).toBe(1);
+
+    // An old empty cache entry is ignored, not served
+    await PlacesCacheModel.deleteMany({});
+    await PlacesCacheModel.create({ geohashKey: 'tep1v8', type: 'police', results: [], fetchedAt: new Date() });
+    vi.unstubAllGlobals();
+    const f2 = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ elements: [{ id: 1, type: 'node', lat: 17.385, lon: 78.4867, tags: { name: 'PS' } }] }) });
+    vi.stubGlobal('fetch', f2);
+    const r = await findNearbyPlaces({ lat: 17.385, lng: 78.4867, type: 'police', radius: 2000 });
+    expect(r.places).toHaveLength(1);
+    expect(f2).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
