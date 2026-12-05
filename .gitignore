@@ -4,7 +4,7 @@
 !.env.example
 #miscallaneous
 *.patch
-*.md
+
 
 # Node
 node_modules/

@@ -1,20 +1,162 @@
 # SafeCircle
 
-Safety companion for students: live trip sharing, one-tap SOS, and a deterministic agent layer for missed check-ins and route deviations.
+A safety companion for students. Start a trip, share it live with the people you trust, and if something goes wrong, SafeCircle tells them for you.
 
-## Local Development
+SafeCircle runs as a **website** (Flutter web) with a lightweight **circle view** that your trusted people open from an alert link. No install and no account are needed on their side.
 
-1. Start MongoDB: `docker compose up -d`
-2. Copy `.env.example` to `.env` and fill in `JWT_SECRET` and `JWT_REFRESH_SECRET`.
-3. Server: `cd server && npm install && npm run dev`
-4. Web circle view: `cd web && npm install && npm run dev`
-5. Mobile app: `cd mobile && flutter pub get && flutter run`
+## Features
 
-## Deploy (Single AWS Instance or Render)
+- **Live trip sharing** on OpenStreetMap. Your circle follows you in real time.
+- **One-tap SOS** and **shake-to-SOS**, with a short countdown so accidental triggers can be cancelled.
+- **Check-ins.** If you haven't arrived by your ETA, SafeCircle asks if you're safe. Answer "safe", "not yet" or "help".
+- **Escalation ladder.** No answer means a re-prompt, then an alert to your watchers.
+- **Trusted circle.** Watchers get a link to follow your trip. Responders can acknowledge an SOS.
+- **Share links** with hashed tokens, an optional PIN, and lockout after repeated wrong PINs.
+- **Email and SMS alerts** through AWS SES and SNS. A console provider is used for local development.
+- **Offline-safe SOS.** The client queues SOS, check-ins and location points and retries them until they go through.
+- **Learned routes and safe places** to flag deviations.
 
-1. **Database**: Create a MongoDB Atlas M0 free-tier cluster, allow the server IP, and set `MONGO_URI`.
-2. **Backend**: Build and run `/server` with `server/Dockerfile` (port `4000`) on a single EC2 instance or Render Web Service. Set `NODE_ENV=production`, `WEB_BASE_URL`, `APP_BASE_URL`, `JWT_SECRET`, and `JWT_REFRESH_SECRET`.
-3. **Alerts**:
-   - In development or before SES verification, set `ALERT_PROVIDER=console` so alerts log to stdout without AWS credentials.
-   - For live email/SMS, set `ALERT_PROVIDER=aws`, `AWS_REGION`, `SES_FROM`, and `SNS_SENDER_ID`. In AWS SES sandbox mode, verify both `SES_FROM` and recipient emails before sending.
-4. **Web**: Build `/web` (`npm run build`) and serve `web/dist` behind HTTPS (e.g. Render Static Site, S3 + CloudFront, or Nginx) pointing to the backend URL.
+SafeCircle is for personal safety between a student and the people they choose. It has no admin, warden or hostel features, by design.
+
+## Architecture
+
+| Part | Folder | Stack |
+| --- | --- | --- |
+| API and agents | `server/` | Node, Express, TypeScript, MongoDB, Socket.IO |
+| Student app (website) | `mobile/` | Flutter, built for web |
+| Circle view | `web/` | React, Vite, Leaflet |
+| Local database | `docker-compose.yml` | MongoDB 7 |
+
+How the server stays reliable:
+
+- **Typed in-process event bus.** The risk, check-in and dispatcher agents react to events. A handler that throws is logged and never takes the server down.
+- **Durable timers in MongoDB.** Check-in reminders and escalations survive restarts. A timer is claimed atomically, retried with backoff, and stale ones are recovered.
+- **Alert outbox with a worker.** Alerts are retried with backoff. They are deduplicated by an idempotency key. Alerts that no longer matter (the trip already ended) are skipped.
+- **Trip state machine** with atomic transitions: `active`, `checkin_due`, `alert`, `sos`, `arrived`, `cancelled`, `expired`.
+- **Idempotent writes.** SOS, check-in answers and location points can be safely resent.
+
+## Prerequisites
+
+- Node.js 20 or newer
+- Docker (for MongoDB)
+- Flutter SDK (stable) with Chrome
+
+## Run it locally
+
+You need three terminals: the server, the website and, optionally, the circle view.
+
+### 1. Database
+
+```bash
+docker compose up -d
+```
+
+### 2. Environment
+
+```bash
+cp .env.example .env     # on Windows: copy .env.example .env
+```
+
+Set `JWT_SECRET` and `JWT_REFRESH_SECRET` to long random values. Leave `ALERT_PROVIDER=console` for local work, and alerts print in the server terminal instead of being sent.
+
+### 3. Server
+
+```bash
+cd server
+npm install
+npm run dev
+```
+
+The API is at http://localhost:4000.
+
+### 4. Website (the student app)
+
+The first time only, generate the web platform files:
+
+```bash
+cd mobile
+flutter create . --platforms web
+```
+
+Then:
+
+```bash
+flutter pub get
+flutter run -d chrome --web-port 5174 --dart-define=SAFECIRCLE_API_URL=http://localhost:4000
+```
+
+If you leave out `SAFECIRCLE_API_URL`, the website uses `http://localhost:4000`.
+
+### 5. Circle view (optional)
+
+This is the page your watchers open from an alert link.
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+It runs at http://localhost:5173. Alert links look like `WEB_BASE_URL/t/<token>`, and in local development you can copy them from the server terminal.
+
+### Trying it out
+
+1. Open the website, create an account, and add a trusted contact.
+2. Start a trip with an ETA a few minutes away.
+3. To fake movement, open Chrome DevTools, go to **Sensors**, and set a location. Geolocation works on `localhost`. Anywhere else it needs HTTPS.
+4. Open the share link from the server terminal to watch the trip live in the circle view.
+5. Let the ETA pass without answering to see the check-in and escalation flow, or press SOS.
+
+## Tests
+
+```bash
+cd server
+npm test
+```
+
+The tests run against an in-memory MongoDB and cover trip transitions, check-in and SOS idempotency, timers, alerts, share-link PIN lockout and CORS.
+
+## Configuration
+
+All server settings are environment variables. See `.env.example`.
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | API port, default `4000` |
+| `MONGO_URI` | MongoDB connection string |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET` | Token signing secrets. Share-link tokens are also encrypted with a key derived from `JWT_SECRET`, so changing it breaks old alert links |
+| `APP_BASE_URL` | Public URL of the API |
+| `WEB_BASE_URL` | Public URL of the circle view. It is always allowed by CORS |
+| `CORS_ORIGINS` | Extra browser origins allowed by CORS, comma separated. Set this to your deployed website, for example `https://safecircle.example.com` |
+| `ALERT_PROVIDER` | `console` (log only) or `aws` (SES email and SNS SMS) |
+| `AWS_REGION`, `SES_FROM`, `SNS_SENDER_ID` | Used when `ALERT_PROVIDER=aws` |
+| `LLM_ENABLED`, `GEMINI_API_KEY` | Optional message wording. Off by default |
+| `OVERPASS_URL` | OpenStreetMap Overpass endpoint for nearby safe places |
+
+In development, any `http://localhost:<port>` or `http://127.0.0.1:<port>` origin is allowed by CORS. In production only `WEB_BASE_URL` and `CORS_ORIGINS` are.
+
+## Deploy
+
+1. **Database.** Create a MongoDB Atlas free cluster, allow the server's IP, and set `MONGO_URI`.
+2. **Server.** Build and run `server/` with `server/Dockerfile` (port `4000`) on Render or a single EC2 instance. Set `NODE_ENV=production`, `APP_BASE_URL`, `WEB_BASE_URL`, `CORS_ORIGINS`, `JWT_SECRET` and `JWT_REFRESH_SECRET`.
+3. **Alerts.**
+   - Before SES is verified, keep `ALERT_PROVIDER=console`.
+   - For real email and SMS, set `ALERT_PROVIDER=aws` plus `AWS_REGION`, `SES_FROM` and `SNS_SENDER_ID`. In SES sandbox mode, verify both the sender and every recipient.
+4. **Website.** Build it pointing at your API, then serve `mobile/build/web` over HTTPS (Netlify, Vercel, Firebase Hosting, S3 and CloudFront, or Nginx):
+   ```bash
+   cd mobile
+   flutter build web --release --dart-define=SAFECIRCLE_API_URL=https://<your-api>
+   ```
+   HTTPS is required, because browsers only allow location access on secure origins. Add the site's origin to `CORS_ORIGINS` on the server.
+5. **Circle view.** Run `npm run build` in `web/` and serve `web/dist` over HTTPS. Set `WEB_BASE_URL` to its address, since alert links are built from it.
+
+## Limits of a website
+
+- A browser can't track location while the screen is locked or the tab is in the background. The page asks the browser to keep the screen on while a trip is active, and it re-syncs when you come back to it.
+- If the page goes quiet, the server still escalates on its own and your circle sees your last known location.
+- Shake-to-SOS needs motion sensors. On iPhone, Safari asks for motion permission once, after a tap in Settings.
+- Vibration is not available on iOS Safari. An alert tone is played instead.
+
+## Project docs
+
+The requirements, system design, backend spec and UI spec are in the repository root as `01-requirements-and-system-design.md`, `02-backend-spec.md` and `03-ui-spec.md`.
