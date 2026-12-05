@@ -141,6 +141,12 @@ describe('Route Profiles and Nearby Places', () => {
     const trip4 = await TripModel.findById(trip4Id);
     expect(trip4?.status).toBe('checkin_due');
 
+    // The fake clock is over, so the token issued at the fake night time may be stale now.
+    const refRes2 = await request(app)
+      .post('/auth/refresh')
+      .send({ refreshToken: refRes.body.refreshToken ?? refreshToken });
+    token = refRes2.body.accessToken;
+
     // DELETE /me/routes clears learned profiles
     const delRes = await request(app)
       .delete('/me/routes')

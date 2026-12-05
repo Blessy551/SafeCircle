@@ -34,23 +34,37 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _places = [];
     });
     try {
+      // Without a real location the results would be for the wrong city, so say so.
       try {
-        final pos = await Geolocator.getCurrentPosition();
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 12),
+          ),
+        );
         _center = LatLng(pos.latitude, pos.longitude);
-      } catch (_) {}
+      } catch (_) {
+        throw Exception(
+          'Location is needed to find places near you. Allow location access in the browser '
+          '(the icon next to the address bar), then tap Retry.',
+        );
+      }
 
       final api = ref.read(apiClientProvider);
       final res = await api.request(
         'GET',
         '/places/nearby?lat=${_center.latitude}&lng=${_center.longitude}&type=$_type&radius=2000',
       );
+      if (!mounted) return;
       setState(() {
         _places = List<Map<String, dynamic>>.from(res['places'] as List);
       });
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (!mounted) return;
+      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -127,7 +141,37 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(child: Text(_error!))
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_error!, textAlign: TextAlign.center),
+                                const SizedBox(height: 12),
+                                OutlinedButton(onPressed: _load, child: const Text('Retry')),
+                              ],
+                            ),
+                          ),
+                        )
+                      : _places.isEmpty
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Text(
+                                      'No places found within 5 km. OpenStreetMap may not '
+                                      'have this area mapped yet.',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    OutlinedButton(onPressed: _load, child: const Text('Retry')),
+                                  ],
+                                ),
+                              ),
+                            )
                       : _mapMode
                           ? FlutterMap(
                               options: MapOptions(initialCenter: _center, initialZoom: 14),
