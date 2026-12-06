@@ -57,12 +57,12 @@ void main() {
     });
   }
 
-  testWidgets('hero animates in on load, features reveal on scroll', (tester) async {
+  testWidgets('above-the-fold shows at once, features reveal on scroll', (tester) async {
     await _pump(tester, const Size(1440, 900));
-    expect(_opacity(tester, 'Get there together.'), 0);
+    expect(_opacity(tester, 'Get there together.'), 1);
+    expect(_opacity(tester, 'Shake-to-SOS'), 0);
 
     await _run(tester, const Duration(seconds: 1));
-    expect(_opacity(tester, 'Get there together.'), 1);
     expect(_opacity(tester, 'Shake-to-SOS'), 0);
 
     await tester.tap(find.text('Features').first);

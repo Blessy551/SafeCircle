@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,6 +50,7 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? body,
     bool auth = true,
+    Duration? timeout,
   }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
     final headers = <String, String>{
@@ -56,13 +58,13 @@ class ApiClient {
       if (auth && _accessToken != null) 'Authorization': 'Bearer $_accessToken',
     };
 
-    http.Response res = await _send(method, uri, headers, body);
+    http.Response res = await _sendWithin(timeout, method, uri, headers, body);
 
     if (res.statusCode == 401 && auth && _refreshToken != null) {
       final refreshed = await _tryRefresh();
       if (refreshed) {
         headers['Authorization'] = 'Bearer $_accessToken';
-        res = await _send(method, uri, headers, body);
+        res = await _sendWithin(timeout, method, uri, headers, body);
       }
     }
 
@@ -82,6 +84,23 @@ class ApiClient {
     }
 
     return decoded;
+  }
+
+  /// Callers that opt in to a [timeout] get an [ApiException] when it passes.
+  Future<http.Response> _sendWithin(
+    Duration? timeout,
+    String method,
+    Uri uri,
+    Map<String, String> headers,
+    Map<String, dynamic>? body,
+  ) async {
+    final pending = _send(method, uri, headers, body);
+    if (timeout == null) return pending;
+    try {
+      return await pending.timeout(timeout);
+    } on TimeoutException {
+      throw ApiException(408, 'TIMEOUT', 'The server took too long to answer. Please try again.');
+    }
   }
 
   Future<http.Response> _send(
