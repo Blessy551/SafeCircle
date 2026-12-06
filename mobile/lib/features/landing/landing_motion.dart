@@ -28,33 +28,69 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
   ScrollPosition? _position;
   Timer? _timer;
   bool _triggered = false;
+  bool _firstPaintChecked = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_triggered) return;
     if (MediaQuery.disableAnimationsOf(context)) {
-      _triggered = true;
-      _c.value = 1;
+      _show();
       return;
     }
-    final position = Scrollable.maybeOf(context)?.position;
-    if (position != _position) {
-      _position?.removeListener(_check);
-      _position = position?..addListener(_check);
+    if (!_firstPaintChecked) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkFirstPaint());
+    } else {
+      _listenTo(Scrollable.maybeOf(context)?.position);
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  /// Content already above the fold on first paint shows at once; only content
+  /// further down waits for a scroll listener and animates in.
+  void _checkFirstPaint() {
+    if (_firstPaintChecked || _triggered || !mounted) return;
+    final top = _top();
+    if (top == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkFirstPaint());
+      return;
+    }
+    _firstPaintChecked = true;
+    if (_inView(top)) {
+      _show();
+    } else {
+      _listenTo(Scrollable.maybeOf(context)?.position);
+    }
+  }
+
+  void _listenTo(ScrollPosition? position) {
+    if (position == _position) return;
+    _position?.removeListener(_check);
+    _position = position?..addListener(_check);
+  }
+
+  double? _top() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero).dy;
+  }
+
+  bool _inView(double top) => top <= MediaQuery.sizeOf(context).height * 0.92;
+
+  void _show() {
+    _triggered = true;
+    _position?.removeListener(_check);
+    _position = null;
+    _c.value = 1;
   }
 
   void _check() {
     if (_triggered || !mounted) return;
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) return;
-    final top = box.localToGlobal(Offset.zero).dy;
-    if (top > MediaQuery.sizeOf(context).height * 0.92) return;
+    final top = _top();
+    if (top == null || !_inView(top)) return;
 
     _triggered = true;
     _position?.removeListener(_check);
+    _position = null;
     _timer = Timer(widget.delay, () {
       if (mounted) _c.forward();
     });
@@ -101,13 +137,41 @@ class FloatBob extends StatefulWidget {
 class _FloatBobState extends State<FloatBob> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: widget.period ~/ 2);
   late final Animation<double> _t = CurvedAnimation(parent: _c, curve: Curves.easeInOutSine);
+  ScrollPosition? _position;
+  bool _reducedMotion = false;
+  bool _visible = true;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
+    _reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != _position) {
+      _position?.removeListener(_updateVisibility);
+      _position = position?..addListener(_updateVisibility);
+    }
+    _sync();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateVisibility());
+  }
+
+  /// Pauses the loop while the art is scrolled out of the viewport.
+  void _updateVisibility() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final visible = top < MediaQuery.sizeOf(context).height && top + box.size.height > 0;
+    if (visible == _visible) return;
+    _visible = visible;
+    _sync();
+  }
+
+  void _sync() {
+    if (_reducedMotion) {
       _c.stop();
       _c.value = 0.5;
+    } else if (!_visible) {
+      _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat(reverse: true);
     }
@@ -115,6 +179,7 @@ class _FloatBobState extends State<FloatBob> with SingleTickerProviderStateMixin
 
   @override
   void dispose() {
+    _position?.removeListener(_updateVisibility);
     _c.dispose();
     super.dispose();
   }

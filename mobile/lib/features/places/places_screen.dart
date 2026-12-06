@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -31,51 +33,87 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
     _load();
   }
 
+  /// Bumped on every load, so a slow answer for an older filter is dropped.
+  int _loadId = 0;
+
   Future<void> _load() async {
+    final id = ++_loadId;
     setState(() {
       _loading = true;
       _error = null;
       _places = [];
     });
     try {
-      // Without a real location the results would be for the wrong city, so say so.
-      try {
-        // Reuse the live trip fix when it is fresh; a street-level fix is enough here.
-        final live = ref.read(locationBatchServiceProvider).state.position;
-        final pos = live != null && DateTime.now().difference(live.timestamp).inMinutes < 5
-            ? live
-            : await Geolocator.getCurrentPosition(
-                locationSettings: const LocationSettings(
-                  accuracy: LocationAccuracy.medium,
-                  timeLimit: Duration(seconds: 6),
-                ),
-              ).catchError((Object _) async {
-                final last = await Geolocator.getLastKnownPosition();
-                if (last == null) throw Exception('no fix');
-                return last;
-              });
-        _center = LatLng(pos.latitude, pos.longitude);
-      } catch (_) {
-        throw Exception(
-          'Location is needed to find places near you. Allow location access in the browser '
-          '(the icon next to the address bar), then tap Retry.',
-        );
-      }
+      final pos = await _currentPosition();
+      if (!mounted || id != _loadId) return;
+      _center = LatLng(pos.latitude, pos.longitude);
 
       final api = ref.read(apiClientProvider);
+      // The server may try two Overpass radii at up to 8 s each, so allow for both.
       final res = await api.request(
         'GET',
         '/places/nearby?lat=${_center.latitude}&lng=${_center.longitude}&type=$_type&radius=2000',
+        timeout: const Duration(seconds: 20),
       );
-      if (!mounted) return;
-      setState(() {
-        _places = List<Map<String, dynamic>>.from(res['places'] as List);
-      });
+      if (!mounted || id != _loadId) return;
+      setState(() => _places = List<Map<String, dynamic>>.from(res['places'] as List));
+    } on http.ClientException catch (e) {
+      debugPrint('Places request failed: $e');
+      if (mounted && id == _loadId) {
+        setState(() => _error = 'Could not reach SafeCircle. Check your connection, then tap Retry.');
+      }
     } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted && id == _loadId) {
+        setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && id == _loadId) setState(() => _loading = false);
+    }
+  }
+
+  /// A fresh live-trip fix if there is one, otherwise asks the device. Without a
+  /// real location the results would be for the wrong city, so each failure
+  /// gets its own message.
+  Future<Position> _currentPosition() async {
+    final live = ref.read(locationBatchServiceProvider).state.position;
+    if (live != null && DateTime.now().difference(live.timestamp).inMinutes < 5) return live;
+
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw Exception('Location is turned off on this device. Turn it on, then tap Retry.');
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      throw Exception(
+        'Location access is blocked. Allow location for this site in your browser settings '
+        '(the icon next to the address bar), then tap Retry.',
+      );
+    }
+
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Places location fix failed: $e');
+      final last = await _lastKnown();
+      if (last != null) return last;
+      throw Exception('Could not find your location in time. Check that location is on, then tap Retry.');
+    }
+  }
+
+  /// Not supported on web, where it throws; treat that as no saved fix.
+  Future<Position?> _lastKnown() async {
+    try {
+      return await Geolocator.getLastKnownPosition();
+    } catch (e) {
+      debugPrint('No last known position: $e');
+      return null;
     }
   }
 

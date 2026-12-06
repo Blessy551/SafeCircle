@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'core/providers/app_providers.dart';
 import 'core/layout/breakpoints.dart';
 import 'core/theme/app_theme.dart';
@@ -24,10 +25,6 @@ import 'features/trip/live_trip_screen.dart';
 import 'features/trip/start_trip_screen.dart';
 import 'services/foreground/foreground_service.dart';
 
-/// The web build opens on the landing page once. The router is rebuilt on every
-/// auth change, and later rebuilds should land in the app rather than back here.
-bool _landingShown = false;
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   ForegroundTripService.init();
@@ -35,6 +32,7 @@ Future<void> main() async {
   final container = ProviderContainer();
   await container.read(outboxServiceProvider).init();
   await container.read(authProvider.notifier).init();
+  await _prewarmFonts();
 
   runApp(
     UncontrolledProviderScope(
@@ -44,20 +42,38 @@ Future<void> main() async {
   );
 }
 
-class SafeCircleApp extends ConsumerWidget {
+/// Loads every Inter weight the landing page uses before the first frame, so
+/// text paints once in the right font instead of reflowing when it arrives.
+Future<void> _prewarmFonts() async {
+  for (final weight in const [FontWeight.w400, FontWeight.w500, FontWeight.w600, FontWeight.w700, FontWeight.w800]) {
+    GoogleFonts.inter(fontWeight: weight);
+  }
+  try {
+    await GoogleFonts.pendingFonts().timeout(const Duration(seconds: 3));
+  } catch (e) {
+    debugPrint('Inter prewarm did not finish, continuing with fallback: $e');
+  }
+}
+
+class SafeCircleApp extends ConsumerStatefulWidget {
   const SafeCircleApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authProvider);
-    final highContrast = ref.watch(highContrastProvider);
+  ConsumerState<SafeCircleApp> createState() => _SafeCircleAppState();
+}
 
-    final showLanding = kIsWeb && !_landingShown;
-    _landingShown = true;
+class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
+  /// Tells the router to re-run its redirect when auth changes, so the router
+  /// itself is created once instead of on every rebuild.
+  final _authChanges = ValueNotifier<int>(0);
+  late final GoRouter _router = _buildRouter();
 
-    final router = GoRouter(
-      initialLocation: showLanding ? '/' : '/home',
+  GoRouter _buildRouter() {
+    return GoRouter(
+      initialLocation: kIsWeb ? '/' : '/home',
+      refreshListenable: _authChanges,
       redirect: (context, state) {
+        final auth = ref.read(authProvider);
         if (auth.loading) return null;
         if (state.matchedLocation == '/') return null;
         final loggingIn = state.matchedLocation == '/login';
@@ -94,16 +110,29 @@ class SafeCircleApp extends ConsumerWidget {
         GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
       ],
     );
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    _authChanges.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(authProvider, (_, __) => _authChanges.value++);
+    final highContrast = ref.watch(highContrastProvider);
 
     return MaterialApp.router(
       title: 'SafeCircle',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(highContrast: highContrast),
-      routerConfig: router,
+      routerConfig: _router,
       builder: (context, child) => Theme(
         data: AppTheme.light(highContrast: highContrast, compact: context.isMobile),
         child: TripRuntime(
-          router: router,
+          router: _router,
           child: child ?? const SizedBox.shrink(),
         ),
       ),

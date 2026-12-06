@@ -19,7 +19,7 @@ class _FakeApi extends ApiClient {
   bool get isAuthenticated => true;
 
   @override
-  Future<Map<String, dynamic>> request(String method, String path, {Map<String, dynamic>? body, bool auth = true}) async {
+  Future<Map<String, dynamic>> request(String method, String path, {Map<String, dynamic>? body, bool auth = true, Duration? timeout}) async {
     return switch (path) {
       '/circles' => {
           'circles': [
