@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/web/web_bridge.dart';
@@ -90,7 +89,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final highContrast = ref.watch(highContrastProvider);
     final sensitivity = ref.watch(shakeSensitivityProvider);
-    final lang = ref.watch(languageProvider);
     final motionAllowed = ref.watch(motionPermissionProvider);
 
     return Scaffold(
@@ -167,20 +165,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     title: const Text('High contrast mode'),
                     value: highContrast,
                     onChanged: (v) => ref.read(highContrastProvider.notifier).state = v,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<AppLanguage>(
-                    value: lang,
-                    decoration: const InputDecoration(labelText: 'Language'),
-                    items: AppLanguage.values
-                        .map((l) => DropdownMenuItem(
-                              value: l,
-                              child: Text(AppStrings.languageLabel(l)),
-                            ))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) ref.read(languageProvider.notifier).state = v;
-                    },
                   ),
                 ],
               ),

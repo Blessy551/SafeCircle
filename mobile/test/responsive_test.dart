@@ -90,10 +90,10 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-/// Unmounts the app and runs past the Places location timeout (6 s).
+/// Unmounts the app and runs past the location timeouts (Places 6 s, start trip 8 s).
 Future<void> _close(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
-  await tester.pump(const Duration(seconds: 7));
+  await tester.pump(const Duration(seconds: 9));
 }
 
 Future<void> _visit(WidgetTester tester, String path) async {

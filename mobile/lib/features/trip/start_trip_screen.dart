@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,8 +34,19 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   final _formKey = GlobalKey<FormState>();
   final _labelCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
-  LatLng _dest = const LatLng(12.9716, 77.5946);
+  /// Map centre until we know where the person is.
+  static const _fallbackCentre = LatLng(12.9716, 77.5946);
+  LatLng? _dest;
   LatLng? _origin;
+  List<Map<String, dynamic>> _suggestions = [];
+  bool _searching = false;
+  String? _searchNote;
+  Timer? _searchDebounce;
+  int _searchSeq = 0;
+  /// True while the label text came from search or the map, not from typing.
+  bool _labelFromMap = false;
+  List<LatLng> _routePath = [];
+  String? _routeText;
   int? _etaMinutes = 30;
   TimeOfDay? _customTime;
   List<Map<String, dynamic>> _circles = [];
@@ -70,20 +82,159 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       if (mounted) setState(() => _loading = false);
     }
     try {
-      final pos = await Geolocator.getCurrentPosition();
+      final live = ref.read(locationBatchServiceProvider).state.position;
+      final pos = live != null && DateTime.now().difference(live.timestamp).inMinutes < 2
+          ? live
+          : await Geolocator.getCurrentPosition(
+              locationSettings: const LocationSettings(
+                accuracy: LocationAccuracy.medium,
+                timeLimit: Duration(seconds: 8),
+              ),
+            );
       if (!mounted) return;
-      setState(() {
-        _origin = LatLng(pos.latitude, pos.longitude);
-        _dest = LatLng(pos.latitude + 0.005, pos.longitude + 0.005);
-      });
+      setState(() => _origin = LatLng(pos.latitude, pos.longitude));
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _mapController.move(_dest, 15);
+        if (mounted && _dest == null) _mapController.move(_origin!, 15);
       });
     } catch (_) {
       // No location permission or GPS; the map keeps its default centre and the
       // trip starts without an origin, which the server accepts.
     }
   }
+
+  void _onLabelChanged(String text) {
+    _labelFromMap = false;
+    _searchDebounce?.cancel();
+    final q = text.trim();
+    if (q.length < 2) {
+      setState(() {
+        _suggestions = [];
+        _searchNote = null;
+        _searching = false;
+      });
+      return;
+    }
+    setState(() => _searching = true);
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () => _search(q));
+  }
+
+  Future<void> _search(String q) async {
+    final seq = ++_searchSeq;
+    final near = _origin ?? _dest;
+    try {
+      final res = await ref.read(apiClientProvider).request(
+            'GET',
+            '/places/search?q=${Uri.encodeQueryComponent(q)}'
+                '${near != null ? '&lat=${near.latitude}&lng=${near.longitude}' : ''}',
+            timeout: const Duration(seconds: 8),
+          );
+      if (!mounted || seq != _searchSeq) return;
+      final results = List<Map<String, dynamic>>.from(res['results'] as List);
+      setState(() {
+        _suggestions = results;
+        _searchNote = results.isEmpty ? 'No places found. Try another name, or tap the map.' : null;
+      });
+    } catch (_) {
+      if (mounted && seq == _searchSeq) {
+        setState(() {
+          _suggestions = [];
+          _searchNote = 'Search is not answering right now. Tap the map to place the pin.';
+        });
+      }
+    } finally {
+      if (mounted && seq == _searchSeq) setState(() => _searching = false);
+    }
+  }
+
+  void _pickSuggestion(Map<String, dynamic> place) {
+    _searchSeq++;
+    FocusScope.of(context).unfocus();
+    final point = LatLng((place['lat'] as num).toDouble(), (place['lng'] as num).toDouble());
+    _labelCtrl.text = place['name'] as String;
+    _labelFromMap = true;
+    setState(() {
+      _suggestions = [];
+      _searchNote = null;
+      _searching = false;
+    });
+    _setDestination(point);
+  }
+
+  Future<void> _onMapTap(LatLng point) async {
+    _setDestination(point);
+    // Name the pin, unless the person typed a name of their own.
+    if (_labelCtrl.text.trim().isNotEmpty && !_labelFromMap) return;
+    try {
+      final res = await ref.read(apiClientProvider).request(
+            'GET',
+            '/places/reverse?lat=${point.latitude}&lng=${point.longitude}',
+            timeout: const Duration(seconds: 6),
+          );
+      final place = res['place'] as Map<String, dynamic>?;
+      if (!mounted || _dest != point || place == null) return;
+      if (_labelCtrl.text.trim().isEmpty || _labelFromMap) {
+        _labelCtrl.text = place['name'] as String;
+        _labelFromMap = true;
+      }
+    } catch (_) {
+      // The pin is placed either way; the person can type a name.
+    }
+  }
+
+  void _setDestination(LatLng point) {
+    setState(() {
+      _dest = point;
+      _routePath = [];
+      _routeText = null;
+    });
+    _fitMap();
+    unawaited(_loadRoute(point));
+  }
+
+  void _fitMap() {
+    final dest = _dest;
+    if (dest == null) return;
+    if (_origin == null) {
+      _mapController.move(dest, 16);
+      return;
+    }
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: [_origin!, dest, ..._routePath],
+        padding: const EdgeInsets.all(56),
+        maxZoom: 17,
+      ),
+    );
+  }
+
+  Future<void> _loadRoute(LatLng dest) async {
+    final from = _origin;
+    if (from == null) return;
+    try {
+      final res = await ref.read(apiClientProvider).request(
+            'GET',
+            '/places/route?fromLat=${from.latitude}&fromLng=${from.longitude}'
+                '&toLat=${dest.latitude}&toLng=${dest.longitude}',
+            timeout: const Duration(seconds: 8),
+          );
+      if (!mounted || _dest != dest) return;
+      final meters = (res['distanceMeters'] as num).toInt();
+      final minutes = (res['durationMinutes'] as num).toInt();
+      setState(() {
+        _routePath = [
+          for (final p in res['path'] as List)
+            LatLng(((p as Map)['lat'] as num).toDouble(), (p['lng'] as num).toDouble()),
+        ];
+        final distance = meters >= 1000 ? '${(meters / 1000).toStringAsFixed(1)} km' : '$meters m';
+        _routeText = '$distance, about ${_minutesText(minutes)} on foot';
+      });
+      _fitMap();
+    } catch (_) {
+      // Route lines are a help, not a requirement; the trip works with just the pin.
+    }
+  }
+
+  String _minutesText(int m) => m < 60 ? '$m minutes' : '${m ~/ 60} h ${m % 60} min';
 
   Future<void> _loadContacts(String circleId) async {
     setState(() => _loadingContacts = true);
@@ -142,7 +293,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       _error = null;
     });
     final fieldsOk = _formKey.currentState!.validate();
-    if (!fieldsOk || _etaError != null || _circleError != null) return;
+    if (!fieldsOk || _dest == null || _etaError != null || _circleError != null) return;
 
     setState(() => _starting = true);
     try {
@@ -152,7 +303,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
         'circleId': _selectedCircleId,
         if (_buddyId != null) 'buddyContactId': _buddyId,
         if (_origin != null) 'origin': {'lat': _origin!.latitude, 'lng': _origin!.longitude},
-        'destination': {'lat': _dest.latitude, 'lng': _dest.longitude, 'label': label},
+        'destination': {'lat': _dest!.latitude, 'lng': _dest!.longitude, 'label': label},
         'expectedArrival': _arrival!.toUtc().toIso8601String(),
         if (note.isNotEmpty) 'note': note,
       });
@@ -176,6 +327,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _labelCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
@@ -271,6 +423,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   }
 
   Widget _destinationMap({required bool framed}) {
+    final dest = _dest;
     return Semantics(
       label: 'Map. Tap to place the destination pin.',
       child: Container(
@@ -284,22 +437,71 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
         child: FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            initialCenter: _dest,
+            initialCenter: dest ?? _origin ?? _fallbackCentre,
             initialZoom: 15,
-            onTap: (_, point) => setState(() => _dest = point),
+            onTap: (_, point) => _onMapTap(point),
           ),
           children: [
             TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
+            if (_routePath.length > 1)
+              PolylineLayer(
+                polylines: [Polyline(points: _routePath, strokeWidth: 6, color: AppTokens.navy)],
+              ),
             MarkerLayer(
               markers: [
-                Marker(
-                  point: _dest,
-                  width: 40,
-                  height: 40,
-                  child: const Icon(LucideIcons.mapPin, color: AppTokens.navy, size: 34),
-                ),
+                if (_origin != null)
+                  Marker(
+                    point: _origin!,
+                    width: 26,
+                    height: 26,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppTokens.accent,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppTokens.navy, width: 4),
+                      ),
+                    ),
+                  ),
+                if (dest != null)
+                  Marker(
+                    point: dest,
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.topCenter,
+                    child: const Icon(LucideIcons.mapPin, color: AppTokens.navy, size: 40),
+                  ),
               ],
             ),
+            if (_origin != null)
+              Align(
+                alignment: Alignment.bottomRight,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Material(
+                    color: AppTokens.surface,
+                    elevation: 2,
+                    borderRadius: BorderRadius.circular(22),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () => _dest == null ? _mapController.move(_origin!, 16) : _fitMap(),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(LucideIcons.locateFixed, size: 18, color: AppTokens.navy),
+                            const SizedBox(width: 6),
+                            Text(
+                              _dest == null ? 'My location' : 'Show route',
+                              style: const TextStyle(fontWeight: FontWeight.w700, color: AppTokens.navy),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -312,14 +514,15 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       children: [
         TextFormField(
           controller: _labelCtrl,
-          textInputAction: TextInputAction.next,
+          onChanged: _onLabelChanged,
+          textInputAction: TextInputAction.search,
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           decoration: const InputDecoration(
-            labelText: 'Destination',
-            hintText: 'Library, Hostel B, home',
+            labelText: 'Search destination',
+            hintText: 'Library, station, a street or an address',
             prefixIcon: Padding(
               padding: EdgeInsets.only(left: 14, right: 10),
-              child: Icon(LucideIcons.mapPin, size: 26, color: AppTokens.navy),
+              child: Icon(LucideIcons.search, size: 26, color: AppTokens.navy),
             ),
             contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 22),
           ),
@@ -330,15 +533,60 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
             return null;
           },
         ),
+        if (_searching)
+          const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: Text('Searching...', style: TextStyle(fontSize: 14)),
+          ),
+        if (_searchNote != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(_searchNote!, style: const TextStyle(fontSize: 14)),
+          ),
+        if (_suggestions.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            decoration: BoxDecoration(
+              color: AppTokens.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTokens.line),
+            ),
+            child: Column(
+              children: [
+                for (final place in _suggestions)
+                  ListTile(
+                    leading: const Icon(LucideIcons.mapPin, color: AppTokens.navy),
+                    title: Text(place['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: (place['detail'] as String? ?? '').isEmpty ? null : Text(place['detail'] as String),
+                    onTap: () => _pickSuggestion(place),
+                  ),
+              ],
+            ),
+          ),
         if (withMap) ...[
           const SizedBox(height: 14),
           SizedBox(height: 360, child: _destinationMap(framed: true)),
         ],
         const SizedBox(height: 8),
-        Text(
-          withMap ? 'Tap the map to move the pin.' : 'Tap the map above to move the pin.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
-        ),
+        if (_routeText != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(_routeText!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        if (_submitted && _dest == null)
+          const _FieldError(text: 'Pick a place from the search, or tap the map to drop the pin.')
+        else
+          Text(
+            _dest == null
+                ? 'Search above, or tap the map to drop the pin.'
+                : withMap
+                    ? 'Tap the map to move the pin.'
+                    : 'Tap the map above to move the pin.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
+          ),
       ],
     );
   }

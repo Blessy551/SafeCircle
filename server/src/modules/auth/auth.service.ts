@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
+import { DEMO_DOMAIN } from '../../lib/demo.js';
 import { AppError } from '../../lib/errors.js';
 import { newUuid, sha256 } from '../../lib/ids.js';
 import { type IUser, UserModel } from './auth.model.js';
@@ -49,6 +50,10 @@ export async function register(input: {
   phone: string;
   password: string;
 }): Promise<{ user: SafeUser; accessToken: string; refreshToken: string }> {
+  if (input.email.toLowerCase().endsWith(`@${DEMO_DOMAIN}`)) {
+    // Reserved for the built-in demo people, which run test scenarios.
+    throw new AppError(400, 'EMAIL_RESERVED', 'Use your own email address to create an account.');
+  }
   const existing = await UserModel.findOne({ email: input.email.toLowerCase() });
   if (existing) {
     throw new AppError(409, 'EMAIL_IN_USE', 'An account with this email already exists.');

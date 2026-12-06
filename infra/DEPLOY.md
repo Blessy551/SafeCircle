@@ -118,7 +118,8 @@ Fill in the AWS lines:
 AWS_ACCESS_KEY_ID=AKIA...         # from terraform output
 AWS_SECRET_ACCESS_KEY=...         # terraform output -raw ses_secret_access_key
 AWS_REGION=ap-south-1
-SES_FROM_EMAIL=alerts@your-verified-email.com
+SES_FROM=alerts@your-verified-email.com
+ALERT_PROVIDER=aws
 ```
 
 Then restart the API:

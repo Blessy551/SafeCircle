@@ -49,12 +49,17 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
       _center = LatLng(pos.latitude, pos.longitude);
 
       final api = ref.read(apiClientProvider);
-      // The server may try two Overpass radii at up to 8 s each, so allow for both.
-      final res = await api.request(
-        'GET',
-        '/places/nearby?lat=${_center.latitude}&lng=${_center.longitude}&type=$_type&radius=2000',
-        timeout: const Duration(seconds: 20),
-      );
+      final path = '/places/nearby?lat=${_center.latitude}&lng=${_center.longitude}&type=$_type&radius=2000';
+      Map<String, dynamic> res;
+      try {
+        // Usually under 2 seconds. A first lookup for a new area can be slow on the map
+        // servers, so allow for that and quietly try once more before showing Retry.
+        res = await api.request('GET', path, timeout: const Duration(seconds: 30));
+      } catch (e) {
+        debugPrint('Places lookup slow or failed, trying again: $e');
+        if (!mounted || id != _loadId) return;
+        res = await api.request('GET', path, timeout: const Duration(seconds: 30));
+      }
       if (!mounted || id != _loadId) return;
       setState(() => _places = List<Map<String, dynamic>>.from(res['places'] as List));
     } on http.ClientException catch (e) {

@@ -97,32 +97,41 @@ Write-Host "`n=== Step 6: Generate .env ===" -ForegroundColor Cyan
 $envScript = @"
 cd $REMOTE_DIR && if [ ! -f .env ]; then
   JWT_SECRET=`$(openssl rand -hex 32)
-  ENCRYPTION_KEY=`$(openssl rand -hex 32)
+  JWT_REFRESH_SECRET=`$(openssl rand -hex 32)
   cat > .env << ENVEOF
 NODE_ENV=production
 PORT=4000
 MONGO_URI=mongodb://mongo:27017/safecircle
 
 JWT_SECRET=`$JWT_SECRET
-ENCRYPTION_KEY=`$ENCRYPTION_KEY
+JWT_REFRESH_SECRET=`$JWT_REFRESH_SECRET
 
 DOMAIN=$DOMAIN
 
+APP_BASE_URL=https://$DOMAIN/api
+WEB_BASE_URL=https://$DOMAIN/circle
 CORS_ORIGINS=https://$DOMAIN
-SHARE_BASE_URL=https://$DOMAIN/circle
 
-# Fill these after deploy:
+# Demo logins and test scenarios. Alerts for demo trips are only logged, never sent.
+DEMO_ENABLED=true
+ALERT_PROVIDER=console
+
+# Fill these after deploy, then set ALERT_PROVIDER=aws:
 # AWS_ACCESS_KEY_ID=
 # AWS_SECRET_ACCESS_KEY=
 # AWS_REGION=ap-south-1
-# SES_FROM_EMAIL=alerts@yourdomain.com
-# SNS_REGION=ap-south-1
+# SES_FROM=alerts@yourdomain.com
 
 ENVEOF
   echo '.env created'
 else
-  echo '.env already exists - skipping'
+  echo '.env already exists - adding any missing settings'
+  grep -q '^JWT_REFRESH_SECRET=' .env || echo JWT_REFRESH_SECRET=`$(openssl rand -hex 32) >> .env
+  grep -q '^APP_BASE_URL=' .env || echo APP_BASE_URL=https://$DOMAIN/api >> .env
+  grep -q '^WEB_BASE_URL=' .env || echo WEB_BASE_URL=https://$DOMAIN/circle >> .env
+  grep -q '^DEMO_ENABLED=' .env || echo DEMO_ENABLED=true >> .env
 fi
+chmod 600 .env
 "@
 
 Invoke-Expression "$SSH_CMD `"$envScript`""

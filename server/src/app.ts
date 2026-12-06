@@ -85,6 +85,23 @@ export function createApp(): express.Express {
     });
   });
 
+  if (env.NODE_ENV !== 'test') {
+    // Slows password guessing and family-code guessing far below the general limit.
+    const strict = (limit: number) =>
+      rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit,
+        standardHeaders: 'draft-7',
+        legacyHeaders: false,
+        message: {
+          error: { code: 'RATE_LIMITED', message: 'Too many attempts. Please wait 15 minutes and try again.' },
+        },
+      });
+    app.use(['/auth/login', '/auth/register'], strict(20));
+    app.use('/family/groups/join', strict(10));
+    app.use('/demo/login', strict(60));
+  }
+
   app.use('/auth', authRouter);
   app.use('/me/sos', emergencySosRouter);
   app.use('/me', meRouter);
@@ -101,7 +118,7 @@ export function createApp(): express.Express {
   app.use('/share', sharePublicRouter);
   app.use('/family', familyRouter);
   app.use('/notifications', notificationsRouter);
-  if (env.DEMO_ENABLED && env.NODE_ENV !== 'production') {
+  if (env.DEMO_ENABLED) {
     app.use('/demo', demoRouter);
   }
 

@@ -3,8 +3,7 @@ import jwt from 'jsonwebtoken';
 import { Server as SocketIOServer } from 'socket.io';
 import { env } from '../config/env.js';
 import { corsOptions } from '../lib/cors.js';
-import { sha256 } from '../lib/ids.js';
-import { ShareLinkModel } from '../modules/share/share.model.js';
+import { resolveAndValidateShareLink } from '../modules/share/share.service.js';
 import { TripModel } from '../modules/trips/trips.model.js';
 
 let io: SocketIOServer | null = null;
@@ -15,11 +14,11 @@ export function initSocket(server: http.Server): SocketIOServer {
   });
 
   io.on('connection', (socket) => {
-    socket.on('join_trip', async (payload: { tripId?: string; token?: string; shareToken?: string }) => {
+    socket.on('join_trip', async (payload: { tripId?: string; token?: string; shareToken?: string; pin?: string }) => {
       try {
         if (payload?.token) {
-          const decoded = jwt.verify(payload.token, env.JWT_SECRET) as { sub?: string };
-          if (!decoded.sub || !payload.tripId) return;
+          const decoded = jwt.verify(payload.token, env.JWT_SECRET) as { sub?: string; type?: string };
+          if (!decoded.sub || decoded.type !== 'access' || !payload.tripId) return;
           const trip = await TripModel.findOne({ _id: payload.tripId, userId: decoded.sub });
           if (trip) {
             await socket.join(`trip:${trip._id}`);
@@ -27,15 +26,13 @@ export function initSocket(server: http.Server): SocketIOServer {
           return;
         }
 
-        if (payload?.shareToken) {
-          const link = await ShareLinkModel.findOne({
-            tokenHash: sha256(payload.shareToken),
-            revokedAt: null,
-            expiresAt: { $gt: new Date() },
-          });
-          if (link) {
-            await socket.join(`trip:${link.tripId}`);
-          }
+        if (typeof payload?.shareToken === 'string') {
+          // Same checks as the HTTP view: revoked, expired, PIN and PIN lockout.
+          const link = await resolveAndValidateShareLink(
+            payload.shareToken,
+            typeof payload.pin === 'string' ? payload.pin : undefined,
+          );
+          await socket.join(`trip:${link.tripId}`);
         }
       } catch {
         // Ignore invalid socket auth attempts

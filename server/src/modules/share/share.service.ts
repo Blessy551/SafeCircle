@@ -70,7 +70,7 @@ export async function revokeShareLink(
   }
 }
 
-async function resolveAndValidateShareLink(
+export async function resolveAndValidateShareLink(
   rawToken: string,
   pinHeader?: string,
 ): Promise<IShareLink> {

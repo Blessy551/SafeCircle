@@ -17,7 +17,9 @@ import { triggerSos } from '../sos/sos.service.js';
 import { type ITrip, TripModel, type TripStatus } from '../trips/trips.model.js';
 import { arriveTrip, deleteTrip, getStatusLabel, startTrip } from '../trips/trips.service.js';
 
-export const DEMO_DOMAIN = 'demo.safecircle.local';
+import { DEMO_DOMAIN } from '../../lib/demo.js';
+
+export { DEMO_DOMAIN };
 
 export type PersonaId = 'student' | 'parent' | 'brother' | 'friend';
 
