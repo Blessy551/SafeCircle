@@ -22,14 +22,16 @@ class AppStrings {
   String get findSafePlaces => 'Find safe places';
   String get myCircle => 'My circle';
   String get sosLabel => 'SOS';
-  String get markArrivedSafe => 'Mark arrived safe';
+  String get markArrivedSafe => "I've arrived";
   String get shareLinks => 'Share links';
   String get hoursNotListed => 'Hours not listed';
   String get navigate => 'Navigate';
 
-  String get checkinYes => 'Yes, I am safe';
-  String get checkinNotYet => 'Not yet, still on my way';
+  String get checkinYes => "I'm safe";
+  String get checkinNotYet => 'Need more time';
   String get checkinHelp => 'I need help';
+
+  String get noActiveTrip => 'No active trip. Start one above.';
 
   String get quietSos => 'Quiet SOS';
   String get cancel => 'Cancel';

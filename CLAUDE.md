@@ -13,3 +13,36 @@ Rules
 - Keep output small: no long explanations, no extra README, no example data files unless asked.
 - After each task: run the tests or the app, fix what fails, then give a 5-line summary of what changed and how to run it.
 Never build admin, warden or hostel features
+
+# Engineering Standards
+
+- Understand the existing architecture before modifying code.
+- Never implement features without understanding their dependencies.
+- Prefer simple, maintainable solutions over clever abstractions.
+- Follow separation of concerns and SOLID principles where appropriate.
+- Keep components small and responsibilities clearly defined.
+- Avoid duplicate logic and unnecessary dependencies.
+- Use strict typing. Avoid unnecessary `any`.
+- Handle loading, error, empty and success states.
+- Validate all external inputs.
+- Never silently swallow errors.
+- Preserve existing functionality when refactoring.
+- Do not rewrite working code unnecessarily.
+
+# Design Standards
+
+- Avoid generic AI-generated UI patterns.
+- Establish a consistent design system.
+- Use intentional typography, spacing and visual hierarchy.
+- Prioritise accessibility and responsiveness.
+- Every interactive element must work.
+- Avoid unnecessary animations and visual clutter.
+- Use polished loading states, transitions and micro-interactions.
+
+# Before Completing Any Task
+
+1. Run relevant tests.
+2. Check for lint and type errors.
+3. Review the changed files.
+4. Remove unnecessary code.
+5. Explain what changed and any remaining issues.

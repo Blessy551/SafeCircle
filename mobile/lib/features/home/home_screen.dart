@@ -3,10 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/ui_kit.dart';
+import '../trip/trip_actions.dart';
+import '../trip/trip_status_card.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -38,133 +42,180 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final user = ref.watch(authProvider).user;
     final firstName = ((user?['name'] as String?) ?? '').split(' ').first;
     final isDemo = ((user?['email'] as String?) ?? '').endsWith('@demo.safecircle.local');
+    final size = context.screenSize;
 
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+    final greeting = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (firstName.isNotEmpty)
-                          Text('Hi $firstName', style: Theme.of(context).textTheme.bodyMedium),
-                        const SizedBox(height: 4),
-                        const AccentHeadline(lead: 'Your safe trip starts', accent: 'Now'),
-                      ],
-                    ),
-                  ),
-                  _AlertsButton(unread: ref.watch(notificationsProvider).unread),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: AppTheme.heroDecoration(),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            activeTrip != null ? 'Trip in progress' : s.startTrip,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 19,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            activeTrip != null
-                                ? 'Your circle can see where you are.'
-                                : s.homeSubtitle,
-                            style: const TextStyle(color: Color(0xFFD6E0EC), fontSize: 15, height: 1.4),
-                          ),
-                          const SizedBox(height: 14),
-                          ElevatedButton(
-                            onPressed: () => context.push(
-                              activeTrip != null ? '/live-trip' : '/start-trip',
-                            ),
-                            child: Text(activeTrip != null ? 'Return to active trip' : s.startTrip),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    RingBadge(
-                      icon: activeTrip != null ? LucideIcons.navigation : LucideIcons.shieldCheck,
-                    ),
-                  ],
-                ),
-              ),
-              _FamilySection(people: ref.watch(familyStatusProvider)),
-              const SectionTitle('Quick actions'),
-              Row(
-                children: [
-                  Expanded(
-                    child: FeatureTile(
-                      title: s.fakeCall,
-                      subtitle: 'A call to step away',
-                      icon: LucideIcons.phoneCall,
-                      onTap: () => context.push('/fake-call'),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: FeatureTile(
-                      title: s.findSafePlaces,
-                      subtitle: 'Open places near you',
-                      icon: LucideIcons.shieldCheck,
-                      onTap: () => context.go('/places'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: FeatureTile(
-                      title: s.myCircle,
-                      subtitle: 'Who follows your trips',
-                      icon: LucideIcons.users,
-                      height: 120,
-                      onTap: () => context.go('/circle'),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: isDemo
-                        ? FeatureTile(
-                            title: 'Test scenarios',
-                            subtitle: 'Try SOS, check-ins',
-                            icon: LucideIcons.flaskConical,
-                            color: AppTokens.accentSoft,
-                            height: 120,
-                            onTap: () => context.push('/demo'),
-                          )
-                        : FeatureTile(
-                            title: s.navSettings,
-                            subtitle: 'Shake, PIN, language',
-                            icon: LucideIcons.settings,
-                            height: 120,
-                            onTap: () => context.go('/settings'),
-                          ),
-                  ),
-                ],
-              ),
+              if (firstName.isNotEmpty) Text('Hi $firstName', style: Theme.of(context).textTheme.bodyMedium),
+              const SizedBox(height: 4),
+              const AccentHeadline(lead: 'Your safe trip starts', accent: 'Now'),
             ],
           ),
         ),
+        const SizedBox(width: 8),
+        _AlertsButton(unread: ref.watch(notificationsProvider).unread),
+      ],
+    );
+
+    final hero = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppTheme.heroDecoration(),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  activeTrip != null ? 'Trip in progress' : s.startTrip,
+                  style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  activeTrip != null ? 'Your circle can see where you are.' : s.homeSubtitle,
+                  style: const TextStyle(color: Color(0xFFD6E0EC), fontSize: 16, height: 1.4),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  onPressed: () => context.go(activeTrip != null ? '/live-trip' : '/start-trip'),
+                  child: Text(activeTrip != null ? 'Return to active trip' : s.startTrip),
+                ),
+              ],
+            ),
+          ),
+          if (size != ScreenSize.mobile || MediaQuery.sizeOf(context).width >= 360) ...[
+            const SizedBox(width: 16),
+            RingBadge(
+              icon: activeTrip != null ? LucideIcons.navigation : LucideIcons.shieldCheck,
+              size: size == ScreenSize.mobile ? 60 : 76,
+            ),
+          ],
+        ],
       ),
+    );
+
+    final tripArea = activeTrip != null
+        ? TripStatusCard(
+            trip: activeTrip,
+            arrivedLabel: s.markArrivedSafe,
+            onArrived: () => markTripArrived(ref),
+            onOpen: () => context.go('/live-trip'),
+          )
+        : EmptyState(title: s.noActiveTrip, body: 'Your trip status and arrival countdown will show here.');
+
+    final quickActions = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Quick actions'),
+        Row(
+          children: [
+            Expanded(
+              child: FeatureTile(
+                title: s.fakeCall,
+                subtitle: 'A call to step away',
+                icon: LucideIcons.phoneCall,
+                onTap: () => context.push('/fake-call'),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: FeatureTile(
+                title: s.findSafePlaces,
+                subtitle: 'Open places near you',
+                icon: LucideIcons.shieldCheck,
+                onTap: () => context.go('/places'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: FeatureTile(
+                title: s.myCircle,
+                subtitle: 'Who follows your trips',
+                icon: LucideIcons.users,
+                height: 150,
+                onTap: () => context.go('/circle'),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: isDemo
+                  ? FeatureTile(
+                      title: 'Test scenarios',
+                      subtitle: 'Try SOS, check-ins',
+                      icon: LucideIcons.flaskConical,
+                      color: AppTokens.accentSoft,
+                      height: 150,
+                      onTap: () => context.push('/demo'),
+                    )
+                  : FeatureTile(
+                      title: s.navSettings,
+                      subtitle: 'Shake, PIN, language',
+                      icon: LucideIcons.settings,
+                      height: 150,
+                      onTap: () => context.go('/settings'),
+                    ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final family = _FamilySection(people: ref.watch(familyStatusProvider));
+
+    final Widget content;
+    if (size == ScreenSize.desktop) {
+      content = PageWidth(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [greeting, const SizedBox(height: 20), hero, const SizedBox(height: 16), tripArea],
+              ),
+            ),
+            const SizedBox(width: 24),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [family, quickActions]),
+            ),
+          ],
+        ),
+      );
+    } else {
+      content = PageWidth(
+        maxWidth: 720,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            greeting,
+            const SizedBox(height: 20),
+            hero,
+            const SizedBox(height: 16),
+            tripArea,
+            family,
+            quickActions,
+          ],
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        size == ScreenSize.mobile ? 16 : 24,
+        20,
+        size == ScreenSize.mobile ? 16 : 24,
+        size == ScreenSize.mobile ? 24 : 120,
+      ),
+      child: content,
     );
   }
 }
@@ -186,8 +237,9 @@ class _AlertsButton extends StatelessWidget {
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: () => context.push('/notifications'),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

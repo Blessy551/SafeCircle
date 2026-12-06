@@ -5,14 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import '../../features/checkin/checkin_panel.dart';
 import '../../services/haptics/haptics.dart';
+import '../../services/shake/shake_service.dart';
 import '../../services/web/web_bridge.dart';
 import '../providers/app_providers.dart';
 import '../providers/family_providers.dart';
 import '../theme/app_theme.dart';
+import '../layout/breakpoints.dart';
+import 'app_shell.dart' show shellPaths;
+import 'sos_button.dart';
 
 /// App-wide trip helpers: screen wake lock during a trip, web shake detection,
-/// resend on page return, and the in-page check-in banner.
+/// resend on page return, the check-in modal and the floating SOS button.
 class TripRuntime extends ConsumerStatefulWidget {
   final GoRouter router;
   final Widget child;
@@ -29,6 +34,19 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   Map<String, dynamic>? _notice;
 
   static const _openStatuses = {'active', 'checkin_due', 'alert', 'sos'};
+
+  /// Screens where floating trip UI would get in the way: the SOS flow itself,
+  /// a fake call (which must look real), and pages outside the signed-in app.
+  static const _noOverlayPaths = {'/', '/login', '/sos-countdown', '/fake-call', '/checkin'};
+
+  String get _path => widget.router.routerDelegate.currentConfiguration.uri.path;
+
+  /// The router can notify in the middle of a build; rebuild after the frame.
+  void _onRouteChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   /// GPS follows the active trip: on while a trip is open, off when it ends.
   void _syncTracking(Map<String, dynamic>? trip) {
@@ -64,9 +82,14 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     }
   }
 
+  /// Kept so dispose can stop shake detection without touching ref.
+  late final ShakeService _shake;
+
   @override
   void initState() {
     super.initState();
+    _shake = ref.read(shakeServiceProvider);
+    widget.router.routerDelegate.addListener(_onRouteChanged);
     if (kIsWeb) {
       WebBridge.onPageVisible(_onPageVisible);
     }
@@ -99,7 +122,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     final enabled = (user?['shakeEnabled'] as bool?) ?? true;
     final allowed = ref.read(motionPermissionProvider);
     final threshold = ref.read(shakeSensitivityProvider);
-    final shake = ref.read(shakeServiceProvider);
+    final shake = _shake;
 
     if (enabled && allowed) {
       shake.start(
@@ -114,8 +137,27 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   }
 
   @override
+  void didUpdateWidget(TripRuntime oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.router != widget.router) {
+      oldWidget.router.routerDelegate.removeListener(_onRouteChanged);
+      widget.router.routerDelegate.addListener(_onRouteChanged);
+    }
+  }
+
+  void _onCheckinAnswered(String answer) {
+    switch (answer) {
+      case 'safe':
+        widget.router.go('/home');
+      case 'help':
+        widget.router.push('/sos-countdown');
+    }
+  }
+
+  @override
   void dispose() {
-    ref.read(shakeServiceProvider).stop();
+    widget.router.routerDelegate.removeListener(_onRouteChanged);
+    _shake.stop();
     super.dispose();
   }
 
@@ -158,16 +200,39 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     }
 
     final checkinDue = ref.watch(checkinDueProvider);
+    final tripActive = ref.watch(activeTripProvider) != null;
+    final path = _path;
+    final overlayAllowed = !_noOverlayPaths.contains(path);
+    // On phones the shell's bottom bar has its own SOS button, so the floating
+    // one is only needed on screens outside the shell.
+    final navHasSos = context.isMobile && shellPaths.contains(path);
+    final showSos = tripActive && overlayAllowed && !navHasSos;
+    final showCheckin = checkinDue && overlayAllowed;
     final notice = _notice;
-    if (!checkinDue && notice == null) return widget.child;
 
+    Widget page = widget.child;
+    if (notice != null) page = _withNotice(page, notice);
+
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return Stack(
+      children: [
+        Positioned.fill(child: page),
+        if (showSos)
+          Positioned(
+            right: 20,
+            bottom: bottomInset + 24,
+            child: SosButton(pulse: true, onPressed: () => widget.router.push('/sos-countdown')),
+          ),
+        if (showCheckin) Positioned.fill(child: _CheckinModal(onAnswered: _onCheckinAnswered)),
+      ],
+    );
+  }
+
+  Widget _withNotice(Widget page, Map<String, dynamic> notice) {
     return Column(
       children: [
-        if (checkinDue) _CheckinBanner(onAnswer: () => widget.router.push('/checkin')),
-        if (notice != null)
-          _FamilyNoticeBanner(
+        _FamilyNoticeBanner(
             notice: notice,
-            removeTopPadding: checkinDue,
             onView: () {
               setState(() => _notice = null);
               widget.router.push('/family/person/${notice['fromUserId']}');
@@ -178,7 +243,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
           child: MediaQuery.removePadding(
             context: context,
             removeTop: true,
-            child: widget.child,
+            child: page,
           ),
         ),
       ],
@@ -186,72 +251,58 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   }
 }
 
-class _CheckinBanner extends ConsumerWidget {
-  final VoidCallback onAnswer;
+/// Check-in as a modal over whatever screen is open. It cannot be dismissed
+/// by tapping outside: one of the answers has to be chosen.
+class _CheckinModal extends StatelessWidget {
+  final void Function(String answer) onAnswered;
 
-  const _CheckinBanner({required this.onAnswer});
+  const _CheckinModal({required this.onAnswered});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(stringsProvider);
+  Widget build(BuildContext context) {
     return Material(
-      color: AppTokens.accentSoft,
-      child: SafeArea(
-        bottom: false,
-        child: Semantics(
-          liveRegion: true,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppTokens.line, width: 1.5)),
-            ),
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(LucideIcons.bellRing, color: AppTokens.ink),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'Check-in due. ${s.checkinPrompt}',
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: AppTokens.ink,
-                        ),
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          ModalBarrier(dismissible: false, color: AppTokens.ink.withValues(alpha: 0.55)),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Semantics(
+                    scopesRoute: true,
+                    namesRoute: true,
+                    explicitChildNodes: true,
+                    label: 'Safety check-in',
+                    child: FocusScope(
+                      autofocus: true,
+                      child: Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: AppTheme.cardDecoration(),
+                        child: CheckinPanel(onAnswered: onAnswered),
                       ),
                     ),
-                  ],
+                  ),
                 ),
-                ElevatedButton(
-                  onPressed: onAnswer,
-                  child: const Text('Answer check-in'),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-
 /// A family member started a trip, pressed SOS, missed a check-in or arrived.
 class _FamilyNoticeBanner extends StatelessWidget {
   final Map<String, dynamic> notice;
-  final bool removeTopPadding;
   final VoidCallback onView;
   final VoidCallback onClose;
 
   const _FamilyNoticeBanner({
     required this.notice,
-    required this.removeTopPadding,
     required this.onView,
     required this.onClose,
   });
@@ -268,7 +319,6 @@ class _FamilyNoticeBanner extends StatelessWidget {
     return Material(
       color: sos ? AppTokens.sosRed : AppTokens.navy,
       child: SafeArea(
-        top: !removeTopPadding,
         bottom: false,
         child: Semantics(
           liveRegion: true,

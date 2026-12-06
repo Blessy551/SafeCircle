@@ -15,6 +15,10 @@ class AppTokens {
   static const Color shadow = Color(0x1A1F3A5F);
   static const Color sosRed = Color(0xFFB3261E);
 
+  /// Confirmations only: "I'm safe" and "I've arrived". White text, 5.4:1.
+  static const Color safeGreen = Color(0xFF2E7D57);
+  static const Color safeGreenSoft = Color(0xFFDDEFE5);
+
   static const double cardRadius = 24.0;
   static const double outlineWidth = 1.5;
 }
@@ -44,13 +48,18 @@ class AppTheme {
     );
   }
 
-  static ThemeData light({bool highContrast = false}) {
+  /// [compact] is the phone layout (below 600 px): smaller headings, same body size.
+  static ThemeData light({bool highContrast = false, bool compact = false}) {
     final textColor = highContrast ? Colors.black : AppTokens.ink;
     final secondaryColor = highContrast ? textColor : AppTokens.inkMuted;
     const pill = StadiumBorder();
 
     return ThemeData(
       useMaterial3: true,
+      // Web on a desktop OS would otherwise pick compact density and 40 px
+      // targets; keep every control at least 48 x 48.
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       scaffoldBackgroundColor: AppTokens.background,
       fontFamily: 'Nunito',
       colorScheme: ColorScheme(
@@ -65,6 +74,7 @@ class AppTheme {
         onSurface: textColor,
       ),
       appBarTheme: AppBarTheme(
+        toolbarHeight: compact ? 52 : 56,
         backgroundColor: AppTokens.background,
         foregroundColor: textColor,
         elevation: 0,
@@ -72,7 +82,7 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           fontFamily: 'Nunito',
-          fontSize: 22,
+          fontSize: compact ? 18 : 22,
           fontWeight: FontWeight.w800,
           color: textColor,
         ),
@@ -80,7 +90,7 @@ class AppTheme {
       textTheme: TextTheme(
         headlineMedium: TextStyle(
           fontFamily: 'Nunito',
-          fontSize: 28,
+          fontSize: compact ? 24 : 28,
           height: 1.25,
           fontWeight: FontWeight.w800,
           color: textColor,
@@ -99,7 +109,7 @@ class AppTheme {
         ),
         titleLarge: TextStyle(
           fontFamily: 'Nunito',
-          fontSize: 20,
+          fontSize: compact ? 18 : 20,
           height: 1.35,
           fontWeight: FontWeight.w800,
           color: textColor,
@@ -117,6 +127,9 @@ class AppTheme {
           fontWeight: FontWeight.w800,
           color: textColor,
         ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
       ),
       cardTheme: CardThemeData(
         color: AppTokens.surface,
@@ -175,6 +188,16 @@ class AppTheme {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: AppTokens.navy, width: 2),
+        ),
+        // Red is for SOS only, so field errors use ink text and an amber edge.
+        errorStyle: const TextStyle(color: AppTokens.ink, fontSize: 14, fontWeight: FontWeight.w700),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppTokens.accent, width: 2),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppTokens.accent, width: 2.5),
         ),
       ),
     );

@@ -6,10 +6,21 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/config/app_config.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/sos_button.dart';
+import '../../core/widgets/circle_widgets.dart';
 import '../../services/foreground/foreground_service.dart';
+
+const _etaPresets = [15, 30, 45, 60];
+const _noteMax = 280;
+
+/// Arrival time for a clock time picked today; if it already passed, tomorrow.
+DateTime arrivalFor(TimeOfDay time, DateTime now) {
+  var at = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+  if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+  return at;
+}
 
 class StartTripScreen extends ConsumerStatefulWidget {
   const StartTripScreen({super.key});
@@ -19,17 +30,23 @@ class StartTripScreen extends ConsumerStatefulWidget {
 }
 
 class _StartTripScreenState extends ConsumerState<StartTripScreen> {
-  final _labelCtrl = TextEditingController(text: 'Campus');
+  final _formKey = GlobalKey<FormState>();
+  final _labelCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
   LatLng _dest = const LatLng(12.9716, 77.5946);
   LatLng? _origin;
-  int _etaMinutes = 30;
+  int? _etaMinutes = 30;
+  TimeOfDay? _customTime;
   List<Map<String, dynamic>> _circles = [];
   String? _selectedCircleId;
   List<Map<String, dynamic>> _contacts = [];
   String? _buddyId;
   bool _loading = true;
+  bool _loadingContacts = false;
   bool _starting = false;
+  bool _submitted = false;
   String? _error;
+  final _mapController = MapController();
 
   @override
   void initState() {
@@ -39,88 +56,119 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
 
   Future<void> _init() async {
     try {
-      final api = ref.read(apiClientProvider);
-      final res = await api.request('GET', '/circles');
+      final res = await ref.read(apiClientProvider).request('GET', '/circles');
       final circles = List<Map<String, dynamic>>.from(res['circles'] as List);
+      if (!mounted) return;
       setState(() {
         _circles = circles;
-        if (circles.isNotEmpty) {
-          _selectedCircleId = circles.first['_id'] as String;
-        }
+        if (circles.isNotEmpty) _selectedCircleId = circles.first['_id'] as String;
       });
-      if (_selectedCircleId != null) {
-        await _loadContacts(_selectedCircleId!);
-      }
-      try {
-        final pos = await Geolocator.getCurrentPosition();
-        if (mounted) {
-          setState(() {
-            _origin = LatLng(pos.latitude, pos.longitude);
-            _dest = LatLng(pos.latitude + 0.005, pos.longitude + 0.005);
-          });
-        }
-      } catch (_) {
-        // Location permission or GPS unavailable; keep default center
-      }
+      if (_selectedCircleId != null) await _loadContacts(_selectedCircleId!);
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+    try {
+      final pos = await Geolocator.getCurrentPosition();
+      if (!mounted) return;
+      setState(() {
+        _origin = LatLng(pos.latitude, pos.longitude);
+        _dest = LatLng(pos.latitude + 0.005, pos.longitude + 0.005);
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _mapController.move(_dest, 15);
+      });
+    } catch (_) {
+      // No location permission or GPS; the map keeps its default centre and the
+      // trip starts without an origin, which the server accepts.
     }
   }
 
   Future<void> _loadContacts(String circleId) async {
-    final api = ref.read(apiClientProvider);
-    final res = await api.request('GET', '/circles/$circleId/contacts');
-    if (mounted) {
+    setState(() => _loadingContacts = true);
+    try {
+      final res = await ref.read(apiClientProvider).request('GET', '/circles/$circleId/contacts');
+      if (!mounted) return;
       setState(() {
         _contacts = List<Map<String, dynamic>>.from(res['contacts'] as List);
         _buddyId = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loadingContacts = false);
+    }
+  }
+
+  DateTime? get _arrival {
+    final now = DateTime.now();
+    if (_customTime != null) return arrivalFor(_customTime!, now);
+    if (_etaMinutes != null) return now.add(Duration(minutes: _etaMinutes!));
+    return null;
+  }
+
+  String? get _etaError {
+    final at = _arrival;
+    if (at == null) return 'Choose when you expect to arrive.';
+    if (at.difference(DateTime.now()).inMinutes < 5) return 'Pick a time at least 5 minutes from now.';
+    return null;
+  }
+
+  String? get _circleError {
+    if (_selectedCircleId == null) return 'Create a circle first so someone can follow your trip.';
+    if (!_loadingContacts && _contacts.isEmpty) return 'Add at least one person to this circle first.';
+    return null;
+  }
+
+  Future<void> _pickTime() async {
+    final initial = TimeOfDay.fromDateTime(DateTime.now().add(const Duration(minutes: 30)));
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _customTime ?? initial,
+      helpText: 'Expected arrival time',
+    );
+    if (picked != null) {
+      setState(() {
+        _customTime = picked;
+        _etaMinutes = null;
       });
     }
   }
 
   Future<void> _startTrip() async {
-    if (_selectedCircleId == null) {
-      setState(() => _error = 'Create a circle and add at least one contact first.');
-      return;
-    }
     setState(() {
-      _starting = true;
+      _submitted = true;
       _error = null;
     });
+    final fieldsOk = _formKey.currentState!.validate();
+    if (!fieldsOk || _etaError != null || _circleError != null) return;
 
+    setState(() => _starting = true);
     try {
-      final api = ref.read(apiClientProvider);
-      final eta = DateTime.now().toUtc().add(Duration(minutes: _etaMinutes)).toIso8601String();
-      final res = await api.request('POST', '/trips', body: {
+      final label = _labelCtrl.text.trim();
+      final note = _noteCtrl.text.trim();
+      final res = await ref.read(apiClientProvider).request('POST', '/trips', body: {
         'circleId': _selectedCircleId,
         if (_buddyId != null) 'buddyContactId': _buddyId,
-        if (_origin != null)
-          'origin': {'lat': _origin!.latitude, 'lng': _origin!.longitude},
-        'destination': {
-          'lat': _dest.latitude,
-          'lng': _dest.longitude,
-          'label': _labelCtrl.text.trim().isEmpty ? 'Destination' : _labelCtrl.text.trim(),
-        },
-        'expectedArrival': eta,
+        if (_origin != null) 'origin': {'lat': _origin!.latitude, 'lng': _origin!.longitude},
+        'destination': {'lat': _dest.latitude, 'lng': _dest.longitude, 'label': label},
+        'expectedArrival': _arrival!.toUtc().toIso8601String(),
+        if (note.isNotEmpty) 'note': note,
       });
 
       final trip = res['trip'] as Map<String, dynamic>;
-      final shareLinks = List<Map<String, dynamic>>.from(res['shareLinks'] as List);
-      final tripState = {
+      ref.read(activeTripProvider.notifier).state = {
         ...trip,
-        'shareLinks': shareLinks,
+        'shareLinks': List<Map<String, dynamic>>.from(res['shareLinks'] as List),
         'contacts': _contacts,
       };
-      ref.read(activeTripProvider.notifier).state = tripState;
 
       // GPS tracking starts in TripRuntime as soon as the trip is active.
-      await ForegroundTripService.start(_labelCtrl.text.trim());
-
+      await ForegroundTripService.start(label);
       if (mounted) context.go('/live-trip');
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _starting = false);
     }
@@ -129,137 +177,439 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   @override
   void dispose() {
     _labelCtrl.dispose();
+    _noteCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final highContrast = ref.watch(highContrastProvider);
+    final s = ref.watch(stringsProvider);
+    if (_loading) return const Center(child: CircularProgressIndicator());
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Start trip')),
-      floatingActionButton: SosButton(onPressed: () => context.push('/sos-countdown')),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+    final size = context.screenSize;
+    final startButton = ElevatedButton.icon(
+      style: ElevatedButton.styleFrom(
+        minimumSize: const Size.fromHeight(60),
+        textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+      ),
+      onPressed: _starting ? null : _startTrip,
+      icon: _starting
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2.5, color: AppTokens.ink),
+            )
+          : const Icon(LucideIcons.navigation),
+      label: Text(_starting ? 'Starting trip...' : s.startTrip),
+    );
+    final error = _error == null ? null : _ErrorNotice(text: _error!);
+    const gap = SizedBox(height: 14);
+
+    final Widget body;
+    if (size == ScreenSize.mobile) {
+      // Phones: the map runs edge to edge and takes half the screen, the form follows.
+      body = ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          SizedBox(height: MediaQuery.sizeOf(context).height * 0.5, child: _destinationMap(framed: false)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (error != null) ...[error, gap],
+                _destinationCard(withMap: false),
+                gap,
+                _etaCard(),
+                gap,
+                _circleCard(),
+                gap,
+                _noteCard(),
+                const SizedBox(height: 20),
+                startButton,
+              ],
+            ),
+          ),
+        ],
+      );
+    } else {
+      // Tablet and desktop: where on the left, when / who / note on the right.
+      body = ListView(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 140),
+        children: [
+          PageWidth(
+            maxWidth: 1100,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (error != null) ...[error, gap],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_error != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: AppTheme.cardDecoration(
-                          highContrast: highContrast,
-                          color: AppTokens.accentSoft,
-                        ),
-                        child: Text(_error!, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    const Text(
-                      'Tap the map to set your destination',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      height: 220,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: AppTokens.line, width: 1.5),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: FlutterMap(
-                        options: MapOptions(
-                          initialCenter: _dest,
-                          initialZoom: 15,
-                          onTap: (_, point) => setState(() => _dest = point),
-                        ),
-                        children: [
-                          TileLayer(
-                            urlTemplate: AppConfig.osmTileUrl,
-                            userAgentPackageName: 'com.safecircle.app',
-                          ),
-                          MarkerLayer(
-                            markers: [
-                              Marker(
-                                point: _dest,
-                                width: 40,
-                                height: 40,
-                                child: const Icon(
-                                  LucideIcons.mapPin,
-                                  color: AppTokens.navy,
-                                  size: 32,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                    Expanded(child: _destinationCard(withMap: true)),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [_etaCard(), gap, _circleCard(), gap, _noteCard(), const SizedBox(height: 20), startButton],
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: _labelCtrl,
-                      decoration: const InputDecoration(labelText: 'Destination name'),
-                    ),
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<int>(
-                      value: _etaMinutes,
-                      decoration: const InputDecoration(labelText: 'Expected arrival'),
-                      items: const [
-                        DropdownMenuItem(value: 15, child: Text('In 15 minutes')),
-                        DropdownMenuItem(value: 30, child: Text('In 30 minutes')),
-                        DropdownMenuItem(value: 45, child: Text('In 45 minutes')),
-                        DropdownMenuItem(value: 60, child: Text('In 1 hour')),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) setState(() => _etaMinutes = v);
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<String>(
-                      value: _selectedCircleId,
-                      decoration: const InputDecoration(labelText: 'Circle to notify'),
-                      items: _circles
-                          .map((c) => DropdownMenuItem<String>(
-                                value: c['_id'] as String,
-                                child: Text(c['name'] as String),
-                              ))
-                          .toList(),
-                      onChanged: (id) {
-                        if (id != null) {
-                          setState(() => _selectedCircleId = id);
-                          _loadContacts(id);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    DropdownButtonFormField<String?>(
-                      value: _buddyId,
-                      decoration: const InputDecoration(labelText: 'Optional buddy (nudged first)'),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('No buddy selected'),
-                        ),
-                        ..._contacts.map((c) => DropdownMenuItem<String?>(
-                              value: c['_id'] as String,
-                              child: Text(c['name'] as String),
-                            )),
-                      ],
-                      onChanged: (id) => setState(() => _buddyId = id),
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton.icon(
-                      onPressed: _starting ? null : _startTrip,
-                      icon: const Icon(LucideIcons.navigation),
-                      label: Text(_starting ? 'Starting trip...' : 'Start trip'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Form(
+      key: _formKey,
+      autovalidateMode: _submitted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+      child: body,
+    );
+  }
+
+  Widget _destinationMap({required bool framed}) {
+    return Semantics(
+      label: 'Map. Tap to place the destination pin.',
+      child: Container(
+        decoration: framed
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppTokens.line, width: 1.5),
+              )
+            : null,
+        clipBehavior: framed ? Clip.antiAlias : Clip.none,
+        child: FlutterMap(
+          mapController: _mapController,
+          options: MapOptions(
+            initialCenter: _dest,
+            initialZoom: 15,
+            onTap: (_, point) => setState(() => _dest = point),
+          ),
+          children: [
+            TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
+            MarkerLayer(
+              markers: [
+                Marker(
+                  point: _dest,
+                  width: 40,
+                  height: 40,
+                  child: const Icon(LucideIcons.mapPin, color: AppTokens.navy, size: 34),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _destinationCard({required bool withMap}) {
+    return _FormCard(
+      title: 'Where are you going?',
+      children: [
+        TextFormField(
+          controller: _labelCtrl,
+          textInputAction: TextInputAction.next,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          decoration: const InputDecoration(
+            labelText: 'Destination',
+            hintText: 'Library, Hostel B, home',
+            prefixIcon: Padding(
+              padding: EdgeInsets.only(left: 14, right: 10),
+              child: Icon(LucideIcons.mapPin, size: 26, color: AppTokens.navy),
+            ),
+            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+          ),
+          validator: (v) {
+            final text = v?.trim() ?? '';
+            if (text.isEmpty) return 'Enter where you are going.';
+            if (text.length > 200) return 'Keep the destination under 200 characters.';
+            return null;
+          },
+        ),
+        if (withMap) ...[
+          const SizedBox(height: 14),
+          SizedBox(height: 360, child: _destinationMap(framed: true)),
+        ],
+        const SizedBox(height: 8),
+        Text(
+          withMap ? 'Tap the map to move the pin.' : 'Tap the map above to move the pin.',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
+        ),
+      ],
+    );
+  }
+
+  Widget _etaCard() {
+    final arrival = _arrival;
+    final error = _submitted ? _etaError : null;
+    return _FormCard(
+      title: 'When will you get there?',
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(color: AppTokens.mint, borderRadius: BorderRadius.circular(18)),
+          child: Row(
+            children: [
+              const Icon(LucideIcons.clock, color: AppTokens.navy, size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Expected arrival',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTokens.navy)),
+                    Text(
+                      arrival == null ? 'Not set' : TimeOfDay.fromDateTime(arrival).format(context),
+                      style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: AppTokens.ink, height: 1.2),
                     ),
                   ],
                 ),
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final m in _etaPresets)
+              _EtaChip(
+                label: m == 60 ? '1 hour' : '$m min',
+                selected: _customTime == null && _etaMinutes == m,
+                onTap: () => setState(() {
+                  _etaMinutes = m;
+                  _customTime = null;
+                }),
+              ),
+            _EtaChip(
+              label: _customTime == null ? 'Pick a time' : 'At ${_customTime!.format(context)}',
+              icon: LucideIcons.calendarClock,
+              selected: _customTime != null,
+              onTap: _pickTime,
+            ),
+          ],
+        ),
+        if (error != null) _FieldError(text: error),
+      ],
+    );
+  }
+
+  Widget _circleCard() {
+    final error = _submitted ? _circleError : null;
+    return _FormCard(
+      title: 'Who follows this trip?',
+      trailing: _selectedCircleId == null ? null : WatchingBadge(count: _contacts.length),
+      children: [
+        if (_circles.isNotEmpty)
+          DropdownButtonFormField<String>(
+            value: _selectedCircleId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Circle to notify'),
+            items: [
+              for (final c in _circles)
+                DropdownMenuItem<String>(value: c['_id'] as String, child: Text(c['name'] as String)),
+            ],
+            onChanged: (id) {
+              if (id == null) return;
+              setState(() => _selectedCircleId = id);
+              _loadContacts(id);
+            },
+          ),
+        if (_loadingContacts)
+          const Padding(padding: EdgeInsets.only(top: 14), child: LinearProgressIndicator())
+        else if (_contacts.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final c in _contacts) ContactPill(contact: c, selected: c['_id'] == _buddyId)],
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String?>(
+            value: _buddyId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Buddy (optional, nudged first)'),
+            items: [
+              const DropdownMenuItem<String?>(value: null, child: Text('No buddy')),
+              for (final c in _contacts)
+                DropdownMenuItem<String?>(value: c['_id'] as String, child: Text(c['name'] as String)),
+            ],
+            onChanged: (id) => setState(() => _buddyId = id),
+          ),
+        ],
+        if (error != null) ...[
+          _FieldError(text: error),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => context.go('/circle'),
+              icon: const Icon(LucideIcons.userPlus),
+              label: const Text('Go to my circle'),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _noteCard() {
+    return _FormCard(
+      title: 'Trip note',
+      subtitle: 'Optional. Anything that helps your circle, like the bus you are taking.',
+      children: [
+        TextFormField(
+          controller: _noteCtrl,
+          minLines: 2,
+          maxLines: 4,
+          maxLength: _noteMax,
+          decoration: const InputDecoration(
+            labelText: 'Note for your circle',
+            hintText: 'Taking the 7:10 bus, wearing a blue jacket',
+            alignLabelWithHint: true,
+          ),
+          validator: (v) =>
+              (v?.trim().length ?? 0) > _noteMax ? 'Keep the note under $_noteMax characters.' : null,
+        ),
+      ],
+    );
+  }
+}
+
+class _FormCard extends ConsumerWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final List<Widget> children;
+
+  const _FormCard({required this.title, required this.children, this.subtitle, this.trailing});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppTheme.cardDecoration(highContrast: ref.watch(highContrastProvider)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [Text(title, style: t.titleLarge), if (trailing != null) trailing!],
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(subtitle!, style: t.bodyMedium?.copyWith(fontSize: 15)),
+          ],
+          const SizedBox(height: 14),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _EtaChip extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _EtaChip({required this.label, required this.selected, required this.onTap, this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppTokens.navy : AppTokens.surface,
+        shape: StadiumBorder(side: BorderSide(color: selected ? AppTokens.navy : AppTokens.line, width: 1.5)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52, minWidth: 88),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 18, color: selected ? Colors.white : AppTokens.navy),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: selected ? Colors.white : AppTokens.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FieldError extends StatelessWidget {
+  final String text;
+
+  const _FieldError({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    const color = AppTokens.ink;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Semantics(
+        liveRegion: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(LucideIcons.circleAlert, size: 18, color: color),
+            const SizedBox(width: 6),
+            Expanded(child: Text(text, style: const TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 15))),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorNotice extends StatelessWidget {
+  final String text;
+
+  const _ErrorNotice({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: AppTheme.cardDecoration(color: AppTokens.accentSoft),
+        child: Row(
+          children: [
+            const Icon(LucideIcons.circleAlert, color: AppTokens.ink),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, color: AppTokens.ink))),
+          ],
+        ),
       ),
     );
   }

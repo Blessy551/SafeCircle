@@ -30,6 +30,7 @@ dependencies:
   web: ^1.1.0
   lucide_icons_flutter: ^4.0.5
   flutter_tts: ^4.2.2
+  google_fonts: ^9.0.0
 
 dev_dependencies:
   flutter_test:
