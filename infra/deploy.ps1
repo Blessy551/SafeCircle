@@ -1,0 +1,149 @@
+# ─────────────────────────────────────────────────
+# SafeCircle — build locally, deploy to EC2 (DuckDNS)
+# Single subdomain, path-based routing
+# Run from: infra/ directory in PowerShell
+# ─────────────────────────────────────────────────
+
+$ErrorActionPreference = "Stop"
+
+# --- Configuration ---
+$SERVER_IP    = "3.109.53.170"
+$SSH_KEY      = ".\safecircle-deploy.pem"
+$SSH_USER     = "ubuntu"
+$REMOTE_DIR   = "/home/ubuntu/safecircle"
+
+$DUCKDNS_SUB   = "safecircle-app"
+$DUCKDNS_TOKEN = $env:DUCKDNS_TOKEN   # set first: $env:DUCKDNS_TOKEN = "your-token"
+
+# Paths to local source (relative to infra/)
+$SERVER_SRC  = "..\server"
+$FLUTTER_SRC = "..\mobile"
+$CIRCLE_SRC  = "..\web"
+
+# --- Derived ---
+$DOMAIN  = "$DUCKDNS_SUB.duckdns.org"
+$SSH_CMD = "ssh -i $SSH_KEY -o StrictHostKeyChecking=no $SSH_USER@$SERVER_IP"
+
+# --- Validate ---
+if (-not $SERVER_IP -or -not $DUCKDNS_SUB -or -not $DUCKDNS_TOKEN) {
+    Write-Error "ERROR: Fill in SERVER_IP, DUCKDNS_SUB, DUCKDNS_TOKEN at the top"
+    exit 1
+}
+
+# ─── Step 1: Point DuckDNS ───
+Write-Host "`n=== Step 1: Point DuckDNS to $SERVER_IP ===" -ForegroundColor Cyan
+$resp = Invoke-RestMethod "https://www.duckdns.org/update?domains=$DUCKDNS_SUB&token=$DUCKDNS_TOKEN&ip=$SERVER_IP"
+if ($resp -eq "OK") { Write-Host "  OK" } else { Write-Error "  DuckDNS update failed: $resp"; exit 1 }
+
+# ─── Step 2: Build Flutter web ───
+Write-Host "`n=== Step 2: Build Flutter web ===" -ForegroundColor Cyan
+Push-Location $FLUTTER_SRC
+flutter build web --release --dart-define="SAFECIRCLE_API_URL=https://$DOMAIN/api"
+Pop-Location
+
+# ─── Step 3: Build React circle-view (Vite) ───
+Write-Host "`n=== Step 3: Build React circle-view ===" -ForegroundColor Cyan
+Push-Location $CIRCLE_SRC
+# Vite uses VITE_* env vars; base sets the public path for /circle/ routing
+$env:VITE_API_BASE_URL = "/api"
+npm run build -- --base=/circle/
+if (Test-Path "Env:\VITE_API_BASE_URL") { Remove-Item Env:\VITE_API_BASE_URL }
+Pop-Location
+
+# ─── Step 4: Create deployment bundle ───
+Write-Host "`n=== Step 4: Create deployment bundle ===" -ForegroundColor Cyan
+$BUNDLE = Join-Path $env:TEMP "safecircle-bundle"
+if (Test-Path $BUNDLE) { Remove-Item $BUNDLE -Recurse -Force }
+New-Item $BUNDLE -ItemType Directory | Out-Null
+
+# Server source (exclude node_modules and dist)
+Copy-Item $SERVER_SRC -Destination "$BUNDLE\server" -Recurse
+if (Test-Path "$BUNDLE\server\node_modules") { Remove-Item "$BUNDLE\server\node_modules" -Recurse -Force }
+if (Test-Path "$BUNDLE\server\dist")         { Remove-Item "$BUNDLE\server\dist" -Recurse -Force }
+
+# Flutter web build
+Copy-Item "$FLUTTER_SRC\build\web" -Destination "$BUNDLE\app" -Recurse
+
+# React circle-view build (Vite outputs to dist/)
+Copy-Item "$CIRCLE_SRC\dist" -Destination "$BUNDLE\circle" -Recurse
+
+# Docker + Caddy config
+Copy-Item "docker-compose.prod.yml" -Destination "$BUNDLE\docker-compose.yml"
+Copy-Item "Caddyfile" -Destination "$BUNDLE\Caddyfile"
+Copy-Item "server\Dockerfile" -Destination "$BUNDLE\server\Dockerfile" -Force
+
+# ─── Step 5: Upload to server ───
+Write-Host "`n=== Step 5: Upload to server ===" -ForegroundColor Cyan
+
+# Create tar.gz using tar (built into Windows 10+)
+$TAR_FILE = Join-Path $env:TEMP "safecircle-bundle.tar.gz"
+if (Test-Path $TAR_FILE) { Remove-Item $TAR_FILE -Force }
+Push-Location $BUNDLE
+tar czf $TAR_FILE .
+Pop-Location
+
+# Create remote dir and upload
+Invoke-Expression "$SSH_CMD `"mkdir -p $REMOTE_DIR`""
+
+# scp the tarball
+scp -i $SSH_KEY -o StrictHostKeyChecking=no $TAR_FILE "${SSH_USER}@${SERVER_IP}:${REMOTE_DIR}/bundle.tar.gz"
+
+# Extract on server
+Invoke-Expression "$SSH_CMD `"cd $REMOTE_DIR && tar xzf bundle.tar.gz && rm bundle.tar.gz`""
+
+# ─── Step 6: Generate .env (first deploy only) ───
+Write-Host "`n=== Step 6: Generate .env ===" -ForegroundColor Cyan
+
+$envScript = @"
+cd $REMOTE_DIR && if [ ! -f .env ]; then
+  JWT_SECRET=`$(openssl rand -hex 32)
+  ENCRYPTION_KEY=`$(openssl rand -hex 32)
+  cat > .env << ENVEOF
+NODE_ENV=production
+PORT=4000
+MONGO_URI=mongodb://mongo:27017/safecircle
+
+JWT_SECRET=`$JWT_SECRET
+ENCRYPTION_KEY=`$ENCRYPTION_KEY
+
+DOMAIN=$DOMAIN
+
+CORS_ORIGINS=https://$DOMAIN
+SHARE_BASE_URL=https://$DOMAIN/circle
+
+# Fill these after deploy:
+# AWS_ACCESS_KEY_ID=
+# AWS_SECRET_ACCESS_KEY=
+# AWS_REGION=ap-south-1
+# SES_FROM_EMAIL=alerts@yourdomain.com
+# SNS_REGION=ap-south-1
+
+ENVEOF
+  echo '.env created'
+else
+  echo '.env already exists - skipping'
+fi
+"@
+
+Invoke-Expression "$SSH_CMD `"$envScript`""
+
+# ─── Step 7: Start services ───
+Write-Host "`n=== Step 7: Start services ===" -ForegroundColor Cyan
+Invoke-Expression "$SSH_CMD `"cd $REMOTE_DIR && export DOMAIN=$DOMAIN && docker compose up -d --build`""
+
+# ─── Done ───
+Write-Host "`n=== Done! ===" -ForegroundColor Green
+Write-Host ""
+Write-Host "  App:    https://$DOMAIN"
+Write-Host "  API:    https://$DOMAIN/api"
+Write-Host "  Circle: https://$DOMAIN/circle"
+Write-Host ""
+Write-Host "  SSH:    ssh -i $SSH_KEY $SSH_USER@$SERVER_IP"
+Write-Host "  Logs:   ssh -i $SSH_KEY $SSH_USER@$SERVER_IP 'cd $REMOTE_DIR && docker compose logs -f'"
+Write-Host ""
+Write-Host "  IMPORTANT: First deploy -> SSH in and fill AWS keys in .env," -ForegroundColor Yellow
+Write-Host "  then run:  docker compose restart api" -ForegroundColor Yellow
+
+# Cleanup
+Remove-Item $BUNDLE -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item $TAR_FILE -Force -ErrorAction SilentlyContinue

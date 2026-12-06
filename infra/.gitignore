@@ -1,0 +1,7 @@
+*.pem
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+.terraform/
+.env
+.env.*
