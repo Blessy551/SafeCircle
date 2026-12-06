@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/app_config.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -94,7 +95,6 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
     final highContrast = ref.watch(highContrastProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Safe places')),
       body: SafeArea(
         child: Column(
           children: [
@@ -105,6 +105,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                 children: [
                   Wrap(
                     spacing: 8,
+                    runSpacing: 4,
                     children: [
                       for (final opt in const [
                         ('police', 'Police'),
@@ -210,48 +211,56 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                                 ),
                               ],
                             )
-                          : ListView.builder(
-                              padding: const EdgeInsets.all(12),
-                              itemCount: _places.length,
-                              itemBuilder: (ctx, i) {
-                                final p = _places[i];
-                                final hoursListed = p['hoursListed'] == true;
-                                final hoursText = hoursListed
-                                    ? (p['openingHours'] as String)
-                                    : s.hoursNotListed;
-                                final dist = p['distanceMeters'] as int? ?? 0;
-
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 12),
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: AppTheme.cardDecoration(highContrast: highContrast),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        p['name'] as String,
-                                        style: Theme.of(context).textTheme.titleLarge,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text('Distance: $dist m | $hoursText'),
-                                      const SizedBox(height: 10),
-                                      ElevatedButton.icon(
-                                        onPressed: () => _navigateTo(
-                                          (p['lat'] as num).toDouble(),
-                                          (p['lng'] as num).toDouble(),
-                                          p['name'] as String,
-                                        ),
-                                        icon: const Icon(LucideIcons.navigation),
-                                        label: Text(s.navigate),
-                                      ),
-                                    ],
-                                  ),
+                          : LayoutBuilder(
+                              builder: (context, box) {
+                                // One column on phones, two from tablet width up.
+                                final cols = box.maxWidth >= 600 ? 2 : 1;
+                                final cardWidth = (box.maxWidth - 24 - 12 * (cols - 1)) / cols;
+                                return ListView(
+                                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                                  children: [
+                                    Wrap(
+                                      spacing: 12,
+                                      runSpacing: 12,
+                                      children: [
+                                        for (final p in _places)
+                                          SizedBox(width: cardWidth, child: _placeCard(p, s, highContrast)),
+                                      ],
+                                    ),
+                                  ],
                                 );
                               },
                             ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _placeCard(Map<String, dynamic> p, AppStrings s, bool highContrast) {
+    final hoursText = p['hoursListed'] == true ? (p['openingHours'] as String) : s.hoursNotListed;
+    final dist = p['distanceMeters'] as int? ?? 0;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: AppTheme.cardDecoration(highContrast: highContrast),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(p['name'] as String, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 4),
+          Text('Distance: $dist m | $hoursText'),
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            onPressed: () => _navigateTo(
+              (p['lat'] as num).toDouble(),
+              (p['lng'] as num).toDouble(),
+              p['name'] as String,
+            ),
+            icon: const Icon(LucideIcons.navigation),
+            label: Text(s.navigate),
+          ),
+        ],
       ),
     );
   }

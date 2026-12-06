@@ -20,6 +20,8 @@ export interface ITrip extends Document {
     label: string;
   };
   expectedArrival: Date;
+  /** Optional free-text note from the user, such as the bus they are taking. */
+  note?: string | null;
   extensions: number;
   status: TripStatus;
   startedAt: Date;
@@ -51,6 +53,7 @@ const tripSchema = new Schema<ITrip>(
       label: { type: String, required: true, trim: true },
     },
     expectedArrival: { type: Date, required: true },
+    note: { type: String, trim: true, maxlength: 280, default: null },
     extensions: { type: Number, default: 0 },
     status: {
       type: String,

@@ -94,12 +94,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final motionAllowed = ref.watch(motionPermissionProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.symmetric(
+            vertical: 16,
+            horizontal: MediaQuery.sizeOf(context).width > 752 ? (MediaQuery.sizeOf(context).width - 720) / 2 : 16,
+          ),
           children: [
-            Container(
+            _Card(
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.cardDecoration(highContrast: highContrast),
               child: Column(
@@ -155,7 +157,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Container(
+            _Card(
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.cardDecoration(highContrast: highContrast),
               child: Column(
@@ -184,7 +186,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Container(
+            _Card(
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.cardDecoration(highContrast: highContrast),
               child: Column(
@@ -219,6 +221,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A settings card. The transparent Material lets list tiles show their ripple
+/// on top of the card's white fill.
+class _Card extends StatelessWidget {
+  final EdgeInsetsGeometry padding;
+  final Decoration decoration;
+  final Widget child;
+
+  const _Card({required this.padding, required this.decoration, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: decoration,
+      child: Material(type: MaterialType.transparency, child: Padding(padding: padding, child: child)),
     );
   }
 }

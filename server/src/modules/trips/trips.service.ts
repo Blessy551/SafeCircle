@@ -63,6 +63,7 @@ export async function startTrip(
     origin?: { lat: number; lng: number };
     destination: { lat: number; lng: number; label: string };
     expectedArrival: string;
+    note?: string;
     pin?: string;
   },
   opts: { emergencySosId?: string } = {},
@@ -112,6 +113,7 @@ export async function startTrip(
     origin: input.origin ?? null,
     destination: input.destination,
     expectedArrival,
+    note: input.note || null,
     status: 'active',
     startedAt: now,
     checkinWindowMs,

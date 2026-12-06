@@ -68,8 +68,9 @@ class FeatureTile extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(22),
           onTap: onTap,
-          child: SizedBox(
-            height: height,
+          // Grows when the title or subtitle wraps on a narrow tile.
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: height),
             child: Stack(
               children: [
                 Positioned(
@@ -89,6 +90,7 @@ class FeatureTile extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(title, style: t.titleMedium),
                       if (subtitle != null) ...[
@@ -101,6 +103,8 @@ class FeatureTile extends StatelessWidget {
                           ),
                         ),
                       ],
+                      // Room for the icon circle in the corner.
+                      const SizedBox(height: 52),
                     ],
                   ),
                 ),

@@ -23,6 +23,7 @@ export const createTripSchema = z.object({
     .refine((v) => Date.parse(v) <= Date.now() + 24 * 60 * 60 * 1000, {
       message: 'Expected arrival must be within the next 24 hours.',
     }),
+  note: z.string().trim().max(280, 'Trip note must be 280 characters or fewer').optional(),
   pin: z
     .string()
     .regex(/^\d{4,6}$/, 'Share PIN must be 4 to 6 digits')

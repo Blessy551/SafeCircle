@@ -50,6 +50,28 @@ async function setupUserAndCircle() {
 }
 
 describe('Trips, Locations, Share Links, and State Machine', () => {
+  it('stores an optional trip note and rejects one over 280 characters', async () => {
+    const { token, circleId } = await setupUserAndCircle();
+    const base = {
+      circleId,
+      destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
+      expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    };
+
+    const tooLong = await request(app)
+      .post('/trips')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...base, note: 'x'.repeat(281) });
+    expect(tooLong.status).toBe(400);
+
+    const ok = await request(app)
+      .post('/trips')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...base, note: '  Taking the 7:10 bus  ' });
+    expect(ok.status).toBe(201);
+    expect(ok.body.trip.note).toBe('Taking the 7:10 bus');
+  });
+
   it('enforces trip state machine transitions and sets deleteAt on locations at trip end', async () => {
     const { token, circleId } = await setupUserAndCircle();
 

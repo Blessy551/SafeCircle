@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/circle_widgets.dart';
+import '../../core/widgets/empty_state.dart';
+import 'contact_form.dart';
 
 class CircleScreen extends ConsumerStatefulWidget {
   const CircleScreen({super.key});
@@ -18,6 +22,11 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
   List<Map<String, dynamic>> _circles = [];
   String? _selectedCircleId;
   List<Map<String, dynamic>> _contacts = [];
+  Map<String, dynamic>? _editing;
+  String? _removingId;
+
+  /// Bumped after each add so the inline form starts empty again.
+  int _formGeneration = 0;
 
   @override
   void initState() {
@@ -31,31 +40,28 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
       _error = null;
     });
     try {
-      final api = ref.read(apiClientProvider);
-      final res = await api.request('GET', '/circles');
+      final res = await ref.read(apiClientProvider).request('GET', '/circles');
       final list = List<Map<String, dynamic>>.from(res['circles'] as List);
+      if (!mounted) return;
       setState(() {
         _circles = list;
-        if (list.isNotEmpty) {
-          _selectedCircleId ??= list.first['_id'] as String;
-        }
+        if (list.isNotEmpty) _selectedCircleId ??= list.first['_id'] as String;
       });
-      if (_selectedCircleId != null) {
-        await _loadContacts(_selectedCircleId!);
-      }
+      if (_selectedCircleId != null) await _loadContacts(_selectedCircleId!);
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _loadContacts(String circleId) async {
-    final api = ref.read(apiClientProvider);
-    final res = await api.request('GET', '/circles/$circleId/contacts');
-    setState(() {
-      _contacts = List<Map<String, dynamic>>.from(res['contacts'] as List);
-    });
+    try {
+      final res = await ref.read(apiClientProvider).request('GET', '/circles/$circleId/contacts');
+      if (mounted) setState(() => _contacts = List<Map<String, dynamic>>.from(res['contacts'] as List));
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
   }
 
   Future<void> _createCircleDialog() async {
@@ -66,279 +72,214 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
         title: const Text('New circle'),
         content: TextField(
           controller: ctrl,
+          autofocus: true,
           decoration: const InputDecoration(labelText: 'Circle name'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: const Text('Create'),
-          ),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Create')),
         ],
       ),
     );
-    if (created != null && created.isNotEmpty) {
-      final api = ref.read(apiClientProvider);
-      final res = await api.request('POST', '/circles', body: {'name': created});
+    ctrl.dispose();
+    if (created == null || created.isEmpty) return;
+    try {
+      final res = await ref.read(apiClientProvider).request('POST', '/circles', body: {'name': created});
       _selectedCircleId = (res['circle'] as Map<String, dynamic>)['_id'] as String;
       await _loadCircles();
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
     }
   }
 
-  Future<void> _contactDialog({Map<String, dynamic>? existing}) async {
-    if (_selectedCircleId == null) return;
-    final nameCtrl = TextEditingController(text: existing?['name'] as String? ?? '');
-    final relCtrl = TextEditingController(text: existing?['relationship'] as String? ?? '');
-    final emailCtrl = TextEditingController(text: existing?['email'] as String? ?? '');
-    final phoneCtrl = TextEditingController(text: existing?['phone'] as String? ?? '');
-    String role = (existing?['role'] as String?) ?? 'watcher';
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Add contact' : 'Edit contact'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Name'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: relCtrl,
-                  decoration: const InputDecoration(labelText: 'Relationship'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: emailCtrl,
-                  decoration: const InputDecoration(labelText: 'Email'),
-                  keyboardType: TextInputType.emailAddress,
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: phoneCtrl,
-                  decoration: const InputDecoration(labelText: 'Phone'),
-                  keyboardType: TextInputType.phone,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: role,
-                  decoration: const InputDecoration(labelText: 'Role'),
-                  items: const [
-                    DropdownMenuItem(value: 'watcher', child: Text('Watcher (map and alerts)')),
-                    DropdownMenuItem(
-                      value: 'responder',
-                      child: Text('Responder (can tap I am on my way)'),
-                    ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => role = v);
-                  },
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save contact'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (saved == true) {
-      final api = ref.read(apiClientProvider);
-      final body = {
-        'name': nameCtrl.text.trim(),
-        'relationship': relCtrl.text.trim(),
-        'email': emailCtrl.text.trim(),
-        'phone': phoneCtrl.text.trim(),
-        'role': role,
-      };
-      if (existing == null) {
-        await api.request('POST', '/circles/$_selectedCircleId/contacts', body: body);
-      } else {
-        await api.request('PUT', '/contacts/${existing['_id']}', body: body);
-      }
-      await _loadContacts(_selectedCircleId!);
-    }
-  }
-
-  Future<void> _removeContact(String contactId) async {
+  /// Throws on failure so the inline form can show the server's message.
+  Future<void> _saveContact(Map<String, dynamic> body) async {
     final api = ref.read(apiClientProvider);
-    await api.request('DELETE', '/contacts/$contactId');
-    if (_selectedCircleId != null) {
-      await _loadContacts(_selectedCircleId!);
+    final editing = _editing;
+    if (editing == null) {
+      await api.request('POST', '/circles/$_selectedCircleId/contacts', body: body);
+    } else {
+      await api.request('PUT', '/contacts/${editing['_id']}', body: body);
     }
+    await _loadContacts(_selectedCircleId!);
+    if (!mounted) return;
+    setState(() {
+      _editing = null;
+      _formGeneration++;
+    });
+    _toast(editing == null ? '${body['name']} added to your circle.' : 'Changes saved.');
+  }
+
+  Future<void> _removeContact(Map<String, dynamic> contact) async {
+    setState(() => _removingId = contact['_id'] as String);
+    try {
+      await ref.read(apiClientProvider).request('DELETE', '/contacts/${contact['_id']}');
+      if (_editing?['_id'] == contact['_id']) _editing = null;
+      await _loadContacts(_selectedCircleId!);
+      _toast('${contact['name']} removed from your circle.');
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _removingId = null);
+    }
+  }
+
+  void _toast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final highContrast = ref.watch(highContrastProvider);
+    final mobile = context.isMobile;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('My circle')),
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : RefreshIndicator(
-                onRefresh: _loadCircles,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(_error!, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _createCircleDialog,
-                            icon: const Icon(LucideIcons.plus),
-                            label: const Text('Create circle'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: _selectedCircleId == null ? null : () => _contactDialog(),
-                            icon: const Icon(LucideIcons.userPlus),
-                            label: const Text('Add contact'),
-                          ),
-                        ),
-                      ],
+    if (_loading) return const Center(child: CircularProgressIndicator());
+
+    final peopleCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppTheme.cardDecoration(highContrast: highContrast),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('People in this circle', style: t.titleLarge),
+              WatchingBadge(count: _contacts.length),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (_circles.length > 1) ...[
+            DropdownButtonFormField<String>(
+              value: _selectedCircleId,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Selected circle'),
+              items: [
+                for (final c in _circles)
+                  DropdownMenuItem<String>(value: c['_id'] as String, child: Text(c['name'] as String)),
+              ],
+              onChanged: (id) {
+                if (id == null) return;
+                setState(() {
+                  _selectedCircleId = id;
+                  _editing = null;
+                });
+                _loadContacts(id);
+              },
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (_contacts.isEmpty)
+            Text('No one in this circle yet. Add someone below.', style: t.bodyMedium)
+          else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in _contacts)
+                  ContactPill(
+                    contact: c,
+                    selected: _editing?['_id'] == c['_id'],
+                    onEdit: () => setState(() => _editing = c),
+                    onRemove: _removingId == null ? () => _removeContact(c) : null,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text('Tap a person to edit their details.', style: t.bodyMedium?.copyWith(fontSize: 14)),
+          ],
+        ],
+      ),
+    );
+
+    final formCard = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppTheme.cardDecoration(highContrast: highContrast),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(_editing == null ? 'Add someone to your circle' : 'Edit ${_editing!['name']}', style: t.titleLarge),
+          const SizedBox(height: 14),
+          ContactForm(
+            key: ValueKey(_editing?['_id'] ?? 'new-$_formGeneration'),
+            existing: _editing,
+            onSubmit: _saveContact,
+            onCancel: _editing == null ? null : () => setState(() => _editing = null),
+          ),
+        ],
+      ),
+    );
+
+    return RefreshIndicator(
+      onRefresh: _loadCircles,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, mobile ? 24 : 120),
+        children: [
+          PageWidth(
+            maxWidth: 1100,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_error != null) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: AppTheme.cardDecoration(color: AppTokens.accentSoft),
+                      child: Text(_error!, style: const TextStyle(fontWeight: FontWeight.w700)),
                     ),
-                    const SizedBox(height: 10),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _createCircleDialog,
+                      icon: const Icon(LucideIcons.plus),
+                      label: const Text('Create circle'),
+                    ),
                     OutlinedButton.icon(
                       onPressed: () => context.push('/family'),
                       icon: const Icon(LucideIcons.house),
                       label: const Text('Family groups'),
                     ),
-                    const SizedBox(height: 16),
-                    if (_circles.isEmpty)
-                      Container(
-                        padding: const EdgeInsets.all(18),
-                        decoration: AppTheme.cardDecoration(highContrast: highContrast),
-                        child: const Text('No circles yet. Create a circle and add someone you trust.'),
-                      )
-                    else ...[
-                      DropdownButtonFormField<String>(
-                        value: _selectedCircleId,
-                        decoration: const InputDecoration(labelText: 'Selected circle'),
-                        items: _circles
-                            .map((c) => DropdownMenuItem<String>(
-                                  value: c['_id'] as String,
-                                  child: Text(c['name'] as String),
-                                ))
-                            .toList(),
-                        onChanged: (id) {
-                          if (id != null) {
-                            setState(() => _selectedCircleId = id);
-                            _loadContacts(id);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      if (_contacts.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: AppTheme.cardDecoration(highContrast: highContrast),
-                          child: const Text('No contacts in this circle yet.'),
-                        )
-                      else
-                        ..._contacts.map((contact) {
-                          final roleLabel =
-                              contact['role'] == 'responder' ? 'Responder' : 'Watcher';
-                          final initials = (contact['name'] as String)
-                              .trim()
-                              .split(' ')
-                              .where((p) => p.isNotEmpty)
-                              .take(2)
-                              .map((p) => p[0].toUpperCase())
-                              .join();
-
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(16),
-                            decoration: AppTheme.cardDecoration(highContrast: highContrast),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: AppTokens.accentSoft,
-                                        border: Border.all(
-                                          color: AppTokens.ink,
-                                          width: 2,
-                                        ),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        initials.isEmpty ? 'C' : initials,
-                                        style: const TextStyle(fontWeight: FontWeight.w800),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            contact['name'] as String,
-                                            style: Theme.of(context).textTheme.titleLarge,
-                                          ),
-                                          Text(
-                                            '${contact['relationship']} | Role: $roleLabel',
-                                            style: Theme.of(context).textTheme.bodyMedium,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                Text('${contact['phone']} | ${contact['email']}'),
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: () => _contactDialog(existing: contact),
-                                        icon: const Icon(LucideIcons.pencil),
-                                        label: const Text('Edit'),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: () => _removeContact(contact['_id'] as String),
-                                        icon: const Icon(LucideIcons.trash2),
-                                        label: const Text('Remove'),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
-                    ],
                   ],
                 ),
-              ),
+                const SizedBox(height: 16),
+                if (_circles.isEmpty)
+                  EmptyState(
+                    title: 'No circles yet',
+                    body: 'Create a circle and add someone you trust.',
+                    action: ElevatedButton.icon(
+                      onPressed: _createCircleDialog,
+                      icon: const Icon(LucideIcons.plus),
+                      label: const Text('Create circle'),
+                    ),
+                  )
+                else if (mobile) ...[
+                  peopleCard,
+                  const SizedBox(height: 16),
+                  formCard,
+                ] else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: peopleCard),
+                      const SizedBox(width: 16),
+                      Expanded(child: formCard),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
