@@ -1,0 +1,196 @@
+# SafeCircle Deployment Guide (DuckDNS + AWS)
+
+Free HTTPS via a single DuckDNS subdomain + Let's Encrypt, running on one EC2 instance.
+
+## Architecture
+
+```
+Browser ──HTTPS──▶ Caddy (auto-TLS)
+                     ├── /api/*      → API container (port 4000)
+                     ├── /socket.io  → API container (Socket.IO)
+                     ├── /circle/*   → React circle-view (static)
+                     └── /*          → Flutter web app (static)
+                   MongoDB container (internal only)
+```
+
+Everything on one domain: `safecircle-app.duckdns.org`
+
+---
+
+## Prerequisites
+
+| Tool | Install |
+|------|---------|
+| AWS CLI | `pip install awscli` or [installer](https://aws.amazon.com/cli/) |
+| Terraform | `winget install HashiCorp.Terraform` |
+| Flutter | Already installed |
+| Node.js | Already installed |
+
+You also need an **AWS account** with billing enabled.
+
+---
+
+## Step 1: Get a DuckDNS Subdomain
+
+1. Go to [duckdns.org](https://www.duckdns.org/) and sign in (GitHub/Google/etc.)
+2. You should already have `safecircle-app` created
+3. Copy your **DuckDNS token** from the top of the page
+
+> Don't point the subdomain to an IP yet — `deploy.sh` does that automatically.
+
+---
+
+## Step 2: Provision AWS Infrastructure
+
+```bash
+cd infra
+
+# Configure AWS credentials (if not done)
+aws configure
+# Enter: Access Key, Secret Key, region: ap-south-1, output: json
+
+# Copy and edit terraform vars
+cp terraform.tfvars.example terraform.tfvars
+
+# Create infrastructure
+terraform init
+terraform plan      # review what will be created
+terraform apply     # type "yes" to confirm
+```
+
+This creates:
+- EC2 `t3.small` with Docker pre-installed
+- Elastic IP (static — survives reboots)
+- Security group (ports 22, 80, 443)
+- IAM user for SES/SNS alerts
+
+Note the outputs:
+```
+elastic_ip          = "13.xxx.xxx.xxx"
+ssh_command         = "ssh -i safecircle-deploy.pem ubuntu@13.xxx.xxx.xxx"
+ses_access_key_id   = "AKIA..."
+ses_secret_access_key = <sensitive>  # run: terraform output -raw ses_secret_access_key
+```
+
+---
+
+## Step 3: Configure and Deploy
+
+1. **Edit `deploy.sh`** — fill in the config section at the top:
+
+```bash
+SERVER_IP="13.xxx.xxx.xxx"        # from terraform output
+DUCKDNS_SUB="safecircle-app"      # your DuckDNS subdomain
+DUCKDNS_TOKEN="your-token-here"
+```
+
+2. **Run it** (from Git Bash or WSL on Windows):
+
+```bash
+chmod +x deploy.sh
+./deploy.sh
+```
+
+What it does:
+1. Points your DuckDNS subdomain to the Elastic IP
+2. Builds Flutter web (API URL = `https://safecircle-app.duckdns.org/api`)
+3. Builds React circle-view (with `/circle` base path)
+4. Uploads everything to EC2
+5. Generates `.env` with random JWT/encryption secrets (first deploy only)
+6. Starts Docker Compose (Mongo + API + Caddy)
+
+Caddy automatically gets an HTTPS certificate from Let's Encrypt. First request may take 10-20 seconds while the cert is provisioned.
+
+---
+
+## Step 4: Fill AWS Alert Credentials
+
+SSH into the server and edit `.env`:
+
+```bash
+ssh -i safecircle-deploy.pem ubuntu@<elastic-ip>
+cd safecircle
+nano .env
+```
+
+Fill in the AWS lines:
+```
+AWS_ACCESS_KEY_ID=AKIA...         # from terraform output
+AWS_SECRET_ACCESS_KEY=...         # terraform output -raw ses_secret_access_key
+AWS_REGION=ap-south-1
+SES_FROM_EMAIL=alerts@your-verified-email.com
+```
+
+Then restart the API:
+```bash
+docker compose restart api
+```
+
+---
+
+## URL Layout
+
+| Path | Serves |
+|------|--------|
+| `https://safecircle-app.duckdns.org/` | Flutter web app |
+| `https://safecircle-app.duckdns.org/api/...` | Node.js API |
+| `https://safecircle-app.duckdns.org/socket.io` | Socket.IO (live tracking) |
+| `https://safecircle-app.duckdns.org/circle/...` | React circle view |
+
+---
+
+## AWS SES Sandbox Note
+
+New AWS accounts start in the **SES sandbox** — you can only send email to **verified addresses**. To send alerts to any email:
+
+1. Go to AWS Console → SES → Account dashboard
+2. Click "Request production access"
+3. Fill in the form (use case: transactional safety alerts)
+
+Until approved, verify each recipient's email in SES → Verified identities.
+
+---
+
+## Common Operations
+
+| Task | Command |
+|------|---------|
+| View logs | `ssh ... 'cd safecircle && docker compose logs -f'` |
+| API logs only | `ssh ... 'cd safecircle && docker compose logs -f api'` |
+| Restart all | `ssh ... 'cd safecircle && docker compose restart'` |
+| Redeploy | Run `./deploy.sh` again |
+| SSH in | `ssh -i safecircle-deploy.pem ubuntu@<elastic-ip>` |
+| Stop everything | `ssh ... 'cd safecircle && docker compose down'` |
+| Mongo shell | `ssh ... 'cd safecircle && docker compose exec mongo mongosh safecircle'` |
+
+---
+
+## Estimated Monthly Cost
+
+| Resource | Cost |
+|----------|------|
+| EC2 t3.small (on-demand) | ~$15/mo |
+| Elastic IP (attached) | Free |
+| EBS 20GB gp3 | ~$1.60/mo |
+| Data transfer (first 100GB) | Free tier |
+| DuckDNS | Free |
+| Let's Encrypt | Free |
+| **Total** | **~$17/mo** |
+
+> To reduce cost: stop the instance when not demoing. Elastic IP charges ~$3.65/mo while the instance is stopped.
+
+---
+
+## Tear Down
+
+```bash
+# Stop services
+ssh -i safecircle-deploy.pem ubuntu@<elastic-ip> \
+  'cd safecircle && docker compose down'
+
+# Destroy AWS resources
+cd infra
+terraform destroy    # type "yes"
+```
+
+This deletes the EC2 instance, Elastic IP, security group, and IAM user. DuckDNS subdomain stays (delete it manually at duckdns.org if you want).

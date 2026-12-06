@@ -1,0 +1,28 @@
+# SafeCircle — single DuckDNS subdomain, path-based routing
+# Automatic HTTPS via Let's Encrypt (HTTP-01 challenge)
+
+{$DOMAIN} {
+	# API — strip /api prefix before proxying
+	handle_path /api/* {
+		reverse_proxy api:4000
+	}
+
+	# Socket.IO needs its own path (used by live trip tracking)
+	handle /socket.io/* {
+		reverse_proxy api:4000
+	}
+
+	# React circle-view at /circle/
+	handle_path /circle/* {
+		root * /srv/circle
+		file_server
+		try_files {path} /index.html
+	}
+
+	# Flutter web app (default — everything else)
+	handle {
+		root * /srv/app
+		file_server
+		try_files {path} /index.html
+	}
+}
