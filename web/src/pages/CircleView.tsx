@@ -142,7 +142,7 @@ export function CircleView() {
 
     socket.on('connect', () => {
       setSocketConnected(true);
-      socket.emit('join_trip', { shareToken: token });
+      socket.emit('join_trip', { shareToken: token, pin: submittedPin || undefined });
     });
 
     socket.on('disconnect', () => {

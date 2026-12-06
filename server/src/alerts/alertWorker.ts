@@ -1,5 +1,7 @@
 import { env } from '../config/env.js';
+import { DEMO_DOMAIN } from '../lib/demo.js';
 import { logger } from '../lib/logger.js';
+import { UserModel } from '../modules/auth/auth.model.js';
 import { TripModel } from '../modules/trips/trips.model.js';
 import { AlertModel, type IAlert } from './alerts.model.js';
 import { ConsoleAlertProvider } from './console.provider.js';
@@ -36,6 +38,15 @@ export function setAlertProviders(providers: AlertProviders): void {
   activeProviders = providers;
 }
 
+const demoProvider = new ConsoleAlertProvider();
+
+async function isDemoTrip(tripId: string): Promise<boolean> {
+  const trip = await TripModel.findById(tripId).select('userId');
+  if (!trip) return false;
+  const owner = await UserModel.findById(trip.userId).select('email');
+  return owner?.email.endsWith(`@${DEMO_DOMAIN}`) ?? false;
+}
+
 export async function processDueAlerts(now = new Date()): Promise<number> {
   let processed = 0;
 
@@ -69,7 +80,13 @@ export async function processDueAlerts(now = new Date()): Promise<number> {
       }
     }
 
-    const provider = alert.channel === 'email' ? activeProviders.email : activeProviders.sms;
+    // Demo trips are shared by every visitor: their alerts are only logged, never really
+    // sent, so nobody can use a demo account to text or email real people.
+    const provider = (await isDemoTrip(String(alert.tripId)))
+      ? demoProvider
+      : alert.channel === 'email'
+        ? activeProviders.email
+        : activeProviders.sms;
     const nextAttemptNumber = alert.attempts + 1;
 
     try {

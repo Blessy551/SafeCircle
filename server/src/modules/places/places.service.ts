@@ -21,7 +21,7 @@ function buildOverpassQuery(lat: number, lng: number, type: PlaceType, radius: n
 
 const MAX_RESULTS = 25;
 const WIDER_RADIUS = 5000;
-const REQUEST_TIMEOUT_MS = 8_000;
+const REQUEST_TIMEOUT_MS = 15_000;
 // Public mirrors. Any one of them can be down or rate limiting at a given time.
 const FALLBACK_ENDPOINTS = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
@@ -67,11 +67,82 @@ async function queryOne(url: string, query: string, signal: AbortSignal): Promis
   return json.elements ?? [];
 }
 
-async function queryOverpass(query: string): Promise<OverpassElement[]> {
+const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
+const NOMINATIM_TIMEOUT_MS = 6_000;
+const NOMINATIM_KIND: Record<PlaceType, { amenity: string; keep: (cat: string, type: string) => boolean }> = {
+  police: { amenity: 'police', keep: (_c, t) => t === 'police' },
+  hospital: { amenity: 'hospital', keep: (_c, t) => t === 'hospital' || t === 'clinic' },
+  shop: { amenity: 'supermarket', keep: (c) => c === 'shop' },
+};
+// Nominatim allows one request per second per app; results are cached, so this is rarely hit.
+let nominatimNextSlot = 0;
+
+/**
+ * OpenStreetMap's search service. It usually answers in under a second, while a fresh
+ * Overpass lookup can take 10 seconds or more. An empty answer counts as a failure so a
+ * slower but complete Overpass answer can still win.
+ */
+async function queryNominatim(
+  lat: number,
+  lng: number,
+  type: PlaceType,
+  radius: number,
+  signal: AbortSignal,
+): Promise<OverpassElement[]> {
+  const wait = nominatimNextSlot - Date.now();
+  nominatimNextSlot = Math.max(Date.now(), nominatimNextSlot) + 1100;
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+
+  const dLat = radius / 111_320;
+  const dLng = radius / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const kind = NOMINATIM_KIND[type];
+  const params = new URLSearchParams({
+    format: 'jsonv2',
+    amenity: kind.amenity,
+    viewbox: `${lng - dLng},${lat + dLat},${lng + dLng},${lat - dLat}`,
+    bounded: '1',
+    limit: '40',
+    extratags: '1',
+  });
+  const res = await fetch(`${NOMINATIM_URL}?${params}`, {
+    headers: { 'User-Agent': 'SafeCircle/1.0 (student safety app)', Accept: 'application/json' },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(NOMINATIM_TIMEOUT_MS)]),
+  });
+  if (!res.ok) throw new Error(`nominatim: HTTP ${res.status}`);
+  const rows = (await res.json()) as Array<{
+    osm_type: string;
+    osm_id: number;
+    lat: string;
+    lon: string;
+    name?: string;
+    category: string;
+    type: string;
+    extratags?: Record<string, string> | null;
+  }>;
+  const elements = rows
+    .filter((r) => kind.keep(r.category, r.type))
+    .map((r) => ({
+      id: r.osm_id,
+      type: r.osm_type,
+      lat: Number(r.lat),
+      lon: Number(r.lon),
+      tags: { ...(r.extratags ?? {}), ...(r.name ? { name: r.name } : {}) },
+    }));
+  if (elements.length === 0) throw new Error('nominatim: no results');
+  return elements;
+}
+
+async function queryOverpass(
+  query: string,
+  extra: (signal: AbortSignal) => Promise<OverpassElement[]>,
+): Promise<OverpassElement[]> {
   const endpoints = [env.OVERPASS_URL, ...FALLBACK_ENDPOINTS.filter((u) => u !== env.OVERPASS_URL)];
   const controller = new AbortController();
   try {
-    return await Promise.any(endpoints.map((url) => queryOne(url, query, controller.signal)));
+    return await Promise.any([
+      extra(controller.signal),
+      ...endpoints.map((url) => queryOne(url, query, controller.signal)),
+    ]);
   } catch (err) {
     const errors = err instanceof AggregateError ? err.errors.map((e) => String(e?.message ?? e)) : [String(err)];
     logger.warn({ errors }, 'Overpass lookup failed');
@@ -130,17 +201,15 @@ export async function findNearbyPlaces(input: {
 
   let items: CachedPlaceItem[];
   try {
-    items = toItems(
-      await queryOverpass(buildOverpassQuery(input.lat, input.lng, input.type, input.radius)),
-      input.type,
-    );
+    const lookup = (radius: number) =>
+      queryOverpass(buildOverpassQuery(input.lat, input.lng, input.type, radius), (signal) =>
+        queryNominatim(input.lat, input.lng, input.type, radius, signal),
+      );
+    items = toItems(await lookup(input.radius), input.type);
 
     // Nothing close by (common in smaller areas): look wider once.
     if (items.length === 0 && input.radius < WIDER_RADIUS) {
-      items = toItems(
-        await queryOverpass(buildOverpassQuery(input.lat, input.lng, input.type, WIDER_RADIUS)),
-        input.type,
-      );
+      items = toItems(await lookup(WIDER_RADIUS), input.type);
     }
   } catch (err) {
     // Map servers down: an older list of police stations and hospitals beats nothing.

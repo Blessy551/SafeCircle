@@ -1,6 +1,8 @@
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { registerAgents } from '../src/agents/index.js';
+import { createDefaultProviders, processDueAlerts, setAlertProviders } from '../src/alerts/alertWorker.js';
+import { AlertModel } from '../src/alerts/alerts.model.js';
 import { createApp } from '../src/app.js';
 import { setupTestDb } from './setup.js';
 
@@ -62,5 +64,35 @@ describe('demo personas and scenarios', () => {
       .post('/demo/scenarios/sos')
       .set('Authorization', `Bearer ${reg.body.accessToken}`);
     expect(res.status).toBe(403);
+  });
+
+  it('never really sends alerts for demo trips', async () => {
+    let realSends = 0;
+    const real = { async send() { realSends++; return { id: 'real' }; } };
+    setAlertProviders({ email: real, sms: real });
+    try {
+      const token = await studentToken();
+      const res = await request(app).post('/demo/scenarios/sos').set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      for (let i = 0; i < 50 && (await AlertModel.countDocuments({})) === 0; i++) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      await processDueAlerts(new Date(Date.now() + 60_000));
+      expect(await AlertModel.countDocuments({ status: 'sent' })).toBeGreaterThan(0);
+      expect(realSends).toBe(0);
+    } finally {
+      setAlertProviders(createDefaultProviders());
+    }
+  });
+
+  it('keeps the demo email domain for the demo people only', async () => {
+    const res = await request(app).post('/auth/register').send({
+      name: 'Fake',
+      email: 'someone@demo.safecircle.local',
+      phone: '+919876543210',
+      password: 'password123',
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('EMAIL_RESERVED');
   });
 });

@@ -24,14 +24,33 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   GEMINI_API_KEY: z.string().default(''),
-  // Demo personas and test scenarios (/demo). Never served when NODE_ENV is production.
-  DEMO_ENABLED: z
-    .string()
-    .default('true')
-    .transform((v) => v === 'true'),
+  // Demo personas and test scenarios (/demo). On by default in development; in production
+  // only when DEMO_ENABLED=true is set. Alerts for demo trips are never really sent.
+  DEMO_ENABLED: z.enum(['true', 'false']).optional(),
   OVERPASS_URL: z.string().url().default('https://overpass-api.de/api/interpreter'),
 });
 
-export type Env = z.infer<typeof envSchema>;
+export type Env = ReturnType<typeof loadEnv>;
 
-export const env: Env = envSchema.parse(process.env);
+const DEV_SECRETS = new Set(['dev-access-secret-change-me-32-chars', 'dev-refresh-secret-change-me-32-chars']);
+
+function loadEnv() {
+  const parsed = envSchema.parse(process.env);
+  if (parsed.NODE_ENV === 'production') {
+    // The dev defaults are public in this repo: anyone could forge a session with them.
+    for (const key of ['JWT_SECRET', 'JWT_REFRESH_SECRET'] as const) {
+      if (DEV_SECRETS.has(parsed[key]) || parsed[key].length < 32) {
+        throw new Error(`${key} must be set to a private random value of at least 32 characters in production.`);
+      }
+    }
+    if (parsed.JWT_SECRET === parsed.JWT_REFRESH_SECRET) {
+      throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be different.');
+    }
+  }
+  return {
+    ...parsed,
+    DEMO_ENABLED: parsed.DEMO_ENABLED ? parsed.DEMO_ENABLED === 'true' : parsed.NODE_ENV !== 'production',
+  };
+}
+
+export const env = loadEnv();

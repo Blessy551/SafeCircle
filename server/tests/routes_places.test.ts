@@ -201,4 +201,28 @@ describe('Route Profiles and Nearby Places', () => {
     expect(res2.body.cached).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(callsAfterFirst);
   });
+
+  it('answers from the fast search service when every Overpass server fails', async () => {
+    const { token } = await setupUserWithCircle();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (!String(url).includes('nominatim')) return { ok: false, status: 504, json: async () => ({}) };
+        return {
+          ok: true,
+          json: async () => [
+            { osm_type: 'node', osm_id: 7, lat: '12.972', lon: '77.595', name: 'Halasuru Police', category: 'amenity', type: 'police' },
+            { osm_type: 'node', osm_id: 8, lat: '12.973', lon: '77.596', name: 'Bakery', category: 'shop', type: 'bakery' },
+          ],
+        };
+      }),
+    );
+
+    const res = await request(app)
+      .get('/places/nearby?lat=12.9716&lng=77.5946&type=police&radius=2000')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.places.map((p: { name: string }) => p.name)).toEqual(['Halasuru Police']);
+  });
 });

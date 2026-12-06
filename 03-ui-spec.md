@@ -45,7 +45,7 @@ Primary buttons are accent with ink text. Inputs and secondary buttons get a 1.5
 | SOS countdown | 5 s countdown, large Cancel, haptics and sound. After: written list of who was alerted by email and SMS |
 | Safe places | Police / Hospitals / Open shops filters, List and Map switch, distance and Navigate on each result |
 | Fake call | Caller name, delay buttons (Now, 10 seconds, 30 seconds, 1 minute), Start, Quiet SOS |
-| Settings | Shake on/off and sensitivity, duress PIN, learned routes (view, delete), high contrast, language |
+| Settings | Shake on/off and sensitivity, duress PIN, learned routes (view, delete), high contrast |
 
 Bottom nav always shows icon plus text: Home, Circle, Places, Settings.
 

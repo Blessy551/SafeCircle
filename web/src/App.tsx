@@ -3,7 +3,7 @@ import { CircleView } from './pages/CircleView';
 
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <Routes>
         <Route path="/t/:token" element={<CircleView />} />
         <Route

@@ -19,7 +19,7 @@ DUCKDNS_TOKEN="${DUCKDNS_TOKEN:-}"   # export DUCKDNS_TOKEN=... before running
 # Paths to local source
 SERVER_SRC="../server"
 FLUTTER_SRC="../mobile"
-CIRCLE_SRC="../circle-view"
+CIRCLE_SRC="../web"
 
 # --- Derived ---
 DOMAIN="${DUCKDNS_SUB}.duckdns.org"
@@ -48,9 +48,8 @@ echo "=== Step 2: Build Flutter web ==="
   --dart-define=SAFECIRCLE_API_URL=https://${DOMAIN}/api)
 
 echo "=== Step 3: Build React circle-view ==="
-(cd "${CIRCLE_SRC}" && REACT_APP_API_URL=https://${DOMAIN}/api \
-  PUBLIC_URL=/circle \
-  npm run build)
+(cd "${CIRCLE_SRC}" && npm ci && VITE_API_BASE_URL=https://${DOMAIN}/api \
+  npx vite build --base=/circle/)
 
 echo "=== Step 4: Create deployment bundle ==="
 BUNDLE_DIR=$(mktemp -d)
@@ -64,7 +63,7 @@ rm -rf "${BUNDLE_DIR}/server/node_modules" "${BUNDLE_DIR}/server/dist"
 cp -r "${FLUTTER_SRC}/build/web" "${BUNDLE_DIR}/app"
 
 # React circle-view build
-cp -r "${CIRCLE_SRC}/build" "${BUNDLE_DIR}/circle"
+cp -r "${CIRCLE_SRC}/dist" "${BUNDLE_DIR}/circle"
 
 # Docker + Caddy config
 cp docker-compose.prod.yml "${BUNDLE_DIR}/docker-compose.yml"
@@ -86,25 +85,34 @@ PORT=4000
 MONGO_URI=mongodb://mongo:27017/safecircle
 
 JWT_SECRET=\$(openssl rand -hex 32)
-ENCRYPTION_KEY=\$(openssl rand -hex 32)
+JWT_REFRESH_SECRET=\$(openssl rand -hex 32)
 
 DOMAIN=${DOMAIN}
 
+APP_BASE_URL=https://${DOMAIN}/api
+WEB_BASE_URL=https://${DOMAIN}/circle
 CORS_ORIGINS=https://${DOMAIN}
-SHARE_BASE_URL=https://${DOMAIN}/circle
 
-# Fill these after Terraform outputs:
+# Demo logins and test scenarios. Alerts for demo trips are only logged, never sent.
+DEMO_ENABLED=true
+ALERT_PROVIDER=console
+
+# Fill these after Terraform outputs, then set ALERT_PROVIDER=aws:
 # AWS_ACCESS_KEY_ID=
 # AWS_SECRET_ACCESS_KEY=
 # AWS_REGION=ap-south-1
-# SES_FROM_EMAIL=alerts@yourdomain.com
-# SNS_REGION=ap-south-1
+# SES_FROM=alerts@yourdomain.com
 
 ENVEOF
   echo '  .env created (edit AWS keys on server)'
 else
-  echo '  .env already exists — skipping'
-fi"
+  echo '  .env already exists, adding any missing settings'
+  grep -q '^JWT_REFRESH_SECRET=' .env || echo \"JWT_REFRESH_SECRET=\$(openssl rand -hex 32)\" >> .env
+  grep -q '^APP_BASE_URL=' .env || echo 'APP_BASE_URL=https://${DOMAIN}/api' >> .env
+  grep -q '^WEB_BASE_URL=' .env || echo 'WEB_BASE_URL=https://${DOMAIN}/circle' >> .env
+  grep -q '^DEMO_ENABLED=' .env || echo 'DEMO_ENABLED=true' >> .env
+fi
+chmod 600 .env"
 
 echo "=== Step 7: Start services ==="
 ${SSH_CMD} "cd ${REMOTE_DIR} && \
