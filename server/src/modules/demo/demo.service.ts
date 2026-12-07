@@ -12,6 +12,7 @@ import { CircleModel } from '../circles/circles.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
 import { FamilyGroupModel } from '../family/family.model.js';
 import { recordLocations } from '../locations/locations.service.js';
+import { startDemoMover, stopDemoMover } from './demo.mover.js';
 import { ShareLinkModel } from '../share/share.model.js';
 import { triggerSos } from '../sos/sos.service.js';
 import { type ITrip, TripModel, type TripStatus } from '../trips/trips.model.js';
@@ -170,7 +171,10 @@ async function deleteDemoTrips(userId: string, onlyOpen: boolean): Promise<void>
     userId,
     ...(onlyOpen ? { status: { $in: OPEN_STATUSES } } : {}),
   });
-  for (const t of trips) await deleteTrip(userId, String(t._id));
+  for (const t of trips) {
+    stopDemoMover(String(t._id));
+    await deleteTrip(userId, String(t._id));
+  }
 }
 
 async function freshTrip(userId: string, circleId: string): Promise<ITrip> {
@@ -188,6 +192,8 @@ async function freshTrip(userId: string, circleId: string): Promise<ITrip> {
     [12.9421, 77.6189],
     [12.9493, 77.6127],
   ]);
+  // From here the trip keeps travelling toward the destination on its own.
+  await startDemoMover(String(trip._id), { fromPoint: { lat: 12.9493, lng: 77.6127 } });
   return trip;
 }
 
@@ -281,6 +287,8 @@ export async function runScenario(callerId: string, scenarioId: string) {
         [12.9555, 77.6402],
         [12.9601, 77.6488],
       ]);
+      // Keep drifting away from the line instead of snapping back onto it.
+      await startDemoMover(tripId, { mode: 'off_route', fromPoint: { lat: 12.9601, lng: 77.6488 } });
       eventBus.emit('risk.detected', {
         tripId,
         type: 'deviation',
@@ -296,6 +304,7 @@ export async function runScenario(callerId: string, scenarioId: string) {
       await triggerSos(userId, tripId, { sosId: `demo-${newUuid()}`, triggeredBy: 'quiet', location: ORIGIN });
       break;
     case 'arrived_safe':
+      stopDemoMover(tripId);
       await arriveTrip(userId, tripId);
       break;
     default:
@@ -307,7 +316,7 @@ export async function runScenario(callerId: string, scenarioId: string) {
     scenario: scenario.id,
     message: `${scenario.title}: Ananya's trip is now "${getStatusLabel(latest.status)}".`,
     isOwnTrip: callerId === userId,
-    trip: latest,
+    trip: { ...latest.toJSON(), isDemo: true },
     links: await linksForTrip(latest),
   };
 }

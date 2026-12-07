@@ -25,4 +25,16 @@ export const updateMeSchema = z.object({
     .regex(/^\d{4,6}$/, 'Duress PIN must be 4 to 6 digits')
     .nullable()
     .optional(),
+  safePin: z
+    .string()
+    .regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits')
+    .optional(),
+  currentPin: z
+    .string()
+    .regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits')
+    .optional(),
+});
+
+export const verifyPinSchema = z.object({
+  pin: z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits'),
 });

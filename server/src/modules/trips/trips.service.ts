@@ -3,12 +3,14 @@ import mongoose from 'mongoose';
 import { eventBus } from '../../agents/eventBus.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
+import { isDemoEmail } from '../../lib/demo.js';
 import { randomToken, sha256 } from '../../lib/ids.js';
 import { encryptToken } from '../../lib/tokenCrypto.js';
 import { emitToTrip } from '../../realtime/socket.js';
 import { scheduleTimer } from '../../timers/timerService.js';
 import { TimerModel } from '../../timers/timers.model.js';
 import { AlertModel } from '../../alerts/alerts.model.js';
+import { UserModel } from '../auth/auth.model.js';
 import { CheckinModel } from '../checkins/checkins.model.js';
 import { RiskEventModel } from '../checkins/riskEvents.model.js';
 import { CircleModel } from '../circles/circles.model.js';
@@ -156,8 +158,14 @@ export async function startTrip(
   return { trip, shareLinks };
 }
 
-export async function listTrips(userId: string): Promise<ITrip[]> {
-  return TripModel.find({ userId }).sort({ startedAt: -1 }).limit(50);
+/** The user's trips, each marked `isDemo` when the owner is a built-in demo account. */
+export async function listTrips(userId: string): Promise<Array<ReturnType<ITrip['toJSON']> & { isDemo: boolean }>> {
+  const [trips, owner] = await Promise.all([
+    TripModel.find({ userId }).sort({ startedAt: -1 }).limit(50),
+    UserModel.findById(userId).select('email'),
+  ]);
+  const isDemo = owner ? isDemoEmail(owner.email) : false;
+  return trips.map((t) => ({ ...t.toJSON(), isDemo }));
 }
 
 export async function getTrip(userId: string, tripId: string): Promise<ITrip> {

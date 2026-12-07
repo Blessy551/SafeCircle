@@ -1,19 +1,29 @@
 import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
+import { env } from '../../config/env.js';
+import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { sha256 } from '../../lib/ids.js';
+import { decryptToken } from '../../lib/tokenCrypto.js';
 import { emitToTrip } from '../../realtime/socket.js';
 import { UserModel } from '../auth/auth.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
 import { LocationModel } from '../locations/locations.model.js';
 import { TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
-import { ResponderAckModel } from './responderAck.model.js';
+import { ResponderAckModel, type ResponseKind } from './responderAck.model.js';
 import { type IShareLink, ShareLinkModel } from './share.model.js';
 
 const PIN_LOCK_MINUTES = 15;
 const MAX_PIN_ATTEMPTS = 5;
 
+const OPEN_STATUSES = ['active', 'checkin_due', 'alert', 'sos'];
+
+/**
+ * The owner's live share links for an open trip, with each contact's URL.
+ * Revoked and expired links are left out, and an ended trip returns none, so tokens
+ * are never handed out for a trip that is over.
+ */
 export async function listTripShareLinks(userId: string, tripId: string) {
   if (!mongoose.Types.ObjectId.isValid(tripId)) {
     throw new AppError(400, 'INVALID_ID', 'Invalid trip id.');
@@ -23,27 +33,34 @@ export async function listTripShareLinks(userId: string, tripId: string) {
     throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
   }
 
-  const links = await ShareLinkModel.find({ tripId: trip._id });
+  if (!OPEN_STATUSES.includes(trip.status)) return [];
+
+  const links = await ShareLinkModel.find({
+    tripId: trip._id,
+    revokedAt: null,
+    expiresAt: { $gt: new Date() },
+  });
   const contactIds = links.map((l) => l.contactId);
   const contacts = await ContactModel.find({ _id: { $in: contactIds } });
   const contactMap = new Map(contacts.map((c) => [String(c._id), c]));
-  const now = new Date();
 
-  return links.map((l) => {
+  return links.flatMap((l) => {
+    // Links made before tokens were stored encrypted cannot be rebuilt; skip them.
+    const token = l.tokenEnc ? decryptToken(l.tokenEnc) : null;
+    if (!token) return [];
     const contact = contactMap.get(String(l.contactId));
-    let status: 'active' | 'revoked' | 'expired' = 'active';
-    if (l.revokedAt) status = 'revoked';
-    else if (l.expiresAt <= now) status = 'expired';
-
     const lastView = l.views.length > 0 ? l.views[l.views.length - 1].at : null;
-    return {
-      contactId: String(l.contactId),
-      contactName: contact?.name ?? 'Contact',
-      role: contact?.role ?? 'watcher',
-      status,
-      lastOpenedAt: lastView,
-      viewCount: l.views.length,
-    };
+    return [
+      {
+        contactId: String(l.contactId),
+        contactName: contact?.name ?? 'Contact',
+        role: contact?.role ?? 'watcher',
+        url: `${env.WEB_BASE_URL}/t/${token}`,
+        status: 'active' as const,
+        lastOpenedAt: lastView,
+        viewCount: l.views.length,
+      },
+    ];
   });
 }
 
@@ -212,6 +229,7 @@ export async function getShareView(
     acks: acks.map((a) => ({
       contactId: String(a.contactId),
       contactName: a.contactName,
+      kind: a.kind ?? 'on_my_way',
       at: a.at.toISOString(),
     })),
     role: contact?.role ?? 'watcher',
@@ -221,28 +239,54 @@ export async function getShareView(
 }
 
 export async function acknowledgeShare(rawToken: string, pinHeader: string | undefined) {
+  return recordResponse(rawToken, pinHeader, 'on_my_way');
+}
+
+/** "I am checking on them" or "I reached them", from any contact on the trip. */
+export async function respondToShare(
+  rawToken: string,
+  pinHeader: string | undefined,
+  action: 'checking' | 'reached',
+) {
+  return recordResponse(rawToken, pinHeader, action);
+}
+
+/**
+ * Stores a contact's latest response (one per trip and contact), tells the trip room and
+ * the owner. Same link and PIN checks as viewing the trip.
+ */
+async function recordResponse(rawToken: string, pinHeader: string | undefined, kind: ResponseKind) {
   const link = await resolveAndValidateShareLink(rawToken, pinHeader);
   const contact = await ContactModel.findById(link.contactId);
-  if (!contact || contact.role !== 'responder') {
-    throw new AppError(403, 'RESPONDER_ONLY', 'Only responders can confirm they are on the way.');
+  // Watchers and responders alike may say they are on the way.
+  if (!contact) {
+    throw new AppError(404, 'CONTACT_NOT_FOUND', 'This contact is no longer in the circle.');
   }
 
   const now = new Date();
   const ack = await ResponderAckModel.findOneAndUpdate(
     { tripId: link.tripId, contactId: contact._id },
-    { $set: { contactName: contact.name, at: now } },
+    { $set: { contactName: contact.name, kind, at: now } },
     { upsert: true, new: true },
   );
 
   emitToTrip(String(link.tripId), 'ack', {
     contactName: ack.contactName,
+    kind: ack.kind,
     at: ack.at.toISOString(),
+  });
+  eventBus.emit('share.acknowledged', {
+    tripId: String(link.tripId),
+    contactId: String(contact._id),
+    contactName: contact.name,
+    kind,
   });
 
   return {
     ack: {
       contactId: String(ack.contactId),
       contactName: ack.contactName,
+      kind: ack.kind,
       at: ack.at.toISOString(),
     },
   };

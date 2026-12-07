@@ -153,7 +153,18 @@ export function registerCheckinAgent(): void {
     if (!trip || trip.status !== 'alert') return;
 
     const repeatCount = Number(timer.payload?.repeatCount ?? 1);
-    if (repeatCount > LADDER_CONFIG.maxAlertRepeats) return;
+    const finalCount = LADDER_CONFIG.maxAlertRepeats + 1;
+    if (repeatCount > finalCount) return;
+
+    if (repeatCount === finalCount) {
+      // One last "still unconfirmed" alert to every contact, then the ladder stops.
+      eventBus.emit('alert.requested', {
+        tripId,
+        reason: 'still_unconfirmed',
+        windowKey: 'final',
+      });
+      return;
+    }
 
     eventBus.emit('alert.requested', {
       tripId,
@@ -161,14 +172,13 @@ export function registerCheckinAgent(): void {
       windowKey: `repeat-${repeatCount}`,
     });
 
-    if (repeatCount < LADDER_CONFIG.maxAlertRepeats) {
-      await scheduleTimer(
-        'alert_repeat',
-        tripId,
-        new Date(Date.now() + LADDER_CONFIG.alertRepeatMs),
-        { repeatCount: repeatCount + 1 },
-      );
-    }
+    // After the last repeat, one more step at the same spacing sends the final alert.
+    await scheduleTimer(
+      'alert_repeat',
+      tripId,
+      new Date(Date.now() + LADDER_CONFIG.alertRepeatMs),
+      { repeatCount: repeatCount + 1 },
+    );
   });
 
   eventBus.on('trip.ended', (payload) => cancelTimersForTrip(payload.tripId));

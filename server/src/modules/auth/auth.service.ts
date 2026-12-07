@@ -9,6 +9,8 @@ import { type IUser, UserModel } from './auth.model.js';
 const BCRYPT_ROUNDS = 10;
 const ACCESS_TTL_SEC = 15 * 60;
 const REFRESH_TTL_SEC = 30 * 24 * 60 * 60;
+const MAX_PIN_ATTEMPTS = 5;
+const PIN_LOCK_MS = 15 * 60 * 1000;
 
 export interface SafeUser {
   id: string;
@@ -17,6 +19,7 @@ export interface SafeUser {
   phone: string;
   shakeEnabled: boolean;
   hasDuressPin: boolean;
+  hasSafePin: boolean;
 }
 
 function toSafeUser(user: IUser): SafeUser {
@@ -27,6 +30,7 @@ function toSafeUser(user: IUser): SafeUser {
     phone: user.phone,
     shakeEnabled: user.shakeEnabled,
     hasDuressPin: Boolean(user.duressPinHash),
+    hasSafePin: Boolean(user.safePinHash),
   };
 }
 
@@ -194,6 +198,87 @@ export async function getMe(userId: string): Promise<SafeUser> {
   return toSafeUser(user);
 }
 
+export type PinOutcome =
+  | { kind: 'ok'; mode: 'cancel' | 'duress' }
+  | { kind: 'wrong'; attemptsLeft: number }
+  | { kind: 'locked'; lockedUntilMs: number };
+
+/**
+ * Checks a PIN against the safe PIN (and the duress PIN) and keeps the failed-attempt
+ * counter. Counting is atomic: parallel guesses cannot all read the same old count and
+ * slip past the lockout.
+ */
+async function attemptPin(userId: string, pin: string): Promise<PinOutcome> {
+  const user = await UserModel.findById(userId);
+  if (!user) {
+    throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');
+  }
+  if (!user.safePinHash) {
+    throw new AppError(409, 'PIN_NOT_SET', 'Set a PIN first.');
+  }
+
+  const now = new Date();
+  if (user.pinLockedUntil && user.pinLockedUntil <= now) {
+    await UserModel.updateOne(
+      { _id: user._id, pinLockedUntil: { $lte: now } },
+      { $set: { pinFailedAttempts: 0, pinLockedUntil: null } },
+    );
+    user.pinFailedAttempts = 0;
+    user.pinLockedUntil = null;
+  }
+  if (user.pinLockedUntil && user.pinLockedUntil > now) {
+    return { kind: 'locked', lockedUntilMs: user.pinLockedUntil.getTime() };
+  }
+
+  const isSafe = await bcrypt.compare(pin, user.safePinHash);
+  const isDuress = !isSafe && user.duressPinHash ? await bcrypt.compare(pin, user.duressPinHash) : false;
+  if (isSafe || isDuress) {
+    if (user.pinFailedAttempts > 0) {
+      await UserModel.updateOne({ _id: user._id }, { $set: { pinFailedAttempts: 0 } });
+    }
+    return { kind: 'ok', mode: isSafe ? 'cancel' : 'duress' };
+  }
+
+  const updated = await UserModel.findOneAndUpdate(
+    { _id: user._id },
+    { $inc: { pinFailedAttempts: 1 } },
+    { new: true },
+  );
+  const failed = updated?.pinFailedAttempts ?? MAX_PIN_ATTEMPTS;
+  if (failed < MAX_PIN_ATTEMPTS) {
+    return { kind: 'wrong', attemptsLeft: MAX_PIN_ATTEMPTS - failed };
+  }
+
+  await UserModel.updateOne(
+    { _id: user._id, $or: [{ pinLockedUntil: null }, { pinLockedUntil: { $lte: now } }] },
+    { $set: { pinLockedUntil: new Date(now.getTime() + PIN_LOCK_MS) } },
+  );
+  const fresh = await UserModel.findById(user._id).select('pinLockedUntil');
+  const lockedUntil = fresh?.pinLockedUntil ?? new Date(now.getTime() + PIN_LOCK_MS);
+  return { kind: 'locked', lockedUntilMs: lockedUntil.getTime() };
+}
+
+export async function verifyPin(
+  userId: string,
+  pin: string,
+): Promise<{ ok: true; mode: 'cancel' | 'duress' } | { ok: false; attemptsLeft: number } | { ok: false; lockedUntilMs: number }> {
+  const outcome = await attemptPin(userId, pin);
+  if (outcome.kind === 'ok') return { ok: true, mode: outcome.mode };
+  if (outcome.kind === 'wrong') return { ok: false, attemptsLeft: outcome.attemptsLeft };
+  return { ok: false, lockedUntilMs: outcome.lockedUntilMs };
+}
+
+/** Changing a PIN while a safe PIN exists needs the current safe PIN, so a stolen phone cannot reset it. */
+async function requireCurrentPin(userId: string, currentPin: string | undefined): Promise<void> {
+  const denied = new AppError(403, 'CURRENT_PIN_REQUIRED', 'Enter your current PIN to change this.');
+  if (!currentPin) throw denied;
+  const outcome = await attemptPin(userId, currentPin);
+  if (outcome.kind === 'locked') {
+    throw new AppError(429, 'PIN_LOCKED', 'Too many wrong PIN attempts. Try again later.');
+  }
+  if (outcome.kind !== 'ok' || outcome.mode !== 'cancel') throw denied;
+}
+
 export async function updateMe(
   userId: string,
   input: {
@@ -201,11 +286,32 @@ export async function updateMe(
     phone?: string;
     shakeEnabled?: boolean;
     duressPin?: string | null;
+    safePin?: string;
+    currentPin?: string;
   },
 ): Promise<SafeUser> {
   const user = await UserModel.findById(userId);
   if (!user) {
     throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');
+  }
+
+  const changesPin = input.safePin !== undefined || input.duressPin !== undefined;
+  if (changesPin && user.safePinHash) {
+    await requireCurrentPin(userId, input.currentPin);
+  }
+
+  if (input.safePin !== undefined && input.safePin === input.duressPin) {
+    throw new AppError(400, 'PIN_CONFLICT', 'Your safe PIN and duress PIN must be different.');
+  }
+  if (input.safePin !== undefined && user.duressPinHash && input.duressPin === undefined) {
+    if (await bcrypt.compare(input.safePin, user.duressPinHash)) {
+      throw new AppError(400, 'PIN_CONFLICT', 'Your safe PIN and duress PIN must be different.');
+    }
+  }
+  if (typeof input.duressPin === 'string' && input.safePin === undefined && user.safePinHash) {
+    if (await bcrypt.compare(input.duressPin, user.safePinHash)) {
+      throw new AppError(400, 'PIN_CONFLICT', 'Your safe PIN and duress PIN must be different.');
+    }
   }
 
   if (input.name !== undefined) user.name = input.name;
@@ -215,6 +321,11 @@ export async function updateMe(
     user.duressPinHash = null;
   } else if (input.duressPin !== undefined) {
     user.duressPinHash = await bcrypt.hash(input.duressPin, BCRYPT_ROUNDS);
+  }
+  if (input.safePin !== undefined) {
+    user.safePinHash = await bcrypt.hash(input.safePin, BCRYPT_ROUNDS);
+    user.pinFailedAttempts = 0;
+    user.pinLockedUntil = null;
   }
 
   await user.save();

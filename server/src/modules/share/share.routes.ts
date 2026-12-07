@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { type AuthRequest, requireAuth } from '../auth/auth.middleware.js';
 import * as shareService from './share.service.js';
@@ -50,6 +51,18 @@ sharePublicRouter.get('/:token', async (req, res, next) => {
     const ua = (req.headers['user-agent'] as string | undefined) ?? '';
     const data = await shareService.getShareView(req.params.token, pinHeader, ua);
     res.json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const respondSchema = z.object({ action: z.enum(['checking', 'reached']) });
+
+sharePublicRouter.post('/:token/respond', async (req, res, next) => {
+  try {
+    const { action } = respondSchema.parse(req.body);
+    const pinHeader = req.headers['x-share-pin'] as string | undefined;
+    res.status(201).json(await shareService.respondToShare(req.params.token, pinHeader, action));
   } catch (err) {
     next(err);
   }

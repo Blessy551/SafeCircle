@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { type AuthRequest, requireAuth } from '../auth/auth.middleware.js';
-import { createContactSchema, updateContactSchema } from './contacts.schema.js';
+import { createContactSchema, deleteContactSchema, updateContactSchema } from './contacts.schema.js';
 import * as contactsService from './contacts.service.js';
 
 export const circleContactsRouter = Router({ mergeParams: true });
@@ -40,7 +40,8 @@ contactsRouter.put('/:id', async (req: AuthRequest, res, next) => {
 
 contactsRouter.delete('/:id', async (req: AuthRequest, res, next) => {
   try {
-    await contactsService.deleteContact(req.userId!, String(req.params.id));
+    const { pin } = deleteContactSchema.parse(req.body ?? {});
+    await contactsService.deleteContact(req.userId!, String(req.params.id), pin);
     res.status(204).send();
   } catch (err) {
     next(err);

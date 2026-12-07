@@ -6,13 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../core/config/app_config.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../services/location/location_service.dart';
+import '../../services/trip_socket/trip_socket.dart';
 import 'trip_actions.dart';
 import 'trip_status_card.dart';
 
@@ -24,10 +24,8 @@ class LiveTripScreen extends ConsumerStatefulWidget {
 }
 
 class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
-  io.Socket? _socket;
-  String? _status;
-  final List<String> _responderReplies = [];
-  LatLng? _currentPos;
+  /// Where the map starts before the first live location arrives.
+  LatLng? _startPos;
   final _mapController = MapController();
   bool _mapReady = false;
 
@@ -36,52 +34,12 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     super.initState();
     final trip = ref.read(activeTripProvider);
     if (trip != null) {
-      _status = trip['status'] as String?;
       final start = (trip['origin'] ?? trip['destination']) as Map<String, dynamic>;
-      _currentPos = LatLng(
+      _startPos = LatLng(
         (start['lat'] as num).toDouble(),
         (start['lng'] as num).toDouble(),
       );
-      _connectSocket(trip['_id'] as String);
     }
-  }
-
-  void _connectSocket(String tripId) {
-    final socket = io.io(
-      AppConfig.apiBaseUrl,
-      io.OptionBuilder().setTransports(['websocket']).disableAutoConnect().build(),
-    );
-    _socket = socket;
-    socket.connect();
-    socket.onConnect((_) {
-      socket.emit('join_trip', {
-        'tripId': tripId,
-        'token': ref.read(apiClientProvider).accessToken,
-      });
-    });
-    socket.on('status', (data) {
-      if (!mounted) return;
-      final map = data as Map<dynamic, dynamic>;
-      final state = map['state'] as String?;
-      ref.read(checkinDueProvider.notifier).state = state == 'checkin_due';
-      if (state != null) setState(() => _status = state);
-    });
-    socket.on('ack', (data) {
-      if (!mounted) return;
-      final map = data as Map<dynamic, dynamic>;
-      final name = (map['contactName'] as String?) ?? 'Responder';
-      setState(() => _responderReplies.add('$name is on the way'));
-    });
-    socket.on('location', (data) {
-      if (!mounted) return;
-      final map = data as Map<dynamic, dynamic>;
-      setState(() {
-        _currentPos = LatLng(
-          (map['lat'] as num).toDouble(),
-          (map['lng'] as num).toDouble(),
-        );
-      });
-    });
   }
 
   Future<void> _markArrivedSafe() async {
@@ -118,13 +76,6 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     );
   }
 
-  @override
-  void dispose() {
-    _socket?.disconnect();
-    _socket?.dispose();
-    super.dispose();
-  }
-
   String _gpsText(GpsState gps) {
     switch (gps.status) {
       case GpsStatus.on:
@@ -148,7 +99,18 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
   Widget build(BuildContext context) {
     final trip = ref.watch(activeTripProvider);
     final gps = ref.watch(gpsStateProvider).valueOrNull ?? const GpsState();
+    final isDemo = trip?['isDemo'] == true;
+    // The trip socket lives in TripRuntime; ignore anything left over from another trip.
+    final socketState = ref.watch(tripSocketProvider);
+    final live = socketState.tripId == trip?['_id'] ? socketState : const TripSocketState();
+    ref.listen<TripSocketState>(tripSocketProvider, (prev, next) {
+      final pos = next.position;
+      if (isDemo && pos != null && pos != prev?.position && _mapReady) {
+        _mapController.move(pos, _mapController.camera.zoom);
+      }
+    });
     ref.listen<AsyncValue<GpsState>>(gpsStateProvider, (_, next) {
+      if (isDemo) return;
       final pos = next.valueOrNull?.position;
       if (pos != null && _mapReady) {
         _mapController.move(LatLng(pos.latitude, pos.longitude), _mapController.camera.zoom);
@@ -183,8 +145,11 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     final dest = trip['destination'] as Map<String, dynamic>;
     final destLatLng = LatLng((dest['lat'] as num).toDouble(), (dest['lng'] as num).toDouble());
     final links = List<Map<String, dynamic>>.from((trip['shareLinks'] as List?) ?? []);
-    final myPos = gps.position != null ? LatLng(gps.position!.latitude, gps.position!.longitude) : _currentPos;
-    final path = gps.path.map((p) => LatLng(p.latitude, p.longitude)).toList();
+    // A test-scenario trip shows only the location the server sends, never this device's GPS.
+    final myPos = !isDemo && gps.position != null
+        ? LatLng(gps.position!.latitude, gps.position!.longitude)
+        : live.position ?? _startPos;
+    final path = isDemo ? <LatLng>[] : gps.path.map((p) => LatLng(p.latitude, p.longitude)).toList();
 
     final map = _TripMap(
       controller: _mapController,
@@ -205,7 +170,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       ],
       TripStatusCard(
         trip: trip,
-        status: _status,
+        status: live.status ?? trip['status'] as String?,
         arrivedLabel: s.markArrivedSafe,
         onArrived: _markArrivedSafe,
       ),
@@ -216,7 +181,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
         problem: gps.status == GpsStatus.denied || gps.status == GpsStatus.serviceDisabled,
         onRetry: () => ref.read(locationBatchServiceProvider).startTracking(trip['_id'] as String),
       ),
-      if (_responderReplies.isNotEmpty) ...[
+      if (live.acks.isNotEmpty) ...[
         const SizedBox(height: 12),
         Semantics(
           liveRegion: true,
@@ -226,8 +191,8 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final msg in _responderReplies)
-                  Text(msg, style: const TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w700, fontSize: 18)),
+                for (final ack in live.acks)
+                  Text('${ack.contactName} is on the way', style: const TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w700, fontSize: 18)),
               ],
             ),
           ),

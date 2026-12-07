@@ -1,6 +1,12 @@
 import mongoose, { type Document, Schema, type Types } from 'mongoose';
 
-export type AlertReason = 'sos' | 'missed_checkin' | 'buddy_nudge' | 'all_clear' | 'trip_started';
+export type AlertReason =
+  | 'sos'
+  | 'missed_checkin'
+  | 'buddy_nudge'
+  | 'all_clear'
+  | 'trip_started'
+  | 'still_unconfirmed';
 export type AlertChannel = 'email' | 'sms';
 export type AlertStatus = 'pending' | 'retry' | 'sent' | 'failed' | 'skipped';
 
@@ -27,7 +33,7 @@ const alertSchema = new Schema<IAlert>(
     tripId: { type: Schema.Types.ObjectId, ref: 'Trip', required: true, index: true },
     reason: {
       type: String,
-      enum: ['sos', 'missed_checkin', 'buddy_nudge', 'all_clear', 'trip_started'],
+      enum: ['sos', 'missed_checkin', 'buddy_nudge', 'all_clear', 'trip_started', 'still_unconfirmed'],
       required: true,
     },
     contactId: { type: Schema.Types.ObjectId, ref: 'Contact', required: true },

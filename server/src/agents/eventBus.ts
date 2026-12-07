@@ -42,7 +42,7 @@ export interface EventMap {
   };
   'alert.requested': {
     tripId: string;
-    reason: 'sos' | 'missed_checkin' | 'buddy_nudge' | 'all_clear' | 'trip_started';
+    reason: 'sos' | 'missed_checkin' | 'buddy_nudge' | 'all_clear' | 'trip_started' | 'still_unconfirmed';
     contactId?: string;
     summary?: string;
     windowKey?: string;
@@ -59,6 +59,17 @@ export interface EventMap {
   'trip.ended': {
     tripId: string;
     reason: string;
+  };
+  'share.acknowledged': {
+    tripId: string;
+    contactId: string;
+    contactName: string;
+    kind: 'on_my_way' | 'checking' | 'reached';
+  };
+  'contact.removed': {
+    ownerId: string;
+    contactId: string;
+    contactName: string;
   };
 }
 

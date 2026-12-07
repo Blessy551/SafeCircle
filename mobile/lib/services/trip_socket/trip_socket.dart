@@ -1,0 +1,114 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
+import '../../core/config/app_config.dart';
+import '../../core/providers/app_providers.dart';
+
+/// Someone in the circle tapped "I am on my way".
+class TripAck {
+  final String contactName;
+  final String at;
+
+  const TripAck(this.contactName, this.at);
+}
+
+/// What the server has pushed for the active trip.
+class TripSocketState {
+  final String? tripId;
+  final String? status;
+  final LatLng? position;
+
+  /// One entry per contact, latest first.
+  final List<TripAck> acks;
+
+  /// The ack that just arrived; changes on every 'ack' event, even a repeat.
+  final TripAck? latestAck;
+
+  const TripSocketState({this.tripId, this.status, this.position, this.acks = const [], this.latestAck});
+
+  TripSocketState copyWith({String? status, LatLng? position, List<TripAck>? acks, TripAck? latestAck}) {
+    return TripSocketState(
+      tripId: tripId,
+      status: status ?? this.status,
+      position: position ?? this.position,
+      acks: acks ?? this.acks,
+      latestAck: latestAck ?? this.latestAck,
+    );
+  }
+}
+
+/// The one socket for the active trip. TripRuntime connects it while a trip is open and the
+/// user is signed in; screens only read its state. Every (re)connect joins the trip room again.
+class TripSocketNotifier extends StateNotifier<TripSocketState> {
+  final Ref _ref;
+  io.Socket? _socket;
+
+  TripSocketNotifier(this._ref) : super(const TripSocketState());
+
+  void connect(String tripId) {
+    if (_socket != null && state.tripId == tripId) return;
+    disconnect();
+    state = TripSocketState(tripId: tripId);
+
+    final socket = io.io(
+      AppConfig.apiBaseUrl,
+      io.OptionBuilder().setTransports(['websocket']).disableAutoConnect().enableReconnection().enableForceNew().build(),
+    );
+    _socket = socket;
+    // 'connect' fires after every reconnect too, so the room is always joined again.
+    socket.onConnect((_) {
+      socket.emit('join_trip', {
+        'tripId': tripId,
+        'token': _ref.read(apiClientProvider).accessToken,
+      });
+    });
+    socket.on('status', (data) {
+      if (!_isCurrent(socket)) return;
+      final next = (data as Map<dynamic, dynamic>)['state'] as String?;
+      _ref.read(checkinDueProvider.notifier).state = next == 'checkin_due';
+      if (next != null) state = state.copyWith(status: next);
+    });
+    socket.on('ack', (data) {
+      if (!_isCurrent(socket)) return;
+      final map = data as Map<dynamic, dynamic>;
+      final ack = TripAck(
+        (map['contactName'] as String?) ?? 'Someone in your circle',
+        (map['at'] as String?) ?? DateTime.now().toUtc().toIso8601String(),
+      );
+      final others = state.acks.where((a) => a.contactName != ack.contactName);
+      state = state.copyWith(acks: [ack, ...others], latestAck: ack);
+    });
+    socket.on('location', (data) {
+      if (!_isCurrent(socket)) return;
+      final map = data as Map<dynamic, dynamic>;
+      state = state.copyWith(
+        position: LatLng((map['lat'] as num).toDouble(), (map['lng'] as num).toDouble()),
+      );
+    });
+    socket.connect();
+  }
+
+  bool _isCurrent(io.Socket socket) => mounted && identical(socket, _socket);
+
+  void disconnect() {
+    _closeSocket();
+    if (state.tripId != null) state = const TripSocketState();
+  }
+
+  void _closeSocket() {
+    final socket = _socket;
+    _socket = null;
+    socket?.disconnect();
+    socket?.dispose();
+  }
+
+  @override
+  void dispose() {
+    _closeSocket();
+    super.dispose();
+  }
+}
+
+final tripSocketProvider = StateNotifierProvider<TripSocketNotifier, TripSocketState>(
+  (ref) => TripSocketNotifier(ref),
+);

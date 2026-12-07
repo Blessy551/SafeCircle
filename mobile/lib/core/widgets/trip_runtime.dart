@@ -8,6 +8,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../features/checkin/checkin_panel.dart';
 import '../../services/haptics/haptics.dart';
 import '../../services/shake/shake_service.dart';
+import '../../services/trip_socket/trip_socket.dart';
 import '../../services/web/web_bridge.dart';
 import '../providers/app_providers.dart';
 import '../providers/family_providers.dart';
@@ -17,7 +18,8 @@ import 'app_shell.dart' show shellPaths;
 import 'sos_button.dart';
 
 /// App-wide trip helpers: screen wake lock during a trip, web shake detection,
-/// resend on page return, the check-in modal and the floating SOS button.
+/// resend on page return, the trip socket, the check-in modal, the floating SOS button
+/// and the "on the way" toast.
 class TripRuntime extends ConsumerStatefulWidget {
   final GoRouter router;
   final Widget child;
@@ -32,12 +34,18 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   bool _shakeRunning = false;
   bool _restoring = false;
   Map<String, dynamic>? _notice;
+  String? _ackToast;
+  Timer? _ackTimer;
+  final Map<String, DateTime> _ackShownAt = {};
 
   static const _openStatuses = {'active', 'checkin_due', 'alert', 'sos'};
 
   /// Screens where floating trip UI would get in the way: the SOS flow itself,
   /// a fake call (which must look real), and pages outside the signed-in app.
   static const _noOverlayPaths = {'/', '/login', '/sos-countdown', '/fake-call', '/checkin'};
+
+  /// The "on the way" toast shows everywhere except where it would give the user away.
+  static const _noToastPaths = {'/sos-countdown', '/fake-call'};
 
   String get _path => widget.router.routerDelegate.currentConfiguration.uri.path;
 
@@ -51,12 +59,37 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   /// GPS follows the active trip: on while a trip is open, off when it ends.
   void _syncTracking(Map<String, dynamic>? trip) {
     final svc = ref.read(locationBatchServiceProvider);
-    final id = trip?['_id'] as String?;
+    // Test-scenario trips are moved by the server; never use this device's GPS for them.
+    final id = trip?['isDemo'] == true ? null : trip?['_id'] as String?;
     if (id == null) {
       if (svc.activeTripId != null) svc.stopTracking();
     } else if (svc.activeTripId != id) {
       unawaited(svc.startTracking(id));
     }
+  }
+
+  /// One trip socket while a trip is open and the user is signed in, on every screen.
+  void _syncSocket() {
+    final socket = ref.read(tripSocketProvider.notifier);
+    final id = ref.read(activeTripProvider)?['_id'] as String?;
+    if (id != null && ref.read(authProvider).authenticated) {
+      socket.connect(id);
+    } else {
+      socket.disconnect();
+    }
+  }
+
+  /// Shows "NAME is on the way" for a few seconds. The socket and the notifications
+  /// poll can both report the same ack; the second report within two minutes is skipped.
+  void _showAckToast(String text) {
+    final shown = _ackShownAt[text];
+    if (shown != null && DateTime.now().difference(shown) < const Duration(minutes: 2)) return;
+    _ackShownAt[text] = DateTime.now();
+    _ackTimer?.cancel();
+    _ackTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted) setState(() => _ackToast = null);
+    });
+    setState(() => _ackToast = text);
   }
 
   /// After a reload or a new sign-in the app forgets the trip; ask the server for an open one.
@@ -68,10 +101,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       final res = await ref.read(apiClientProvider).request('GET', '/trips');
       final trips = List<Map<String, dynamic>>.from((res['trips'] as List?) ?? []);
       final open = trips.where((t) => _openStatuses.contains(t['status'])).toList();
-      if (open.isNotEmpty && mounted && ref.read(activeTripProvider) == null) {
+      if (open.isEmpty) return;
+      final links = await _shareLinksFor(open.first['_id'] as String);
+      if (mounted && ref.read(activeTripProvider) == null) {
         ref.read(activeTripProvider.notifier).state = {
           ...open.first,
-          'shareLinks': <Map<String, dynamic>>[],
+          'shareLinks': links,
           'contacts': <Map<String, dynamic>>[],
         };
       }
@@ -79,6 +114,16 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       // Offline or signed out; nothing to restore.
     } finally {
       _restoring = false;
+    }
+  }
+
+  /// The trip's live share links; an empty list if they cannot be fetched, so restore still works.
+  Future<List<Map<String, dynamic>>> _shareLinksFor(String tripId) async {
+    try {
+      final res = await ref.read(apiClientProvider).request('GET', '/trips/$tripId/share-links');
+      return List<Map<String, dynamic>>.from((res['shareLinks'] as List?) ?? []);
+    } catch (_) {
+      return <Map<String, dynamic>>[];
     }
   }
 
@@ -96,6 +141,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncTracking(ref.read(activeTripProvider));
+      _syncSocket();
       unawaited(_restoreActiveTrip());
     });
   }
@@ -158,6 +204,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   void dispose() {
     widget.router.routerDelegate.removeListener(_onRouteChanged);
     _shake.stop();
+    _ackTimer?.cancel();
     super.dispose();
   }
 
@@ -166,7 +213,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     ref.listen<Map<String, dynamic>?>(activeTripProvider, (prev, next) {
       if ((prev != null) != (next != null)) _syncWakelock(next != null);
       _syncTracking(next);
+      _syncSocket();
       if (next == null) ref.read(checkinDueProvider.notifier).state = false;
+    });
+    ref.listen<TripSocketState>(tripSocketProvider, (prev, next) {
+      final ack = next.latestAck;
+      if (ack != null && !identical(ack, prev?.latestAck)) _showAckToast('${ack.contactName} is on the way.');
     });
     ref.listen<bool>(checkinDueProvider, (prev, next) {
       if (next && prev != true) {
@@ -176,14 +228,20 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     });
     ref.listen<AuthState>(authProvider, (prev, next) {
       _syncShake();
+      _syncSocket();
       if (next.authenticated && prev?.authenticated != true) unawaited(_restoreActiveTrip());
       if (!next.authenticated) ref.read(activeTripProvider.notifier).state = null;
     });
     ref.listen<NotificationsState>(notificationsProvider, (_, next) {
-      if (next.fresh.isEmpty) return;
-      final urgent = next.fresh.firstWhere(
+      // "On the way" notices are about the user's own trip: show the toast, not the family banner.
+      for (final n in next.fresh.where((n) => n['kind'] == 'on_the_way')) {
+        _showAckToast(n['text'] as String? ?? '');
+      }
+      final fresh = next.fresh.where((n) => n['kind'] != 'on_the_way').toList();
+      if (fresh.isEmpty) return;
+      final urgent = fresh.firstWhere(
         (n) => n['kind'] == 'sos' || n['kind'] == 'missed_checkin',
-        orElse: () => next.fresh.first,
+        orElse: () => fresh.first,
       );
       if (urgent['kind'] == 'sos' || urgent['kind'] == 'missed_checkin') {
         if (kIsWeb) WebBridge.playAlertTone();
@@ -209,6 +267,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     final showSos = tripActive && overlayAllowed && !navHasSos;
     final showCheckin = checkinDue && overlayAllowed;
     final notice = _notice;
+    final ackToast = _noToastPaths.contains(path) ? null : _ackToast;
 
     Widget page = widget.child;
     if (notice != null) page = _withNotice(page, notice);
@@ -224,6 +283,16 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
             child: SosButton(pulse: true, onPressed: () => widget.router.push('/sos-countdown')),
           ),
         if (showCheckin) Positioned.fill(child: _CheckinModal(onAnswered: _onCheckinAnswered)),
+        if (ackToast != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: bottomInset + 104,
+            child: _AckToast(
+              text: ackToast,
+              onClose: () => setState(() => _ackToast = null),
+            ),
+          ),
       ],
     );
   }
@@ -290,6 +359,53 @@ class _CheckinModal extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Someone in the circle tapped "I am on my way". Sits above the floating SOS button.
+class _AckToast extends StatelessWidget {
+  final String text;
+  final VoidCallback onClose;
+
+  const _AckToast({required this.text, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Material(
+          color: AppTokens.navy,
+          elevation: 6,
+          borderRadius: BorderRadius.circular(16),
+          child: Semantics(
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.footprints, color: AppTokens.accent),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: onClose,
+                    child: const Text(
+                      'Close',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -65,7 +65,13 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
       };
     }
     final id = serverTrip?['_id'] as String? ?? tripId;
-    return SosResult(SosOutcome.delivered, alerted: await _alertedNames(api, id), location: loc);
+    final links = await _shareLinks(api, id);
+    final active = ref.read(activeTripProvider);
+    if (tripId == null && links.isNotEmpty && active != null && active['_id'] == id) {
+      ref.read(activeTripProvider.notifier).state = {...active, 'shareLinks': links};
+    }
+    final alerted = links.map((l) => '${l['contactName']} (${l['role']})').toList();
+    return SosResult(SosOutcome.delivered, alerted: alerted, location: loc);
   } on ApiException catch (e) {
     if (e.code == 'NO_CONTACTS') return SosResult(SosOutcome.noContacts, location: loc);
   } catch (_) {
@@ -87,12 +93,12 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
   return SosResult(SosOutcome.queued, location: loc);
 }
 
-Future<List<String>> _alertedNames(ApiClient api, String? tripId) async {
+/// The trip's live share links, or an empty list if they cannot be fetched in time.
+Future<List<Map<String, dynamic>>> _shareLinks(ApiClient api, String? tripId) async {
   if (tripId == null) return [];
   try {
     final res = await api.request('GET', '/trips/$tripId/share-links').timeout(const Duration(seconds: 4));
-    final links = List<Map<String, dynamic>>.from((res['shareLinks'] as List?) ?? []);
-    return links.map((l) => '${l['contactName']} (${l['role']})').toList();
+    return List<Map<String, dynamic>>.from((res['shareLinks'] as List?) ?? []);
   } catch (_) {
     return [];
   }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { verifyPinSchema } from '../auth/auth.schema.js';
 
 export const createContactSchema = z.object({
   name: z.string().trim().min(1, 'Contact name is required').max(100),
@@ -9,3 +10,6 @@ export const createContactSchema = z.object({
 });
 
 export const updateContactSchema = createContactSchema.partial();
+
+/** Removing someone from a circle needs the safe PIN. */
+export const deleteContactSchema = verifyPinSchema;

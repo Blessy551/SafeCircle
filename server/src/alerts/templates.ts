@@ -30,6 +30,10 @@ export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string
       return clampSms(`${ctx.name} has arrived safely. You no longer need to follow this trip.`);
     case 'trip_started':
       return clampSms(`SafeCircle: ${ctx.name} started a trip at ${ctx.time}. Follow live: ${ctx.link}`);
+    case 'still_unconfirmed':
+      return clampSms(
+        `SafeCircle final alert: ${ctx.name} is still unconfirmed at ${ctx.time}. Please call them. Live: ${ctx.link}`,
+      );
   }
 }
 
@@ -88,6 +92,19 @@ export function renderEmailContent(
           ctx.summary ? ctx.summary : null,
           `Follow live trip: ${ctx.link}`,
           'You will get another message if they need help.',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      };
+    case 'still_unconfirmed':
+      return {
+        subject: `SafeCircle Final Alert: ${ctx.name} is still unconfirmed`,
+        body: [
+          `SafeCircle: ${ctx.name} has still not confirmed they are safe as of ${ctx.time}.`,
+          ctx.summary ? `Summary: ${ctx.summary}` : null,
+          `Last known location: ${ctx.locationLink}`,
+          `Follow live trip: ${ctx.link}`,
+          'Please call them or go to them. This is the last automatic alert for this trip.',
         ]
           .filter(Boolean)
           .join('\n'),
