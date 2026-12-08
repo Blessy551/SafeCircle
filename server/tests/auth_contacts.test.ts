@@ -131,13 +131,16 @@ describe('Auth, Profile, Circles, and Contacts', () => {
     });
     const forbidden = await request(app)
       .delete(`/contacts/${contactId}`)
-      .set('Authorization', `Bearer ${other.body.accessToken}`);
+      .set('Authorization', `Bearer ${other.body.accessToken}`)
+      .send({ pin: '1357' });
     expect(forbidden.status).toBe(404);
 
-    // Owner deletes contact
+    // Owner deletes contact with the safe PIN
+    await request(app).put('/me').set('Authorization', `Bearer ${token}`).send({ safePin: '1357' });
     const delRes = await request(app)
       .delete(`/contacts/${contactId}`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`)
+      .send({ pin: '1357' });
     expect(delRes.status).toBe(204);
   });
 });

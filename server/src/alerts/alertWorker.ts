@@ -69,7 +69,11 @@ export async function processDueAlerts(now = new Date()): Promise<number> {
 
     // If the provider was down and this alert sat in retry while the trip was
     // resolved, do not send a scary "missed check-in" after the person is safe.
-    if (alert.reason === 'missed_checkin' || alert.reason === 'buddy_nudge') {
+    if (
+      alert.reason === 'missed_checkin' ||
+      alert.reason === 'buddy_nudge' ||
+      alert.reason === 'still_unconfirmed'
+    ) {
       const trip = await TripModel.findById(alert.tripId).select('status');
       if (!trip || ['arrived', 'cancelled', 'expired'].includes(trip.status)) {
         await AlertModel.updateOne(

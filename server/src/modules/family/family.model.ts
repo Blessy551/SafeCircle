@@ -20,14 +20,22 @@ const familyGroupSchema = new Schema<IFamilyGroup>(
 
 export const FamilyGroupModel = mongoose.model<IFamilyGroup>('FamilyGroup', familyGroupSchema);
 
-export type NotificationKind = 'trip_started' | 'sos' | 'missed_checkin' | 'arrived';
+export type TripNotificationKind = 'trip_started' | 'sos' | 'missed_checkin' | 'arrived';
+export type NotificationKind =
+  | TripNotificationKind
+  | 'contact_removed'
+  | 'on_the_way'
+  | 'contact_checking'
+  | 'contact_reached';
 
-/** In-app notice for someone who follows another person's trips. */
+/** In-app notice for someone who follows another person's trips, or for a change to a circle. */
 export interface INotification extends Document {
   userId: Types.ObjectId;
   kind: NotificationKind;
   fromUserId: Types.ObjectId;
-  tripId: Types.ObjectId;
+  tripId: Types.ObjectId | null;
+  /** Set for contact responses (on_the_way, contact_checking, contact_reached). */
+  contactId: Types.ObjectId | null;
   text: string;
   readAt: Date | null;
   createdAt: Date;
@@ -36,9 +44,24 @@ export interface INotification extends Document {
 const notificationSchema = new Schema<INotification>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    kind: { type: String, enum: ['trip_started', 'sos', 'missed_checkin', 'arrived'], required: true },
+    kind: {
+      type: String,
+      enum: [
+        'trip_started',
+        'sos',
+        'missed_checkin',
+        'arrived',
+        'contact_removed',
+        'on_the_way',
+        'contact_checking',
+        'contact_reached',
+      ],
+      required: true,
+    },
     fromUserId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    tripId: { type: Schema.Types.ObjectId, ref: 'Trip', required: true },
+    // Null for notices that are not about a trip (contact_removed).
+    tripId: { type: Schema.Types.ObjectId, ref: 'Trip', default: null },
+    contactId: { type: Schema.Types.ObjectId, ref: 'Contact', default: null },
     text: { type: String, required: true },
     readAt: { type: Date, default: null },
     // Kept for 30 days.
@@ -46,6 +69,16 @@ const notificationSchema = new Schema<INotification>(
   },
   { timestamps: false },
 );
-notificationSchema.index({ userId: 1, kind: 1, tripId: 1 }, { unique: true });
+// One notice per trip event per person (and per contact for on_the_way). Trip-less notices
+// are not deduplicated here. Named apart from older indexes so init() does not conflict on
+// existing databases; drop `userId_1_kind_1_tripId_1` and `notice_once_per_trip` there if present.
+notificationSchema.index(
+  { userId: 1, kind: 1, tripId: 1, contactId: 1 },
+  {
+    unique: true,
+    name: 'notice_once_per_trip_contact',
+    partialFilterExpression: { tripId: { $type: 'objectId' } },
+  },
+);
 
 export const NotificationModel = mongoose.model<INotification>('Notification', notificationSchema);

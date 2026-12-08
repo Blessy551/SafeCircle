@@ -19,7 +19,10 @@ async function register(name: string, email: string): Promise<string> {
     phone: '+919876543210',
     password: 'password123',
   });
-  return res.body.accessToken as string;
+  const token = res.body.accessToken as string;
+  // Starting a trip needs a safe PIN.
+  await request(app).put('/me').set({ Authorization: `Bearer ${token}` }).send({ safePin: '1357' });
+  return token;
 }
 
 async function waitFor(fn: () => Promise<boolean>, timeoutMs = 3000): Promise<void> {

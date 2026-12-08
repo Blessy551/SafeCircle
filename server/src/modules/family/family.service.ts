@@ -7,7 +7,8 @@ import { ContactModel } from '../contacts/contacts.model.js';
 import { LocationModel } from '../locations/locations.model.js';
 import { TripModel, type TripStatus } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
-import { FamilyGroupModel, NotificationModel, type NotificationKind } from './family.model.js';
+import type { ResponseKind } from '../share/responderAck.model.js';
+import { FamilyGroupModel, NotificationModel, type NotificationKind, type TripNotificationKind } from './family.model.js';
 
 const OPEN_STATUSES: TripStatus[] = ['active', 'checkin_due', 'alert', 'sos'];
 const RECENT_MS = 12 * 60 * 60 * 1000;
@@ -76,12 +77,17 @@ export async function leaveGroup(userId: string, groupId: string): Promise<void>
 }
 
 /** Users who may follow `userId`: people whose email is in one of their circles, plus family group members. */
-export async function followersOf(userId: string): Promise<string[]> {
+/** Accounts whose email matches a contact in any of `userId`'s circles. */
+async function circleContactUserIds(userId: string): Promise<string[]> {
   const circles = await CircleModel.find({ ownerId: userId }).select('_id');
   const contacts = await ContactModel.find({ circleId: { $in: circles.map((c) => c._id) } }).select('email');
   const byEmail = await UserModel.find({ email: { $in: contacts.map((c) => c.email) } }).select('_id');
+  return byEmail.map((u) => String(u._id));
+}
+
+export async function followersOf(userId: string): Promise<string[]> {
   const groups = await groupsFor(userId);
-  const ids = new Set([...byEmail.map((u) => String(u._id)), ...groups.flatMap((g) => g.memberIds.map(String))]);
+  const ids = new Set([...(await circleContactUserIds(userId)), ...groups.flatMap((g) => g.memberIds.map(String))]);
   ids.delete(userId);
   return [...ids];
 }
@@ -172,7 +178,7 @@ export async function personTrip(viewerId: string, personId: string) {
   };
 }
 
-const NOTICE_TEXT: Record<NotificationKind, (name: string, dest: string) => string> = {
+const NOTICE_TEXT: Record<TripNotificationKind, (name: string, dest: string) => string> = {
   trip_started: (n, d) => `${n} started a trip to ${d}.`,
   sos: (n) => `${n} pressed SOS. Call them now.`,
   missed_checkin: (n, d) => `${n} has not confirmed arrival at ${d}.`,
@@ -180,7 +186,7 @@ const NOTICE_TEXT: Record<NotificationKind, (name: string, dest: string) => stri
 };
 
 /** Creates one in-app notice per follower. Safe to call twice for the same event. */
-export async function notifyFollowers(tripId: string, kind: NotificationKind): Promise<void> {
+export async function notifyFollowers(tripId: string, kind: TripNotificationKind): Promise<void> {
   const trip = await TripModel.findById(tripId);
   if (!trip) return;
   const owner = await UserModel.findById(trip.userId).select('name');
@@ -198,6 +204,65 @@ export async function notifyFollowers(tripId: string, kind: NotificationKind): P
   );
 }
 
+/**
+ * Tells the owner and the people still in the owner's circles that a contact was removed.
+ * In-app only: alerts (email/SMS) are tied to a trip, so there is no trip-less alert path.
+ */
+export async function notifyContactRemoved(ownerId: string, contactName: string): Promise<void> {
+  const owner = await UserModel.findById(ownerId).select('name');
+  if (!owner) return;
+  const recipients = new Set([ownerId, ...(await circleContactUserIds(ownerId))]);
+  const text = `${contactName} was removed from ${owner.name}'s circle.`;
+  const createdAt = new Date();
+  await NotificationModel.insertMany(
+    [...recipients].map((id) => ({
+      userId: new mongoose.Types.ObjectId(id),
+      kind: 'contact_removed' as const,
+      fromUserId: owner._id,
+      tripId: null,
+      text,
+      readAt: null,
+      createdAt,
+    })),
+  );
+}
+
+const RESPONSE_NOTICE: Record<ResponseKind, { kind: NotificationKind; text: (name: string) => string }> = {
+  on_my_way: { kind: 'on_the_way', text: (n) => `${n} is on the way.` },
+  checking: { kind: 'contact_checking', text: (n) => `${n} is checking on you.` },
+  reached: { kind: 'contact_reached', text: (n) => `${n} has reached you.` },
+};
+
+/** Tells the trip owner in the app how a contact responded. Once per (trip, contact, response). */
+export async function notifyContactResponse(
+  tripId: string,
+  contactId: string,
+  contactName: string,
+  response: ResponseKind,
+): Promise<void> {
+  const trip = await TripModel.findById(tripId).select('userId');
+  if (!trip) return;
+  const contact = new mongoose.Types.ObjectId(contactId);
+  const { kind, text } = RESPONSE_NOTICE[response];
+  await NotificationModel.updateOne(
+    { userId: trip.userId, kind, tripId: trip._id, contactId: contact },
+    {
+      $setOnInsert: {
+        userId: trip.userId,
+        kind,
+        tripId: trip._id,
+        contactId: contact,
+        // No account stands behind a contact, so the notice is "from" the owner's own trip.
+        fromUserId: trip.userId,
+        text: text(contactName),
+        readAt: null,
+        createdAt: new Date(),
+      },
+    },
+    { upsert: true },
+  );
+}
+
 export async function listNotifications(userId: string) {
   const items = await NotificationModel.find({ userId }).sort({ createdAt: -1 }).limit(30);
   return {
@@ -207,7 +272,7 @@ export async function listNotifications(userId: string) {
       kind: n.kind,
       text: n.text,
       fromUserId: String(n.fromUserId),
-      tripId: String(n.tripId),
+      tripId: n.tripId ? String(n.tripId) : null,
       createdAt: n.createdAt,
       read: Boolean(n.readAt),
     })),

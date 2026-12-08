@@ -1,6 +1,12 @@
 import { Router } from 'express';
 import { type AuthRequest, requireAuth } from './auth.middleware.js';
-import { loginSchema, refreshSchema, registerSchema, updateMeSchema } from './auth.schema.js';
+import {
+  loginSchema,
+  refreshSchema,
+  registerSchema,
+  updateMeSchema,
+  verifyPinSchema,
+} from './auth.schema.js';
 import * as authService from './auth.service.js';
 
 export const authRouter = Router();
@@ -31,6 +37,15 @@ authRouter.post('/refresh', async (req, res, next) => {
     const { refreshToken } = refreshSchema.parse(req.body);
     const result = await authService.refreshTokens(refreshToken);
     res.json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/verify-pin', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const { pin } = verifyPinSchema.parse(req.body);
+    res.json(await authService.verifyPin(req.userId!, pin));
   } catch (err) {
     next(err);
   }

@@ -1,9 +1,10 @@
 import request from 'supertest';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { registerAgents } from '../src/agents/index.js';
 import { createDefaultProviders, processDueAlerts, setAlertProviders } from '../src/alerts/alertWorker.js';
 import { AlertModel } from '../src/alerts/alerts.model.js';
 import { createApp } from '../src/app.js';
+import { stopAllDemoMovers } from '../src/modules/demo/demo.mover.js';
 import { setupTestDb } from './setup.js';
 
 setupTestDb();
@@ -11,6 +12,7 @@ setupTestDb();
 const app = createApp();
 
 beforeAll(() => registerAgents());
+afterAll(() => stopAllDemoMovers());
 
 async function studentToken(): Promise<string> {
   const res = await request(app).post('/demo/login').send({ persona: 'student' });
