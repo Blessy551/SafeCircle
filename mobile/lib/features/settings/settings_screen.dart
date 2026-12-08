@@ -21,6 +21,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _shakeEnabled = true;
   List<Map<String, dynamic>> _routes = [];
   bool _loadingRoutes = false;
+  String? _routesError;
+  bool _deletingRoutes = false;
 
   @override
   void initState() {
@@ -31,7 +33,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _loadRoutes() async {
-    setState(() => _loadingRoutes = true);
+    setState(() {
+      _loadingRoutes = true;
+      _routesError = null;
+    });
     try {
       final api = ref.read(apiClientProvider);
       final res = await api.request('GET', '/me/routes');
@@ -39,6 +44,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         setState(() => _routes = List<Map<String, dynamic>>.from(res['routes'] as List));
       }
     } catch (_) {
+      if (mounted) setState(() => _routesError = 'Could not load learned routes. Check your connection, then tap Retry.');
     } finally {
       if (mounted) setState(() => _loadingRoutes = false);
     }
@@ -101,9 +107,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _deleteRoutes() async {
-    final api = ref.read(apiClientProvider);
-    await api.request('DELETE', '/me/routes');
-    await _loadRoutes();
+    setState(() {
+      _deletingRoutes = true;
+      _routesError = null;
+    });
+    try {
+      await ref.read(apiClientProvider).request('DELETE', '/me/routes');
+      await _loadRoutes();
+    } catch (_) {
+      if (mounted) setState(() => _routesError = 'Could not delete learned routes. Please try again.');
+    } finally {
+      if (mounted) setState(() => _deletingRoutes = false);
+    }
   }
 
   @override
@@ -225,8 +240,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   Text('Learned routes', style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 8),
                   if (_loadingRoutes)
-                    const Text('Loading learned routes...')
-                  else if (_routes.isEmpty)
+                    const Row(
+                      children: [
+                        SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2.5, color: AppTokens.navy),
+                        ),
+                        SizedBox(width: 10),
+                        Text('Loading learned routes...'),
+                      ],
+                    )
+                  else if (_routesError != null) ...[
+                    Semantics(liveRegion: true, child: Text(_routesError!)),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _loadRoutes,
+                      icon: const Icon(LucideIcons.rotateCcw),
+                      label: const Text('Retry'),
+                    ),
+                  ] else if (_routes.isEmpty)
                     const Text('No learned routes yet.')
                   else
                     ..._routes.map((r) => ListTile(
@@ -235,9 +268,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         )),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
-                    onPressed: _routes.isEmpty ? null : _deleteRoutes,
-                    icon: const Icon(LucideIcons.trash2),
-                    label: const Text('Delete learned routes'),
+                    onPressed: _routes.isEmpty || _deletingRoutes ? null : _deleteRoutes,
+                    icon: _deletingRoutes
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2.5, color: AppTokens.navy),
+                          )
+                        : const Icon(LucideIcons.trash2),
+                    label: Text(_deletingRoutes ? 'Deleting...' : 'Delete learned routes'),
                   ),
                 ],
               ),

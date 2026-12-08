@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -57,6 +59,15 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
     }
   }
 
+  /// Phones dial straight away. A laptop has nothing to handle `tel:`, so it gets the number
+  /// to copy instead.
+  Future<void> _call(String name, String phone) async {
+    final isPhone = defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+    if (isPhone && await launchUrl(Uri(scheme: 'tel', path: phone))) return;
+    if (!mounted) return;
+    await showDialog<void>(context: context, builder: (_) => _PhoneNumberDialog(name: name, phone: phone));
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = _data;
@@ -71,7 +82,24 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
         child: data == null
             ? Center(
                 child: _error != null
-                    ? Padding(padding: const EdgeInsets.all(20), child: Text(_error!))
+                    ? Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_error!, textAlign: TextAlign.center),
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                setState(() => _error = null);
+                                _load();
+                              },
+                              icon: const Icon(LucideIcons.rotateCcw),
+                              label: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      )
                     : const CircularProgressIndicator(color: AppTokens.navy),
               )
             : ListView(
@@ -117,7 +145,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                         if (phone != null) ...[
                           const SizedBox(height: 14),
                           ElevatedButton.icon(
-                            onPressed: () => launchUrl(Uri.parse('tel:$phone')),
+                            onPressed: () => _call(name, phone),
                             icon: const Icon(LucideIcons.phone),
                             label: Text('Call $name'),
                           ),
@@ -199,6 +227,56 @@ class _TripMap extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PhoneNumberDialog extends StatefulWidget {
+  final String name;
+  final String phone;
+
+  const _PhoneNumberDialog({required this.name, required this.phone});
+
+  @override
+  State<_PhoneNumberDialog> createState() => _PhoneNumberDialogState();
+}
+
+class _PhoneNumberDialogState extends State<_PhoneNumberDialog> {
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.phone));
+    if (mounted) setState(() => _copied = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Call ${widget.name}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('This device cannot place calls. Dial this number from your phone.'),
+          const SizedBox(height: 12),
+          SelectableText(
+            widget.phone,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppTokens.ink),
+          ),
+          Semantics(
+            liveRegion: true,
+            child: Text(_copied ? 'Number copied.' : '', style: const TextStyle(color: AppTokens.inkMuted)),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+        ElevatedButton.icon(
+          onPressed: _copy,
+          icon: Icon(_copied ? LucideIcons.check : LucideIcons.copy),
+          label: Text(_copied ? 'Copied' : 'Copy number'),
+        ),
+      ],
     );
   }
 }

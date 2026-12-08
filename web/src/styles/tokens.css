@@ -201,10 +201,100 @@ a:focus-visible {
 }
 
 .sc-map-wrap {
+  position: relative;
   border-radius: var(--radius-card);
   overflow: hidden;
   box-shadow: var(--shadow-soft);
   height: 340px;
+  background-color: var(--mint);
+}
+
+.sc-map-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 28px; /* clears the map attribution line */
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.sc-map-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--line);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+
+.sc-map-btn--highlight {
+  background-color: var(--accent);
+}
+
+.sc-map-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sc-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  min-height: 52px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--navy);
+}
+
+.sc-error {
+  margin: 10px 0 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.sc-spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  animation: sc-spin 0.9s linear infinite;
+}
+
+@keyframes sc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-spinner {
+    animation-duration: 3s;
+  }
+}
+
+.sc-loading-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.sc-skeleton {
+  border-radius: 12px;
   background-color: var(--mint);
 }
 

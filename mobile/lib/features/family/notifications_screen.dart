@@ -13,12 +13,15 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  bool _loading = true;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final n = ref.read(notificationsProvider.notifier);
       await n.refresh();
+      if (mounted) setState(() => _loading = false);
       await n.markAllRead();
     });
   }
@@ -31,7 +34,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Notifications')),
       body: SafeArea(
-        child: items.isEmpty
+        child: items.isEmpty && _loading
+            ? const Center(child: CircularProgressIndicator(color: AppTokens.navy))
+            : items.isEmpty
             ? Padding(
                 padding: const EdgeInsets.all(20),
                 child: Text(

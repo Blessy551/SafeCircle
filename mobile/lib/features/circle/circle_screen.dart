@@ -7,6 +7,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/circle_widgets.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/pin_gate_dialog.dart';
 import 'contact_form.dart';
 
 class CircleScreen extends ConsumerStatefulWidget {
@@ -110,12 +111,28 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
     _toast(editing == null ? '${body['name']} added to your circle.' : 'Changes saved.');
   }
 
+  /// Removing someone needs the safe PIN, so a person holding the phone cannot quietly cut
+  /// the circle down.
   Future<void> _removeContact(Map<String, dynamic> contact) async {
+    final gate = await showPinGateDialog(
+      context,
+      title: 'Remove ${contact['name']}?',
+      message: 'Enter your safe PIN to remove ${contact['name']} from your circle.',
+      confirmLabel: 'Remove',
+      backLabel: 'Keep',
+    );
+    if (gate == null || !mounted) return;
     setState(() => _removingId = contact['_id'] as String);
     try {
-      await ref.read(apiClientProvider).request('DELETE', '/contacts/${contact['_id']}');
+      await ref.read(apiClientProvider).request('DELETE', '/contacts/${contact['_id']}', body: {'pin': gate.pin});
       if (_editing?['_id'] == contact['_id']) _editing = null;
-      await _loadContacts(_selectedCircleId!);
+      if (gate.duress) {
+        // The server keeps the contact for a duress PIN. Hide them here so the screen
+        // looks the same as a real removal.
+        setState(() => _contacts = _contacts.where((c) => c['_id'] != contact['_id']).toList());
+      } else {
+        await _loadContacts(_selectedCircleId!);
+      }
       _toast('${contact['name']} removed from your circle.');
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -231,7 +248,20 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: AppTheme.cardDecoration(color: AppTokens.accentSoft),
-                      child: Text(_error!, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_error!, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          if (_circles.isEmpty) ...[
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _loadCircles,
+                              icon: const Icon(LucideIcons.rotateCcw),
+                              label: const Text('Retry'),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
