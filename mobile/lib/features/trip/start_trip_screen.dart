@@ -11,7 +11,9 @@ import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/circle_widgets.dart';
+import '../../services/api/api_client.dart';
 import '../../services/foreground/foreground_service.dart';
+import '../settings/safe_pin_screen.dart';
 
 const _etaPresets = [15, 30, 45, 60];
 const _noteMax = 280;
@@ -295,34 +297,57 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     final fieldsOk = _formKey.currentState!.validate();
     if (!fieldsOk || _dest == null || _etaError != null || _circleError != null) return;
 
+    // A trip needs a safe PIN first. Demo accounts are exempt on the server.
+    final auth = ref.read(authProvider.notifier);
+    final hasPin = (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
+    if (!hasPin && !auth.isDemoUser && !await _openSafePinScreen()) return;
+
     setState(() => _starting = true);
     try {
-      final label = _labelCtrl.text.trim();
-      final note = _noteCtrl.text.trim();
-      final res = await ref.read(apiClientProvider).request('POST', '/trips', body: {
-        'circleId': _selectedCircleId,
-        if (_buddyId != null) 'buddyContactId': _buddyId,
-        if (_origin != null) 'origin': {'lat': _origin!.latitude, 'lng': _origin!.longitude},
-        'destination': {'lat': _dest!.latitude, 'lng': _dest!.longitude, 'label': label},
-        'expectedArrival': _arrival!.toUtc().toIso8601String(),
-        if (note.isNotEmpty) 'note': note,
-      });
-
-      final trip = res['trip'] as Map<String, dynamic>;
-      ref.read(activeTripProvider.notifier).state = {
-        ...trip,
-        'shareLinks': List<Map<String, dynamic>>.from(res['shareLinks'] as List),
-        'contacts': _contacts,
-      };
-
-      // GPS tracking starts in TripRuntime as soon as the trip is active.
-      await ForegroundTripService.start(label);
-      if (mounted) context.go('/live-trip');
+      try {
+        await _postTrip();
+      } on ApiException catch (e) {
+        if (e.code != 'PIN_REQUIRED') rethrow;
+        // The profile on this device was out of date: set the PIN, then try once more.
+        if (await _openSafePinScreen()) await _postTrip();
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _starting = false);
     }
+  }
+
+  /// Opens the safe PIN screen. True once a PIN was saved.
+  Future<bool> _openSafePinScreen() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const SafePinScreen()),
+    );
+    return saved == true && mounted;
+  }
+
+  Future<void> _postTrip() async {
+    final label = _labelCtrl.text.trim();
+    final note = _noteCtrl.text.trim();
+    final res = await ref.read(apiClientProvider).request('POST', '/trips', body: {
+      'circleId': _selectedCircleId,
+      if (_buddyId != null) 'buddyContactId': _buddyId,
+      if (_origin != null) 'origin': {'lat': _origin!.latitude, 'lng': _origin!.longitude},
+      'destination': {'lat': _dest!.latitude, 'lng': _dest!.longitude, 'label': label},
+      'expectedArrival': _arrival!.toUtc().toIso8601String(),
+      if (note.isNotEmpty) 'note': note,
+    });
+
+    final trip = res['trip'] as Map<String, dynamic>;
+    ref.read(activeTripProvider.notifier).state = {
+      ...trip,
+      'shareLinks': List<Map<String, dynamic>>.from(res['shareLinks'] as List),
+      'contacts': _contacts,
+    };
+
+    // GPS tracking starts in TripRuntime as soon as the trip is active.
+    await ForegroundTripService.start(label);
+    if (mounted) context.go('/live-trip');
   }
 
   @override

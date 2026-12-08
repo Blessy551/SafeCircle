@@ -111,6 +111,7 @@ describe('demo trip mover', () => {
       password: 'password123',
     });
     const token = reg.body.accessToken as string;
+    await request(app).put('/me').set(auth(token)).send({ safePin: '1357' });
     const circle = await request(app).post('/circles').set(auth(token)).send({ name: 'Family' });
     await request(app).post(`/circles/${circle.body.circle._id}/contacts`).set(auth(token)).send({
       name: 'Mom',

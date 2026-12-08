@@ -71,6 +71,13 @@ export async function startTrip(
   opts: { emergencySosId?: string } = {},
 ): Promise<{ trip: ITrip; shareLinks: CreatedShareLinkInfo[] }> {
   assertObjectId(input.circleId, 'circle');
+  // SOS must always work, so only a normal trip needs a safe PIN. Demo accounts are exempt.
+  if (!opts.emergencySosId) {
+    const owner = await UserModel.findById(userId).select('email safePinHash');
+    if (owner && !owner.safePinHash && !isDemoEmail(owner.email)) {
+      throw new AppError(409, 'PIN_REQUIRED', 'Set a safe PIN before starting a trip.');
+    }
+  }
   const circle = await CircleModel.findOne({ _id: input.circleId, ownerId: userId });
   if (!circle) {
     throw new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');

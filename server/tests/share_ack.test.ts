@@ -31,6 +31,8 @@ async function startTrip() {
     password: 'password123',
   });
   const token = reg.body.accessToken as string;
+  // Starting a trip needs a safe PIN.
+  await request(app).put('/me').set('Authorization', `Bearer ${token}`).send({ safePin: '1357' });
   const circle = await request(app).post('/circles').set(auth(token)).send({ name: 'Family' });
   const circleId = circle.body.circle._id as string;
   for (const [name, email, role] of [

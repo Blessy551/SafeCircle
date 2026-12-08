@@ -45,6 +45,8 @@ async function startTripFixture(opts: { pin?: string } = {}) {
     password: 'password123',
   });
   const token = reg.body.accessToken as string;
+  // Starting a trip needs a safe PIN.
+  await request(app).put('/me').set('Authorization', `Bearer ${token}`).send({ safePin: '1357' });
 
   const circleRes = await request(app)
     .post('/circles')
