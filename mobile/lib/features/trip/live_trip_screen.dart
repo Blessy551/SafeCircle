@@ -29,6 +29,26 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
   final _mapController = MapController();
   bool _mapReady = false;
 
+  /// True while the map keeps the user in view. A drag, pinch or scroll by the user turns it
+  /// off so live updates never snap the map back mid-pan. Recenter turns it on again.
+  bool _following = true;
+
+  void _zoomBy(double delta) {
+    if (!_mapReady) return;
+    final camera = _mapController.camera;
+    _mapController.move(camera.center, (camera.zoom + delta).clamp(_minZoom, _maxZoom));
+  }
+
+  void _recenter(LatLng target) {
+    if (!_mapReady) return;
+    setState(() => _following = true);
+    _mapController.move(target, _mapController.camera.zoom);
+  }
+
+  void _onUserMovedMap() {
+    if (_following) setState(() => _following = false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -105,14 +125,14 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     final live = socketState.tripId == trip?['_id'] ? socketState : const TripSocketState();
     ref.listen<TripSocketState>(tripSocketProvider, (prev, next) {
       final pos = next.position;
-      if (isDemo && pos != null && pos != prev?.position && _mapReady) {
+      if (isDemo && pos != null && pos != prev?.position && _mapReady && _following) {
         _mapController.move(pos, _mapController.camera.zoom);
       }
     });
     ref.listen<AsyncValue<GpsState>>(gpsStateProvider, (_, next) {
       if (isDemo) return;
       final pos = next.valueOrNull?.position;
-      if (pos != null && _mapReady) {
+      if (pos != null && _mapReady && _following) {
         _mapController.move(LatLng(pos.latitude, pos.longitude), _mapController.camera.zoom);
       }
     });
@@ -158,6 +178,11 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       me: myPos,
       path: path,
       onReady: () => _mapReady = true,
+      following: _following,
+      onUserMoved: _onUserMovedMap,
+      onZoomIn: () => _zoomBy(1),
+      onZoomOut: () => _zoomBy(-1),
+      onRecenter: () => _recenter(myPos ?? destLatLng),
     );
 
     final primary = <Widget>[
@@ -270,6 +295,11 @@ class _TripMap extends StatelessWidget {
   final LatLng? me;
   final List<LatLng> path;
   final VoidCallback onReady;
+  final bool following;
+  final VoidCallback onUserMoved;
+  final VoidCallback onZoomIn;
+  final VoidCallback onZoomOut;
+  final VoidCallback onRecenter;
   final bool framed;
 
   const _TripMap({
@@ -279,6 +309,11 @@ class _TripMap extends StatelessWidget {
     required this.me,
     required this.path,
     required this.onReady,
+    required this.following,
+    required this.onUserMoved,
+    required this.onZoomIn,
+    required this.onZoomOut,
+    required this.onRecenter,
     this.framed = true,
   });
 
@@ -289,6 +324,11 @@ class _TripMap extends StatelessWidget {
         me: me,
         path: path,
         onReady: onReady,
+        following: following,
+        onUserMoved: onUserMoved,
+        onZoomIn: onZoomIn,
+        onZoomOut: onZoomOut,
+        onRecenter: onRecenter,
         framed: framed,
       );
 
@@ -304,37 +344,143 @@ class _TripMap extends StatelessWidget {
               )
             : null,
         clipBehavior: framed ? Clip.antiAlias : Clip.none,
-        child: FlutterMap(
-          mapController: controller,
-          options: MapOptions(initialCenter: me ?? destination, initialZoom: 15, onMapReady: onReady),
+        child: Stack(
           children: [
-            TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
-            if (path.length > 1)
-              PolylineLayer(polylines: [Polyline(points: path, strokeWidth: 5, color: AppTokens.navy)]),
-            MarkerLayer(
-              markers: [
-                Marker(
-                  point: destination,
-                  width: 40,
-                  height: 40,
-                  child: const Icon(LucideIcons.flag, color: AppTokens.navy, size: 30),
+            Positioned.fill(
+              child: FlutterMap(
+                mapController: controller,
+                options: MapOptions(
+                  initialCenter: me ?? destination,
+                  initialZoom: 15,
+                  minZoom: _minZoom,
+                  maxZoom: _maxZoom,
+                  onMapReady: onReady,
+                  // Any drag, pinch or wheel zoom by the user stops auto-follow.
+                  onPositionChanged: (_, hasGesture) {
+                    if (hasGesture) onUserMoved();
+                  },
                 ),
-                if (me != null)
-                  Marker(
-                    point: me!,
-                    width: 30,
-                    height: 30,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppTokens.accent,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppTokens.navy, width: 4),
+                children: [
+                  TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
+                  if (path.length > 1)
+                    PolylineLayer(polylines: [Polyline(points: path, strokeWidth: 5, color: AppTokens.navy)]),
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: destination,
+                        width: 40,
+                        height: 40,
+                        child: const Icon(LucideIcons.flag, color: AppTokens.navy, size: 30),
                       ),
-                    ),
+                      if (me != null)
+                        Marker(
+                          point: me!,
+                          width: 30,
+                          height: 30,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: AppTokens.accent,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppTokens.navy, width: 4),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-              ],
+                ],
+              ),
+            ),
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: _MapControls(
+                following: following,
+                onZoomIn: onZoomIn,
+                onZoomOut: onZoomOut,
+                onRecenter: onRecenter,
+              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+const double _minZoom = 3;
+const double _maxZoom = 19;
+
+/// Zoom and recenter buttons over the map. Each has a written label, never an icon alone.
+class _MapControls extends StatelessWidget {
+  final bool following;
+  final VoidCallback onZoomIn;
+  final VoidCallback onZoomOut;
+  final VoidCallback onRecenter;
+
+  const _MapControls({
+    required this.following,
+    required this.onZoomIn,
+    required this.onZoomOut,
+    required this.onRecenter,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        _MapControlButton(icon: LucideIcons.plus, label: 'Zoom in', onPressed: onZoomIn),
+        const SizedBox(height: 8),
+        _MapControlButton(icon: LucideIcons.minus, label: 'Zoom out', onPressed: onZoomOut),
+        const SizedBox(height: 8),
+        _MapControlButton(
+          icon: LucideIcons.locateFixed,
+          label: following ? 'Following you' : 'Recenter',
+          highlighted: !following,
+          onPressed: onRecenter,
+        ),
+      ],
+    );
+  }
+}
+
+class _MapControlButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final bool highlighted;
+
+  const _MapControlButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.highlighted = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: highlighted ? AppTokens.accent : AppTokens.surface,
+      shape: const StadiumBorder(side: BorderSide(color: AppTokens.line, width: AppTokens.outlineWidth)),
+      elevation: 2,
+      shadowColor: AppTokens.shadow,
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20, color: AppTokens.ink),
+                const SizedBox(width: 6),
+                Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTokens.ink)),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -192,6 +192,24 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('phone: map has zoom and recenter buttons, and a drag stops auto-follow', (tester) async {
+    await _openApp(tester, _phone, withTrip: true);
+    await _visit(tester, '/live-trip');
+    expect(find.text('Zoom in'), findsOneWidget);
+    expect(find.text('Zoom out'), findsOneWidget);
+    expect(find.text('Following you'), findsOneWidget);
+
+    final map = find.bySemanticsLabel(RegExp('Live trip map'));
+    await tester.drag(map, const Offset(0, -150));
+    await _settle(tester);
+    expect(find.text('Recenter'), findsOneWidget);
+
+    await tester.tap(find.text('Recenter'));
+    await _settle(tester);
+    expect(find.text('Following you'), findsOneWidget);
+    await _close(tester);
+  });
+
   testWidgets('phone: every tap target is at least 48 x 48', (tester) async {
     await _openApp(tester, _phone);
     for (final page in _pages) {

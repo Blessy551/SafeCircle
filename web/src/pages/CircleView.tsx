@@ -8,15 +8,20 @@ import {
   TileLayer,
   Tooltip,
   useMap,
+  useMapEvents,
 } from 'react-leaflet';
+import type { Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  LocateFixed,
   Lock,
   MapPin,
+  Minus,
   Navigation,
+  Plus,
   RefreshCw,
   Shield,
 } from 'lucide-react';
@@ -67,11 +72,18 @@ function formatRelativeTime(iso: string): string {
   return hrs === 1 ? '1 hour ago' : `${hrs} hours ago`;
 }
 
-function RecenterMap({ lat, lng }: { lat: number; lng: number }) {
+/** Keeps the map on the latest position, but only while the viewer has not panned away. */
+function FollowMap({ lat, lng, following }: { lat: number; lng: number; following: boolean }) {
   const map = useMap();
   useEffect(() => {
-    map.setView([lat, lng], map.getZoom());
-  }, [lat, lng, map]);
+    if (following) map.setView([lat, lng], map.getZoom());
+  }, [lat, lng, following, map]);
+  return null;
+}
+
+/** A drag by the viewer stops auto-follow so live updates never snap the map back mid-pan. */
+function StopFollowOnDrag({ onDrag }: { onDrag: () => void }) {
+  useMapEvents({ dragstart: onDrag });
   return null;
 }
 
@@ -80,10 +92,16 @@ export function CircleView() {
   const [pin, setPin] = useState('');
   const [submittedPin, setSubmittedPin] = useState('');
   const [screen, setScreen] = useState<ScreenState>({ kind: 'loading' });
+  // True while a user-started load (PIN unlock or Try again) is in flight.
+  const [requestPending, setRequestPending] = useState(false);
   const [ackSending, setAckSending] = useState(false);
   const [ackConfirmed, setAckConfirmed] = useState(false);
+  const [ackError, setAckError] = useState<string | null>(null);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [map, setMap] = useState<LeafletMap | null>(null);
+  const [following, setFollowing] = useState(true);
   const socketRef = useRef<Socket | null>(null);
+  const stopFollowing = useCallback(() => setFollowing(false), []);
 
   const fetchShareView = useCallback(
     async (pinValue: string) => {
@@ -128,8 +146,9 @@ export function CircleView() {
   );
 
   useEffect(() => {
-    void fetchShareView(submittedPin);
-  }, [fetchShareView, submittedPin]);
+    // The first load runs here. Later PIN changes are loaded by handlePinSubmit.
+    void fetchShareView('');
+  }, [fetchShareView]);
 
   // Socket.IO live updates + 10s polling fallback
   useEffect(() => {
@@ -227,13 +246,29 @@ export function CircleView() {
     return () => clearInterval(id);
   }, [screen.kind, socketConnected, fetchShareView, submittedPin]);
 
-  async function handlePinSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmittedPin(pin.trim());
+  async function runUserLoad(pinValue: string) {
+    setRequestPending(true);
+    try {
+      await fetchShareView(pinValue);
+    } finally {
+      setRequestPending(false);
+    }
   }
 
-  async function handleResponderAck() {
+  async function handlePinSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (requestPending) return;
+    const value = pin.trim();
+    // The effect on submittedPin loads the trip after this; it also keeps sockets and
+    // polling on the right PIN. Re-sending the same PIN needs an explicit load.
+    setSubmittedPin(value);
+    await runUserLoad(value);
+  }
+
+  async function handleOnMyWay() {
+    if (ackSending) return;
     setAckSending(true);
+    setAckError(null);
     try {
       const headers: Record<string, string> = {};
       if (submittedPin) headers['x-share-pin'] = submittedPin;
@@ -244,7 +279,16 @@ export function CircleView() {
       if (res.ok) {
         setAckConfirmed(true);
         await fetchShareView(submittedPin);
+        return;
       }
+      const body = (await res.json().catch(() => null)) as
+        | { error?: { message?: string } }
+        | null;
+      setAckError(
+        body?.error?.message ?? 'Could not send your update. Please try again.',
+      );
+    } catch {
+      setAckError('Could not reach SafeCircle. Check your internet connection and try again.');
     } finally {
       setAckSending(false);
     }
@@ -275,9 +319,17 @@ export function CircleView() {
 
       <main className="sc-main">
         {screen.kind === 'loading' && (
-          <section className="sc-card" aria-live="polite">
-            <p>Loading trip details...</p>
-          </section>
+          <div aria-busy="true" aria-live="polite">
+            <section className="sc-card">
+              <p className="sc-loading-line">
+                <span className="sc-spinner" aria-hidden="true" />
+                Loading trip details...
+              </p>
+              <div className="sc-skeleton" style={{ width: '60%', height: 22, marginTop: 12 }} />
+              <div className="sc-skeleton" style={{ width: '85%', height: 16, marginTop: 10 }} />
+            </section>
+            <div className="sc-skeleton sc-map-wrap" style={{ marginTop: 16 }} />
+          </div>
         )}
 
         {screen.kind === 'pin' && (
@@ -306,8 +358,14 @@ export function CircleView() {
                   required
                 />
               </div>
-              <button type="submit" className="sc-btn" disabled={screen.locked || !pin.trim()}>
-                Unlock trip view
+              <button
+                type="submit"
+                className="sc-btn"
+                disabled={screen.locked || !pin.trim() || requestPending}
+                aria-busy={requestPending}
+              >
+                {requestPending && <span className="sc-spinner" aria-hidden="true" />}
+                {requestPending ? 'Checking PIN...' : 'Unlock trip view'}
               </button>
             </form>
           </section>
@@ -330,10 +388,16 @@ export function CircleView() {
             <button
               type="button"
               className="sc-btn"
-              onClick={() => void fetchShareView(submittedPin)}
+              onClick={() => void runUserLoad(submittedPin)}
+              disabled={requestPending}
+              aria-busy={requestPending}
             >
-              <RefreshCw size={20} aria-hidden="true" />
-              Try again
+              {requestPending ? (
+                <span className="sc-spinner" aria-hidden="true" />
+              ) : (
+                <RefreshCw size={20} aria-hidden="true" />
+              )}
+              {requestPending ? 'Trying again...' : 'Try again'}
             </button>
           </section>
         )}
@@ -400,13 +464,16 @@ export function CircleView() {
                     <MapContainer
                       center={[centerLat, centerLng]}
                       zoom={15}
+                      zoomControl={false}
+                      ref={setMap}
                       style={{ width: '100%', height: '100%' }}
                     >
                       <TileLayer
                         attribution="&copy; OpenStreetMap contributors"
                         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                       />
-                      <RecenterMap lat={centerLat} lng={centerLng} />
+                      <FollowMap lat={centerLat} lng={centerLng} following={following} />
+                      <StopFollowOnDrag onDrag={stopFollowing} />
                       {polylinePositions.length > 1 && (
                         <Polyline
                           positions={polylinePositions}
@@ -468,6 +535,40 @@ export function CircleView() {
                     </MapContainer>
                   );
                 })()}
+                <div className="sc-map-controls">
+                  <button
+                    type="button"
+                    className="sc-map-btn"
+                    onClick={() => map?.zoomIn()}
+                    disabled={!map}
+                  >
+                    <Plus size={18} aria-hidden="true" />
+                    Zoom in
+                  </button>
+                  <button
+                    type="button"
+                    className="sc-map-btn"
+                    onClick={() => map?.zoomOut()}
+                    disabled={!map}
+                  >
+                    <Minus size={18} aria-hidden="true" />
+                    Zoom out
+                  </button>
+                  <button
+                    type="button"
+                    className={`sc-map-btn ${following ? '' : 'sc-map-btn--highlight'}`}
+                    onClick={() => {
+                      const loc = screen.data.lastLocation ?? screen.data.trip.destination;
+                      setFollowing(true);
+                      map?.setView([loc.lat, loc.lng], map.getZoom());
+                    }}
+                    disabled={!map}
+                    aria-pressed={following}
+                  >
+                    <LocateFixed size={18} aria-hidden="true" />
+                    {following ? 'Following' : 'Recenter'}
+                  </button>
+                </div>
               </div>
               <p className="sc-muted" style={{ fontSize: 14, marginTop: 8 }}>
                 {screen.data.lastLocation
@@ -476,24 +577,39 @@ export function CircleView() {
               </p>
             </section>
 
-            {screen.data.role === 'responder' && (
-              <section className="sc-card">
-                <button
-                  type="button"
-                  className="sc-btn sc-btn--safe"
-                  style={{ width: '100%' }}
-                  onClick={handleResponderAck}
-                  disabled={ackSending}
-                >
-                  <Navigation size={20} aria-hidden="true" />
-                  {ackSending
-                    ? 'Sending confirmation...'
-                    : ackConfirmed
-                      ? 'Confirmed: I am on my way'
-                      : 'I am on my way'}
-                </button>
-              </section>
-            )}
+            {/* Watchers (parents) and responders can both say they are on the way. */}
+            <section className="sc-card" aria-live="polite">
+              {ackConfirmed ||
+              screen.data.acks.some((a) => a.contactName === screen.data.contactName) ? (
+                <p className="sc-done">
+                  <CheckCircle2 size={22} aria-hidden="true" />
+                  On the way
+                </p>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="sc-btn sc-btn--safe"
+                    style={{ width: '100%' }}
+                    onClick={() => void handleOnMyWay()}
+                    disabled={ackSending}
+                    aria-busy={ackSending}
+                  >
+                    {ackSending ? (
+                      <span className="sc-spinner" aria-hidden="true" />
+                    ) : (
+                      <Navigation size={20} aria-hidden="true" />
+                    )}
+                    {ackSending ? 'Sending...' : 'I am on my way'}
+                  </button>
+                  {ackError && (
+                    <p className="sc-error" role="alert">
+                      {ackError}
+                    </p>
+                  )}
+                </>
+              )}
+            </section>
 
             {screen.data.acks.length > 0 && (
               <section className="sc-card sc-card--safe" aria-live="polite">

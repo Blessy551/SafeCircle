@@ -379,7 +379,20 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
           : const Icon(LucideIcons.navigation),
       label: Text(_starting ? 'Starting trip...' : s.startTrip),
     );
-    final error = _error == null ? null : _ErrorNotice(text: _error!);
+    final error = _error == null
+        ? null
+        : _ErrorNotice(
+            text: _error!,
+            onRetry: _circles.isEmpty
+                ? () {
+                    setState(() {
+                      _loading = true;
+                      _error = null;
+                    });
+                    _init();
+                  }
+                : null,
+          );
     const gap = SizedBox(height: 14);
 
     final Widget body;
@@ -866,8 +879,9 @@ class _FieldError extends StatelessWidget {
 
 class _ErrorNotice extends StatelessWidget {
   final String text;
+  final VoidCallback? onRetry;
 
-  const _ErrorNotice({required this.text});
+  const _ErrorNotice({required this.text, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -876,11 +890,20 @@ class _ErrorNotice extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: AppTheme.cardDecoration(color: AppTokens.accentSoft),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(LucideIcons.circleAlert, color: AppTokens.ink),
-            const SizedBox(width: 10),
-            Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, color: AppTokens.ink))),
+            Row(
+              children: [
+                const Icon(LucideIcons.circleAlert, color: AppTokens.ink),
+                const SizedBox(width: 10),
+                Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, color: AppTokens.ink))),
+              ],
+            ),
+            if (onRetry != null) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(onPressed: onRetry, icon: const Icon(LucideIcons.rotateCcw), label: const Text('Retry')),
+            ],
           ],
         ),
       ),

@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/pin_gate_dialog.dart';
 import '../../services/haptics/haptics.dart';
 import '../../services/sos/sos_sender.dart';
 
@@ -23,7 +24,12 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   bool _cancelled = false;
   bool _sending = false;
   SosResult? _result;
-  final _pinCtrl = TextEditingController();
+
+  /// While the PIN dialog is open the countdown pauses, but only up to this long, so nobody
+  /// can stall an SOS by leaving the dialog open.
+  static const _pinEntryLimit = Duration(seconds: 30);
+  Timer? _pinEntryTimer;
+  bool _pinDialogOpen = false;
 
   @override
   void initState() {
@@ -31,8 +37,9 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     _startCountdown();
   }
 
-  void _startCountdown() {
-    Haptics.vibrate(400);
+  void _startCountdown({bool resume = false}) {
+    if (!resume) Haptics.vibrate(400);
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       if (_secondsLeft <= 1) {
@@ -75,48 +82,57 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     }
   }
 
+  bool get _hasSafePin => (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
+
+  /// Cancelling needs the safe PIN, checked by the server. A user who never set one can still
+  /// cancel, since there is nothing to check against.
   Future<void> _handleCancel() async {
-    final duressPin = ref.read(duressPinProvider);
-    if (duressPin != null && duressPin.isNotEmpty) {
-      final entered = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Enter PIN to cancel'),
-          content: TextField(
-            controller: _pinCtrl,
-            obscureText: true,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'PIN'),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Back')),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, _pinCtrl.text.trim()),
-              child: const Text('Confirm cancel'),
-            ),
-          ],
-        ),
-      );
-      if (entered == null) return;
+    if (_sending || _sent || _pinDialogOpen) return;
+    if (!_hasSafePin) {
       _timer?.cancel();
-      if (entered == duressPin) {
-        // Duress PIN: show cancelled on screen, silently send SOS
-        await _dispatchSos(triggeredBy: 'quiet', silentUi: true);
-      }
-      if (mounted) {
-        setState(() => _cancelled = true);
-      }
+      if (mounted) context.pop();
       return;
     }
 
     _timer?.cancel();
-    if (mounted) context.pop();
+    _pinDialogOpen = true;
+    _pinEntryTimer = Timer(_pinEntryLimit, () {
+      if (!mounted || !_pinDialogOpen) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      _dispatchSos(triggeredBy: 'button');
+    });
+    final result = await showPinGateDialog(
+      context,
+      title: 'Enter your PIN to cancel SOS',
+      message: 'Your SOS sends unless you enter your safe PIN.',
+      confirmLabel: 'Cancel SOS',
+      backLabel: 'Keep SOS',
+    );
+    _pinDialogOpen = false;
+    _pinEntryTimer?.cancel();
+    if (!mounted || _sending || _sent) return;
+
+    if (result == null) {
+      _startCountdown(resume: true);
+      return;
+    }
+    if (result.duress) {
+      // Duress PIN: the screen says cancelled while the SOS goes out quietly.
+      await _dispatchSos(triggeredBy: 'quiet', silentUi: true);
+    }
+    if (mounted) setState(() => _cancelled = true);
+  }
+
+  void _blockBack() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Enter your PIN to cancel SOS')));
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    _pinCtrl.dispose();
+    _pinEntryTimer?.cancel();
     super.dispose();
   }
 
@@ -124,75 +140,90 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('SOS')),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: _cancelled
-              ? Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: AppTheme.cardDecoration(color: AppTokens.mintDeep),
-                      child: const Text(
-                        'SOS cancelled.',
-                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppTokens.navy),
+    // Back does nothing while the countdown runs or the SOS is going out.
+    return PopScope(
+      canPop: _sent || _cancelled,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _blockBack();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('SOS')),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: _cancelled
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: AppTheme.cardDecoration(color: AppTokens.mintDeep),
+                        child: const Text(
+                          'SOS cancelled.',
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppTokens.navy),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => context.pop(),
-                      child: const Text('Done'),
-                    ),
-                  ],
-                )
-              : _sent
-                  ? _SosResultView(result: _result!, onBack: () => context.pop())
-                  : Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Semantics(
-                          liveRegion: true,
-                          child: Container(
-                            padding: const EdgeInsets.all(28),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppTokens.sosRed,
-                              border: Border.all(color: AppTokens.ink, width: 3),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '$_secondsLeft',
-                              style: const TextStyle(
-                                fontSize: 56,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () => context.pop(),
+                        child: const Text('Done'),
+                      ),
+                    ],
+                  )
+                : _sent
+                    ? _SosResultView(result: _result!, onBack: () => context.pop())
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Semantics(
+                            liveRegion: true,
+                            child: Container(
+                              padding: const EdgeInsets.all(28),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppTokens.sosRed,
+                                border: Border.all(color: AppTokens.ink, width: 3),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                '$_secondsLeft',
+                                style: const TextStyle(
+                                  fontSize: 56,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          _sending ? 'Sending now...' : 'Sending SOS to your circle...',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 32),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            minimumSize: const Size.fromHeight(64),
-                            backgroundColor: AppTokens.accent,
+                          const SizedBox(height: 24),
+                          Text(
+                            _sending ? 'Sending now...' : 'Sending SOS to your circle...',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                           ),
-                          onPressed: _handleCancel,
-                          icon: const Icon(LucideIcons.x),
-                          label: Text(s.cancel, style: const TextStyle(fontSize: 22)),
-                        ),
-                      ],
-                    ),
+                          const SizedBox(height: 32),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(64),
+                              backgroundColor: AppTokens.accent,
+                            ),
+                            onPressed: _sending ? null : _handleCancel,
+                            icon: const Icon(LucideIcons.x),
+                            label: Text(s.cancel, style: const TextStyle(fontSize: 22)),
+                          ),
+                          if (_hasSafePin) ...[
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Enter your PIN to cancel SOS',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ],
+                      ),
+          ),
         ),
       ),
     );

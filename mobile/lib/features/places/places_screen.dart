@@ -122,13 +122,20 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
     }
   }
 
-  Future<void> _navigateTo(double lat, double lng, String name) async {
-    final uri = Uri.parse('geo:$lat,$lng?q=$lat,$lng(${Uri.encodeComponent(name)})');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    } else {
-      final webUri = Uri.parse('https://www.openstreetmap.org/directions?to=$lat,$lng');
-      await launchUrl(webUri, mode: LaunchMode.externalApplication);
+  /// Opens walking directions in Google Maps. On phones the link opens the Maps app; on a
+  /// laptop it opens a route in the browser. A `geo:` link is not used because browsers
+  /// report it as launchable and then do nothing.
+  Future<void> _navigateTo(double lat, double lng) async {
+    final uri = Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'destination': '$lat,$lng',
+      'travelmode': 'walking',
+    });
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open directions. Check that a browser or maps app is installed.')),
+      );
     }
   }
 
@@ -284,6 +291,8 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
   Widget _placeCard(Map<String, dynamic> p, AppStrings s, bool highContrast) {
     final hoursText = p['hoursListed'] == true ? (p['openingHours'] as String) : s.hoursNotListed;
     final dist = p['distanceMeters'] as int? ?? 0;
+    final lat = (p['lat'] as num?)?.toDouble();
+    final lng = (p['lng'] as num?)?.toDouble();
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: AppTheme.cardDecoration(highContrast: highContrast),
@@ -295,11 +304,8 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
           Text('Distance: $dist m | $hoursText'),
           const SizedBox(height: 10),
           ElevatedButton.icon(
-            onPressed: () => _navigateTo(
-              (p['lat'] as num).toDouble(),
-              (p['lng'] as num).toDouble(),
-              p['name'] as String,
-            ),
+            // No coordinates means no route, so the button is disabled rather than broken.
+            onPressed: lat != null && lng != null ? () => _navigateTo(lat, lng) : null,
             icon: const Icon(LucideIcons.navigation),
             label: Text(s.navigate),
           ),
