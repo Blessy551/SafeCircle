@@ -4,6 +4,8 @@ A safety companion for students. Start a trip, share it live with the people you
 
 SafeCircle runs as a **website** (Flutter web) with a lightweight **circle view** that your trusted people open from an alert link. No install and no account are needed on their side.
 
+**Live app: https://safecircle-app.duckdns.org/**
+
 ## Features
 
 - **Live trip sharing** on OpenStreetMap. Your circle follows you in real time.
@@ -23,6 +25,36 @@ SafeCircle runs as a **website** (Flutter web) with a lightweight **circle view*
 
 SafeCircle is for personal safety between a student and the people they choose. It has no admin, warden or hostel features, by design.
 
+## Try it live
+
+Open **https://safecircle-app.duckdns.org/** in a browser. It works on a phone or a laptop, and it needs location permission.
+
+| Address | What it is |
+| --- | --- |
+| https://safecircle-app.duckdns.org/ | The student app |
+| `https://safecircle-app.duckdns.org/circle/t/<token>` | The circle view. Watchers get this link in an alert, so there is nothing to open by hand |
+| https://safecircle-app.duckdns.org/api/health | API health check |
+
+### Demo logins
+
+The login screen has a **Try a demo** card with four people, signed in with one tap:
+
+| Person | Role |
+| --- | --- |
+| Ananya Rao | Student. Starts trips and presses SOS |
+| Meera Rao | Parent. Follows Ananya through her circle |
+| Rohan Rao | Brother. In the "Rao family" group (invite code `RAOFAM`) |
+| Kiran Shah | Friend. Watches through a share link only, no account |
+
+Open **Test scenarios** on the home screen to run a situation on Ananya's trip: normal trip, check-in due, missed check-in, off route, SOS, duress PIN, arrived safe, or reset. The demo accounts are shared by every visitor, so their alerts are only logged and never really sent.
+
+### Trying it with your own account
+
+1. Create an account and add a trusted contact.
+2. Start a trip with an ETA a few minutes away. The site is served over HTTPS, so the browser can share your real location.
+3. On a laptop, you can fake movement in Chrome DevTools under **Sensors**.
+4. Let the ETA pass without answering to see the check-in and escalation flow, or press SOS.
+
 ## Architecture
 
 | Part | Folder | Stack |
@@ -40,23 +72,48 @@ How the server stays reliable:
 - **Trip state machine** with atomic transitions: `active`, `checkin_due`, `alert`, `sos`, `arrived`, `cancelled`, `expired`.
 - **Idempotent writes.** SOS, check-in answers and location points can be safely resent.
 
-## Prerequisites
+## Limits of a website
+
+- A browser can't track location while the screen is locked or the tab is in the background. The page asks the browser to keep the screen on while a trip is active, and it re-syncs when you come back to it.
+- If the page goes quiet, the server still escalates on its own and your circle sees your last known location.
+- Shake-to-SOS needs motion sensors. On iPhone, Safari asks for motion permission once, after a tap in Settings.
+- Vibration is not available on iOS Safari. An alert tone is played instead.
+- The fake call's voice uses the browser's built-in speech. It needs the sound on, and on iOS the phone must not be on silent.
+
+## Deployment
+
+The live site runs on one AWS EC2 instance with Docker Compose: MongoDB, the API, and Caddy, which gets the HTTPS certificate from Let's Encrypt. Everything is on one domain:
+
+| Path | Serves |
+| --- | --- |
+| `/` | Student app (Flutter web) |
+| `/api/*` | API |
+| `/socket.io/*` | Live trip updates |
+| `/circle/*` | Circle view |
+
+The setup and redeploy steps are in [`infra/DEPLOY.md`](infra/DEPLOY.md).
+
+## Local development
+
+You only need this to work on the code. To use SafeCircle, open the [live app](https://safecircle-app.duckdns.org/).
+
+### Prerequisites
 
 - Node.js 20 or newer
 - Docker (for MongoDB)
 - Flutter SDK (stable) with Chrome
 
-## Run it locally
+### Run it locally
 
 You need three terminals: the server, the website and, optionally, the circle view.
 
-### 1. Database
+#### 1. Database
 
 ```bash
 docker compose up -d
 ```
 
-### 2. Environment
+#### 2. Environment
 
 ```bash
 cp .env.example .env     # on Windows: copy .env.example .env
@@ -64,7 +121,7 @@ cp .env.example .env     # on Windows: copy .env.example .env
 
 Set `JWT_SECRET` and `JWT_REFRESH_SECRET` to long random values. Leave `ALERT_PROVIDER=console` for local work, and alerts print in the server terminal instead of being sent.
 
-### 3. Server
+#### 3. Server
 
 ```bash
 cd server
@@ -74,7 +131,7 @@ npm run dev
 
 The API is at http://localhost:4000.
 
-### 4. Website (the student app)
+#### 4. Website (the student app)
 
 The first time only, generate the web platform files:
 
@@ -92,7 +149,7 @@ flutter run -d chrome --release --web-port 5174 --dart-define=SAFECIRCLE_API_URL
 
 If you leave out `SAFECIRCLE_API_URL`, the website uses `http://localhost:4000`. Use `--release`: a debug build is several times slower and makes the app feel laggy.
 
-### 5. Circle view (optional)
+#### 5. Circle view (optional)
 
 This is the page your watchers open from an alert link.
 
@@ -104,28 +161,11 @@ npm run dev
 
 It runs at http://localhost:5173. Alert links look like `WEB_BASE_URL/t/<token>`, and in local development you can copy them from the server terminal.
 
-### Trying it out with demo logins
+#### Demo logins and a fake location
 
-The login screen has a **Try a demo** card with four people, signed in with one tap:
+The same **Try a demo** card and **Test scenarios** work locally. Demo logins are on by default in development (`DEMO_ENABLED=true`), and alerts print in the server terminal. Geolocation works on `localhost`. Anywhere else it needs HTTPS. Share links are printed in the server terminal, so you can open them to watch a trip in the circle view.
 
-| Person | Role |
-| --- | --- |
-| Ananya Rao | Student. Starts trips and presses SOS |
-| Meera Rao | Parent. Follows Ananya through her circle |
-| Rohan Rao | Brother. In the "Rao family" group (invite code `RAOFAM`) |
-| Kiran Shah | Friend. Watches through a share link only, no account |
-
-Open **Test scenarios** on the home screen to run a situation on Ananya's trip: normal trip, check-in due, missed check-in, off route, SOS, duress PIN, arrived safe, or reset. Alerts print in the server terminal. Demo logins are on by default in development (`DEMO_ENABLED=true`) and are never served when `NODE_ENV=production`.
-
-### Trying it out by hand
-
-1. Open the website, create an account, and add a trusted contact.
-2. Start a trip with an ETA a few minutes away.
-3. To fake movement, open Chrome DevTools, go to **Sensors**, and set a location. Geolocation works on `localhost`. Anywhere else it needs HTTPS.
-4. Open the share link from the server terminal to watch the trip live in the circle view.
-5. Let the ETA pass without answering to see the check-in and escalation flow, or press SOS.
-
-## Tests
+### Tests
 
 ```bash
 cd server && npm test        # API, agents, timers, alerts, family, demo
@@ -135,7 +175,7 @@ node scripts/check-repo.mjs  # no emoji, no admin, warden or hostel roles
 
 The server tests run against an in-memory MongoDB and cover trip transitions, check-in and SOS idempotency, emergency SOS without a trip, family notifications, timers, alerts, share-link PIN lockout and CORS. The database's unique indexes are built before the first request, so duplicate alerts cannot slip in on a fresh database.
 
-## Configuration
+### Configuration
 
 All server settings are environment variables. See `.env.example`.
 
@@ -151,32 +191,9 @@ All server settings are environment variables. See `.env.example`.
 | `AWS_REGION`, `SES_FROM`, `SNS_SENDER_ID` | Used when `ALERT_PROVIDER=aws` |
 | `LLM_ENABLED`, `GEMINI_API_KEY` | Optional message wording. Off by default |
 | `OVERPASS_URL` | OpenStreetMap Overpass endpoint for nearby safe places. Backup servers are tried at the same time |
-| `DEMO_ENABLED` | `true` (default) turns on demo logins and test scenarios. Ignored when `NODE_ENV=production` |
+| `DEMO_ENABLED` | Turns on demo logins and test scenarios. Defaults to `true` in development and `false` when `NODE_ENV=production`, unless set |
 
 In development, any `http://localhost:<port>` or `http://127.0.0.1:<port>` origin is allowed by CORS. In production only `WEB_BASE_URL` and `CORS_ORIGINS` are.
-
-## Deploy
-
-1. **Database.** Create a MongoDB Atlas free cluster, allow the server's IP, and set `MONGO_URI`.
-2. **Server.** Build and run `server/` with `server/Dockerfile` (port `4000`) on Render or a single EC2 instance. Set `NODE_ENV=production`, `APP_BASE_URL`, `WEB_BASE_URL`, `CORS_ORIGINS`, `JWT_SECRET` and `JWT_REFRESH_SECRET`.
-3. **Alerts.**
-   - Before SES is verified, keep `ALERT_PROVIDER=console`.
-   - For real email and SMS, set `ALERT_PROVIDER=aws` plus `AWS_REGION`, `SES_FROM` and `SNS_SENDER_ID`. In SES sandbox mode, verify both the sender and every recipient.
-4. **Website.** Build it pointing at your API, then serve `mobile/build/web` over HTTPS (Netlify, Vercel, Firebase Hosting, S3 and CloudFront, or Nginx):
-   ```bash
-   cd mobile
-   flutter build web --release --dart-define=SAFECIRCLE_API_URL=https://<your-api>
-   ```
-   HTTPS is required, because browsers only allow location access on secure origins. Add the site's origin to `CORS_ORIGINS` on the server.
-5. **Circle view.** Run `npm run build` in `web/` and serve `web/dist` over HTTPS. Set `WEB_BASE_URL` to its address, since alert links are built from it.
-
-## Limits of a website
-
-- A browser can't track location while the screen is locked or the tab is in the background. The page asks the browser to keep the screen on while a trip is active, and it re-syncs when you come back to it.
-- If the page goes quiet, the server still escalates on its own and your circle sees your last known location.
-- Shake-to-SOS needs motion sensors. On iPhone, Safari asks for motion permission once, after a tap in Settings.
-- Vibration is not available on iOS Safari. An alert tone is played instead.
-- The fake call's voice uses the browser's built-in speech. It needs the sound on, and on iOS the phone must not be on silent.
 
 ## Project docs
 

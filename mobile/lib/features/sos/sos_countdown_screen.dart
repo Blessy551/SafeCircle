@@ -254,7 +254,7 @@ class _SosResultView extends ConsumerWidget {
         bg = AppTokens.accentSoft;
         fg = AppTokens.ink;
       case SosOutcome.noContacts:
-        headline = 'Nobody is in your circle yet, so this SOS could not reach anyone. Call 112 now.';
+        headline = 'Nobody is in your circle or family yet, so this SOS could not reach anyone. Call 112 now.';
         bg = AppTokens.accentSoft;
         fg = AppTokens.ink;
     }

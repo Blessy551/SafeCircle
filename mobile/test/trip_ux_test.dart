@@ -165,4 +165,22 @@ void main() {
     await _host(tester, SosButton(pulse: true, onPressed: () {}));
     expect(tester.hasRunningAnimations, isFalse);
   });
+
+  test('familyNames lists everyone else in the family once', () {
+    final groups = [
+      {
+        'members': [
+          {'userId': 'a', 'name': 'Akhila', 'isYou': false},
+          {'userId': 'me', 'name': 'Blessy', 'isYou': true},
+        ],
+      },
+      {
+        'members': [
+          {'userId': 'a', 'name': 'Akhila', 'isYou': false},
+          {'userId': 's', 'name': 'Shritan', 'isYou': false},
+        ],
+      },
+    ];
+    expect(familyNames(groups), ['Akhila', 'Shritan']);
+  });
 }
