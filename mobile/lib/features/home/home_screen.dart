@@ -279,9 +279,9 @@ class _FamilySection extends StatelessWidget {
           children: [
             const Expanded(child: SectionTitle('Family')),
             TextButton(
-              onPressed: () => context.push('/activity'),
+              onPressed: () => context.go('/following'),
               child: const Text(
-                'Trip activity',
+                'Following',
                 style: TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w800, fontSize: 16),
               ),
             ),

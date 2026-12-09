@@ -36,9 +36,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         title: const Text('Notifications'),
         actions: [
           TextButton.icon(
-            onPressed: () => context.push('/activity'),
+            onPressed: () => context.go('/following'),
             icon: const Icon(LucideIcons.route),
-            label: const Text('Trip activity'),
+            label: const Text('Following'),
           ),
         ],
       ),

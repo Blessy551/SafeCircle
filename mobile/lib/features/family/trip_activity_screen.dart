@@ -1,13 +1,18 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../core/config/app_config.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Trips of everyone who shares with you: who is out right now, and what happened on each trip
-/// (started, SOS, missed check-in, who responded, how it ended).
+/// The "Following" tab: everyone who shares their trips with you. Who is out right now (on one
+/// map and as cards), and what happened on each trip (started, SOS, missed check-in, who
+/// responded, how it ended). Lives in the app shell, so the shell supplies the header.
 class TripActivityScreen extends ConsumerStatefulWidget {
   const TripActivityScreen({super.key});
 
@@ -21,7 +26,10 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 8), (_) => ref.invalidate(tripActivityProvider));
+    _timer = Timer.periodic(const Duration(seconds: 8), (_) {
+      ref.invalidate(tripActivityProvider);
+      ref.invalidate(familyStatusProvider);
+    });
   }
 
   @override
@@ -30,21 +38,25 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
     super.dispose();
   }
 
+  Future<void> _refresh() async {
+    ref.invalidate(familyStatusProvider);
+    await ref.refresh(tripActivityProvider.future);
+  }
+
   @override
   Widget build(BuildContext context) {
     final activity = ref.watch(tripActivityProvider);
     final trips = activity.valueOrNull;
     final t = Theme.of(context).textTheme;
 
-    Widget body;
     if (trips == null && activity.hasError) {
-      body = Center(
+      return Center(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Could not load trip activity. ${activity.error}', textAlign: TextAlign.center, style: t.bodyMedium),
+              Text('Could not load trips. ${activity.error}', textAlign: TextAlign.center, style: t.bodyMedium),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () => ref.invalidate(tripActivityProvider),
@@ -55,49 +67,152 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
           ),
         ),
       );
-    } else if (trips == null) {
-      body = const Center(child: CircularProgressIndicator(color: AppTokens.navy));
-    } else {
-      final live = trips.where((x) => (x['trip'] as Map)['open'] == true).toList();
-      final earlier = trips.where((x) => (x['trip'] as Map)['open'] != true).toList();
-      body = RefreshIndicator(
-        onRefresh: () => ref.refresh(tripActivityProvider.future),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          children: [
-            if (activity.hasError)
-              Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: AppTokens.accentSoft, borderRadius: BorderRadius.circular(14)),
-                child: Text('Could not refresh. Showing the last update. ${activity.error}', style: t.bodyMedium),
-              ),
-            if (trips.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: AppTheme.cardDecoration(),
-                child: Text(
-                  'No trips yet. When someone in your circle or family starts a trip, you will see it here with everything that happens on it.',
+    }
+    if (trips == null) return const Center(child: CircularProgressIndicator(color: AppTokens.navy));
+
+    final live = trips.where((x) => (x['trip'] as Map)['open'] == true).toList();
+    final earlier = trips.where((x) => (x['trip'] as Map)['open'] != true).toList();
+    final liveIds = live.map((x) => (x['person'] as Map)['userId'] as String).toSet();
+    // Everyone you follow who is not out right now.
+    final quiet = (ref.watch(familyStatusProvider).valueOrNull ?? const <Map<String, dynamic>>[])
+        .where((p) => !liveIds.contains(p['userId']))
+        .map((p) => p['name'] as String? ?? '')
+        .where((n) => n.isNotEmpty)
+        .toList();
+
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+        children: [
+          PageWidth(
+            maxWidth: 720,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('On a trip now', style: t.titleLarge),
+                const SizedBox(height: 4),
+                Text(
+                  live.isEmpty
+                      ? 'Nobody you follow is on a trip right now.'
+                      : '${live.length} ${live.length == 1 ? 'person is' : 'people are'} on a trip. Tap a card to follow along or help.',
                   style: t.bodyMedium,
                 ),
-              ),
-            if (live.isNotEmpty) ...[
-              Padding(padding: const EdgeInsets.only(top: 8, bottom: 10), child: Text('On a trip now', style: t.titleLarge)),
-              for (final item in live) ...[_TripCard(item: item), const SizedBox(height: 12)],
-            ],
-            if (earlier.isNotEmpty) ...[
-              Padding(padding: const EdgeInsets.only(top: 16, bottom: 10), child: Text('Last 48 hours', style: t.titleLarge)),
-              for (final item in earlier) ...[_TripCard(item: item), const SizedBox(height: 12)],
-            ],
+                if (activity.hasError)
+                  Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: AppTokens.accentSoft, borderRadius: BorderRadius.circular(14)),
+                    child: Text('Could not refresh. Showing the last update. ${activity.error}', style: t.bodyMedium),
+                  ),
+                const SizedBox(height: 12),
+                _OverviewMap(live: live),
+                for (final item in live) ...[const SizedBox(height: 12), _TripCard(item: item)],
+                if (quiet.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text('Not on a trip', style: t.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(quiet.join(', '), style: t.bodyMedium),
+                ],
+                if (earlier.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  Text('Last 48 hours', style: t.titleLarge),
+                  for (final item in earlier) ...[const SizedBox(height: 12), _TripCard(item: item)],
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One map with a marker for each person who is on a trip and has shared a position.
+class _OverviewMap extends StatelessWidget {
+  final List<Map<String, dynamic>> live;
+
+  const _OverviewMap({required this.live});
+
+  @override
+  Widget build(BuildContext context) {
+    LatLng ll(Map m) => LatLng((m['lat'] as num).toDouble(), (m['lng'] as num).toDouble());
+    final located = live.where((x) => (x['trip'] as Map)['lastLocation'] != null).toList();
+    if (located.isEmpty) return const SizedBox.shrink();
+    final points = [for (final x in located) ll((x['trip'] as Map)['lastLocation'] as Map)];
+    // A new set of people re-fits the view; position updates move markers without resetting the camera.
+    final key = ValueKey(located.map((x) => (x['person'] as Map)['userId']).join(','));
+
+    return Semantics(
+      label: 'Map of ${located.length} people on a trip',
+      child: Container(
+        height: 280,
+        decoration: AppTheme.cardDecoration(),
+        clipBehavior: Clip.antiAlias,
+        child: FlutterMap(
+          key: key,
+          options: MapOptions(
+            initialCenter: points.first,
+            initialZoom: 14,
+            initialCameraFit: points.length > 1
+                ? CameraFit.coordinates(coordinates: points, padding: const EdgeInsets.all(48), maxZoom: 15)
+                : null,
+          ),
+          children: [
+            TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
+            MarkerLayer(
+              markers: [
+                for (final x in located)
+                  Marker(
+                    point: ll((x['trip'] as Map)['lastLocation'] as Map),
+                    width: 44,
+                    height: 44,
+                    child: _PersonMarker(
+                      name: (x['person'] as Map)['name'] as String? ?? '',
+                      sos: (x['trip'] as Map)['status'] == 'sos',
+                      onTap: () => context.push('/family/person/${(x['person'] as Map)['userId']}'),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
-      );
-    }
+      ),
+    );
+  }
+}
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Trip activity')),
-      body: SafeArea(child: body),
+class _PersonMarker extends StatelessWidget {
+  final String name;
+  final bool sos;
+  final VoidCallback onTap;
+
+  const _PersonMarker({required this.name, required this.sos, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0]).join();
+    return Semantics(
+      button: true,
+      label: '$name on the map. Open details.',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            // Red is reserved for SOS.
+            color: sos ? AppTokens.sosRed : AppTokens.surface,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppTokens.navy, width: 3),
+          ),
+          child: Text(
+            initials,
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: sos ? Colors.white : AppTokens.navy),
+          ),
+        ),
+      ),
     );
   }
 }

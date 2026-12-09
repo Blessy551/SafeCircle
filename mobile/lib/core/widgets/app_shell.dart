@@ -8,13 +8,14 @@ import '../theme/app_theme.dart';
 import 'sos_button.dart';
 
 /// Shell paths that put the bottom nav on screen on phones.
-const shellPaths = {'/home', '/start-trip', '/live-trip', '/circle', '/places', '/settings'};
+const shellPaths = {'/home', '/start-trip', '/live-trip', '/following', '/circle', '/places', '/settings'};
 
-enum _Dest { home, trip, circle, places, settings }
+enum _Dest { home, trip, following, circle, places, settings }
 
 _Dest? _destFor(String location) {
   if (location.startsWith('/home')) return _Dest.home;
   if (location.startsWith('/start-trip') || location.startsWith('/live-trip')) return _Dest.trip;
+  if (location.startsWith('/following')) return _Dest.following;
   if (location.startsWith('/circle')) return _Dest.circle;
   if (location.startsWith('/places')) return _Dest.places;
   if (location.startsWith('/settings')) return _Dest.settings;
@@ -23,6 +24,7 @@ _Dest? _destFor(String location) {
 
 String _titleFor(String location) => switch (_destFor(location)) {
       _Dest.trip => location.startsWith('/live-trip') ? 'Live trip' : 'Start trip',
+      _Dest.following => 'Following',
       _Dest.circle => 'My circle',
       _Dest.places => 'Safe places',
       _Dest.settings => 'Settings',
@@ -47,6 +49,7 @@ class AppShell extends ConsumerWidget {
     void go(_Dest d) => switch (d) {
           _Dest.home => context.go('/home'),
           _Dest.trip => context.go(tripActive ? '/live-trip' : '/start-trip'),
+          _Dest.following => context.go('/following'),
           _Dest.circle => context.go('/circle'),
           _Dest.places => context.go('/places'),
           _Dest.settings => context.go('/settings'),
@@ -56,6 +59,7 @@ class AppShell extends ConsumerWidget {
     final tabs = [
       (_Dest.home, s.navHome, LucideIcons.layoutGrid),
       (_Dest.trip, 'Trip', LucideIcons.navigation),
+      (_Dest.following, 'Following', LucideIcons.route),
       (_Dest.circle, s.navCircle, LucideIcons.users),
       (_Dest.places, s.navPlaces, LucideIcons.mapPin),
       (_Dest.settings, s.navSettings, LucideIcons.settings),
@@ -79,7 +83,7 @@ class AppShell extends ConsumerWidget {
           ),
         ),
         bottomNavigationBar: _BottomBar(
-          items: [tabs[0], tabs[1], tabs[3]],
+          items: [tabs[0], tabs[1], tabs[2], tabs[4]],
           current: current,
           onSelect: go,
           onSos: sos,

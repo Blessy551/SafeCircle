@@ -94,6 +94,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
             GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
             GoRoute(path: '/start-trip', builder: (_, __) => const StartTripScreen()),
             GoRoute(path: '/live-trip', builder: (_, __) => const LiveTripScreen()),
+            GoRoute(path: '/following', builder: (_, __) => const TripActivityScreen()),
             GoRoute(path: '/circle', builder: (_, __) => const CircleScreen()),
             GoRoute(path: '/places', builder: (_, __) => const PlacesScreen()),
             GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
@@ -104,7 +105,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
         GoRoute(path: '/fake-call', builder: (_, __) => const FakeCallScreen()),
         GoRoute(path: '/demo', builder: (_, __) => const DemoScreen()),
         GoRoute(path: '/family', builder: (_, __) => const FamilyGroupsScreen()),
-        GoRoute(path: '/activity', builder: (_, __) => const TripActivityScreen()),
+        GoRoute(path: '/activity', redirect: (_, __) => '/following'),
         GoRoute(
           path: '/family/person/:userId',
           builder: (_, state) => FamilyPersonScreen(userId: state.pathParameters['userId']!),
