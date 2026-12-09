@@ -9,6 +9,7 @@ import '../../core/widgets/circle_widgets.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/pin_gate_dialog.dart';
 import 'contact_form.dart';
+import 'shared_circles_panel.dart';
 
 class CircleScreen extends ConsumerStatefulWidget {
   const CircleScreen({super.key});
@@ -233,7 +234,11 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
     );
 
     return RefreshIndicator(
-      onRefresh: _loadCircles,
+      onRefresh: () async {
+        ref.invalidate(circleInvitesProvider);
+        ref.invalidate(sharedCirclesProvider);
+        await _loadCircles();
+      },
       child: ListView(
         padding: EdgeInsets.fromLTRB(16, 16, 16, mobile ? 24 : 120),
         children: [
@@ -266,6 +271,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
+                const SharedCirclesPanel(),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,

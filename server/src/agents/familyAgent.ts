@@ -1,5 +1,7 @@
 import {
   notifyContactRemoved,
+  notifyCircleChange,
+  notifyCircleInvite,
   notifyContactResponse,
   notifyFamilyOfResponse,
   notifyFollowers,
@@ -18,5 +20,8 @@ export function registerFamilyAgent(): void {
     await notifyContactResponse(p.tripId, p.responderId, p.responderName, p.kind);
     await notifyFamilyOfResponse(p.tripId, p.responderId, p.responderName, p.kind);
   });
+  eventBus.on('circle.invited', (p) => notifyCircleInvite(p.circleId, p.inviteeId, p.inviterId));
+  eventBus.on('circle.joined', (p) => notifyCircleChange(p.circleId, p.userId, 'joined'));
+  eventBus.on('circle.left', (p) => notifyCircleChange(p.circleId, p.userId, 'left'));
   eventBus.on('contact.removed', (p) => notifyContactRemoved(p.ownerId, p.contactName));
 }

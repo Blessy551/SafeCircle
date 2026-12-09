@@ -66,6 +66,19 @@ export interface EventMap {
     contactName: string;
     kind: 'on_my_way' | 'checking' | 'reached';
   };
+  'circle.invited': {
+    circleId: string;
+    inviteeId: string;
+    inviterId: string;
+  };
+  'circle.joined': {
+    circleId: string;
+    userId: string;
+  };
+  'circle.left': {
+    circleId: string;
+    userId: string;
+  };
   'follower.responded': {
     tripId: string;
     responderId: string;

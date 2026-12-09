@@ -63,6 +63,10 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
       if (fresh.isNotEmpty) {
         _ref.invalidate(familyStatusProvider);
         _ref.invalidate(tripActivityProvider);
+        if (fresh.any((n) => (n['kind'] as String? ?? '').startsWith('circle_'))) {
+          _ref.invalidate(circleInvitesProvider);
+          _ref.invalidate(sharedCirclesProvider);
+        }
       }
     } catch (_) {
       // Offline; try again on the next tick.
@@ -106,3 +110,13 @@ String agoText(String? iso) {
   if (d.inMinutes < 60) return '${d.inMinutes} min ago';
   return '${d.inHours} h ago';
 }
+
+final circleInvitesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final res = await ref.watch(apiClientProvider).request('GET', '/circles/invites');
+  return List<Map<String, dynamic>>.from(res['invites'] as List);
+});
+
+final sharedCirclesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  final res = await ref.watch(apiClientProvider).request('GET', '/circles/shared');
+  return List<Map<String, dynamic>>.from(res['circles'] as List);
+});

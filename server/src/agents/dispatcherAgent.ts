@@ -6,7 +6,7 @@ import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
 import { decryptToken } from '../lib/tokenCrypto.js';
 import { UserModel } from '../modules/auth/auth.model.js';
-import { familyAlertRecipients } from '../modules/family/family.service.js';
+import { followerAlertRecipients } from '../modules/family/family.service.js';
 import { ContactModel, type IContact } from '../modules/contacts/contacts.model.js';
 import { LocationModel } from '../modules/locations/locations.model.js';
 import { ShareLinkModel } from '../modules/share/share.model.js';
@@ -24,7 +24,7 @@ const SMS_REASONS = new Set<AlertReason>([
 ]);
 
 /**
- * Reasons that also go to the traveller's family group. Trip starts are left out: family
+ * Reasons that also go to the traveller's family group and circle-mates. Trip starts are left out: family
  * members already get an in-app notice, and an SMS for every trip would be noise. The same set
  * covers the all-clear, so nobody is told about an emergency and never that it ended.
  */
@@ -70,7 +70,7 @@ export async function handleAlertRequested(payload: {
   // A family member who is also a circle contact already gets that contact's alert.
   const familyMembers =
     FAMILY_REASONS.has(payload.reason) && !payload.contactId
-      ? await familyAlertRecipients(String(trip.userId), new Set(contacts.map((c) => c.email)))
+      ? await followerAlertRecipients(String(trip.userId), new Set(contacts.map((c) => c.email)))
       : [];
 
   if (contacts.length === 0 && familyMembers.length === 0) return;

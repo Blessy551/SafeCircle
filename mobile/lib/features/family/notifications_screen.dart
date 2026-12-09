@@ -65,6 +65,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     'missed_checkin' => LucideIcons.bellRing,
                     'arrived' => LucideIcons.badgeCheck,
                     'on_the_way' || 'contact_checking' || 'contact_reached' => LucideIcons.users,
+                    'circle_invite' || 'circle_joined' || 'circle_left' => LucideIcons.users,
                     _ => LucideIcons.navigation,
                   };
                   return Material(
@@ -72,7 +73,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     borderRadius: BorderRadius.circular(20),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(20),
-                      onTap: () => context.push('/family/person/${n['fromUserId']}'),
+                      onTap: () => n['kind'].toString().startsWith('circle_')
+                          ? context.go('/circle')
+                          : context.push('/family/person/${n['fromUserId']}'),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Row(

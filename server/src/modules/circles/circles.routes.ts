@@ -16,6 +16,49 @@ circlesRouter.get('/', async (req: AuthRequest, res, next) => {
   }
 });
 
+// Fixed paths first so they are not read as a circle id.
+circlesRouter.get('/shared', async (req: AuthRequest, res, next) => {
+  try {
+    res.json({ circles: await circlesService.listSharedCircles(req.userId!) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+circlesRouter.get('/invites', async (req: AuthRequest, res, next) => {
+  try {
+    res.json({ invites: await circlesService.listInvites(req.userId!) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+circlesRouter.post('/invites/:id/accept', async (req: AuthRequest, res, next) => {
+  try {
+    res.json({ circle: await circlesService.acceptInvite(req.userId!, String(req.params.id)) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+circlesRouter.post('/invites/:id/decline', async (req: AuthRequest, res, next) => {
+  try {
+    await circlesService.declineInvite(req.userId!, String(req.params.id));
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+circlesRouter.post('/:id/leave', async (req: AuthRequest, res, next) => {
+  try {
+    await circlesService.leaveCircle(req.userId!, String(req.params.id));
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
 circlesRouter.post('/', async (req: AuthRequest, res, next) => {
   try {
     const { name } = createCircleSchema.parse(req.body);

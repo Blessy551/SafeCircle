@@ -89,9 +89,23 @@ async function circleContactUserIds(userId: string): Promise<string[]> {
   return byEmail.map((u) => String(u._id));
 }
 
+/**
+ * People who share a circle with `userId` after accepting its invite: the owner and the other
+ * members of every circle the user belongs to, and the members of every circle they own.
+ * Unlike a one-way contact link, this goes both ways, like a family group.
+ */
+async function circleMateIds(userId: string): Promise<string[]> {
+  const circles = await CircleModel.find({ $or: [{ ownerId: userId }, { memberIds: userId }] }).select('ownerId memberIds');
+  return circles.flatMap((c) => [String(c.ownerId), ...c.memberIds.map(String)]).filter((id) => id !== userId);
+}
+
 export async function followersOf(userId: string): Promise<string[]> {
   const groups = await groupsFor(userId);
-  const ids = new Set([...(await circleContactUserIds(userId)), ...groups.flatMap((g) => g.memberIds.map(String))]);
+  const ids = new Set([
+    ...(await circleContactUserIds(userId)),
+    ...(await circleMateIds(userId)),
+    ...groups.flatMap((g) => g.memberIds.map(String)),
+  ]);
   ids.delete(userId);
   return [...ids];
 }
@@ -111,6 +125,7 @@ export async function followedBy(userId: string): Promise<Map<string, Set<Via>>>
     const circles = await CircleModel.find({ _id: { $in: contacts.map((c) => c.circleId) } }).select('ownerId');
     circles.forEach((c) => add(String(c.ownerId), 'circle'));
   }
+  (await circleMateIds(userId)).forEach((id) => add(id, 'circle'));
   (await groupsFor(userId)).forEach((g) => g.memberIds.forEach((m) => add(String(m), 'family')));
   return out;
 }
@@ -324,15 +339,18 @@ export async function markAllRead(userId: string): Promise<void> {
 }
 
 /**
- * Family-group members of `ownerId` who should get an email and SMS when the owner needs help.
- * People already reached as circle contacts (same email) are left out so nobody gets it twice.
+ * Accounts that should get an email and SMS when `ownerId` needs help: their family-group members
+ * and the people who share a circle with them. Anyone already reached as a circle contact (same
+ * email) is left out so nobody gets it twice.
  */
-export async function familyAlertRecipients(
+export async function followerAlertRecipients(
   ownerId: string,
   alreadyReachedEmails: Set<string>,
 ): Promise<Array<{ userId: string; name: string; email: string; phone: string }>> {
   const groups = await groupsFor(ownerId);
-  const ids = [...new Set(groups.flatMap((g) => g.memberIds.map(String)))].filter((id) => id !== ownerId);
+  const ids = [
+    ...new Set([...groups.flatMap((g) => g.memberIds.map(String)), ...(await circleMateIds(ownerId))]),
+  ].filter((id) => id !== ownerId);
   if (ids.length === 0) return [];
   const users = await UserModel.find({ _id: { $in: ids } }).select('name email phone');
   return users
@@ -499,4 +517,40 @@ export async function activityFeed(userId: string) {
   return {
     trips: result.sort((a, b) => rank(a) - rank(b) || new Date(b.trip.startedAt).getTime() - new Date(a.trip.startedAt).getTime()),
   };
+}
+
+/** Tells someone they were added to a circle and can accept. */
+export async function notifyCircleInvite(circleId: string, inviteeId: string, inviterId: string): Promise<void> {
+  const [circle, inviter] = await Promise.all([CircleModel.findById(circleId).select('name'), UserModel.findById(inviterId).select('name')]);
+  if (!circle || !inviter) return;
+  await NotificationModel.create({
+    userId: new mongoose.Types.ObjectId(inviteeId),
+    kind: 'circle_invite',
+    fromUserId: inviter._id,
+    tripId: null,
+    text: `${inviter.name} added you to their circle "${circle.name}". Accept to see each other's trips.`,
+    readAt: null,
+    createdAt: new Date(),
+  });
+}
+
+/** Tells the owner and the other members that someone joined or left. */
+export async function notifyCircleChange(circleId: string, userId: string, change: 'joined' | 'left'): Promise<void> {
+  const [circle, user] = await Promise.all([CircleModel.findById(circleId), UserModel.findById(userId).select('name')]);
+  if (!circle || !user) return;
+  const recipients = [String(circle.ownerId), ...circle.memberIds.map(String)].filter((id) => id !== userId);
+  if (recipients.length === 0) return;
+  const text = change === 'joined' ? `${user.name} joined "${circle.name}".` : `${user.name} left "${circle.name}".`;
+  const createdAt = new Date();
+  await NotificationModel.insertMany(
+    recipients.map((id) => ({
+      userId: new mongoose.Types.ObjectId(id),
+      kind: change === 'joined' ? ('circle_joined' as const) : ('circle_left' as const),
+      fromUserId: user._id,
+      tripId: null,
+      text,
+      readAt: null,
+      createdAt,
+    })),
+  );
 }
