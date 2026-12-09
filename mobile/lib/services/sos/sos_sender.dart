@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/providers/app_providers.dart';
 import '../api/api_client.dart';
 import '../outbox/outbox_service.dart';
+import '../location/position_within.dart';
 
 enum SosOutcome { delivered, queued, noContacts }
 
@@ -26,12 +26,7 @@ Future<Map<String, dynamic>?> quickLocation(WidgetRef ref) async {
     return {'lat': pos.latitude, 'lng': pos.longitude};
   }
   try {
-    final p = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.medium,
-        timeLimit: Duration(seconds: 3),
-      ),
-    );
+    final p = await positionWithin(const Duration(seconds: 3), maxAge: const Duration(seconds: 30));
     return {'lat': p.latitude, 'lng': p.longitude};
   } catch (_) {
     return null;

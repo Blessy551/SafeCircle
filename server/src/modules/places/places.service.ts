@@ -40,8 +40,8 @@ type OverpassElement = {
 
 // Overpass is a free public service. It rate-limits, times out, and sometimes answers
 // 200 with an empty list plus a "remark" explaining the query failed. Treat all of that
-// as a failure, so it is never cached as "no places". All servers are asked at once and
-// the first good answer wins, so one slow or broken mirror does not stall the screen.
+// as a failure, so it is never cached as "no places". Servers are asked in a staggered
+// race (raceHedged), so one slow or broken mirror does not stall the screen.
 async function queryOne(url: string, query: string, signal: AbortSignal): Promise<OverpassElement[]> {
   const res = await fetch(url, {
     method: 'POST',
@@ -75,6 +75,7 @@ const NOMINATIM_KIND: Record<PlaceType, { amenity: string; keep: (cat: string, t
   shop: { amenity: 'supermarket', keep: (c) => c === 'shop' },
 };
 // Nominatim allows one request per second per app; results are cached, so this is rarely hit.
+const NOMINATIM_SLOT_MS = 1100;
 let nominatimNextSlot = 0;
 
 /**
@@ -89,8 +90,10 @@ async function queryNominatim(
   radius: number,
   signal: AbortSignal,
 ): Promise<OverpassElement[]> {
+  // Queued behind the shared slot; meanwhile Overpass is already running, so a long
+  // queue does not hold the answer up.
   const wait = nominatimNextSlot - Date.now();
-  nominatimNextSlot = Math.max(Date.now(), nominatimNextSlot) + 1100;
+  nominatimNextSlot = Math.max(Date.now(), nominatimNextSlot) + NOMINATIM_SLOT_MS;
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
 
   const dLat = radius / 111_320;
@@ -132,6 +135,62 @@ async function queryNominatim(
   return elements;
 }
 
+// The next server is asked only if no answer came within this long, or one failed.
+const HEDGE_MS = 2_500;
+
+/**
+ * Starts [initial] tasks at once, then one more each time a task fails or [hedgeMs]
+ * passes with no answer. The first success wins. Compared with asking every server at
+ * once, the usual case costs two requests, so the public mirrors do not start
+ * rate limiting this server.
+ */
+export function raceHedged<T>(
+  tasks: Array<() => Promise<T>>,
+  opts: { initial: number; hedgeMs: number },
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (tasks.length === 0) {
+      reject(new AggregateError([], 'Nothing to ask'));
+      return;
+    }
+    const errors: unknown[] = [];
+    let next = 0;
+    let failed = 0;
+    let done = false;
+    let timer: NodeJS.Timeout | undefined;
+
+    const launch = (): void => {
+      if (done || next >= tasks.length) return;
+      const task = tasks[next++]!;
+      if (timer) clearTimeout(timer);
+      timer = next < tasks.length ? setTimeout(launch, opts.hedgeMs) : undefined;
+      Promise.resolve()
+        .then(task)
+        .then(
+          (value) => {
+            if (done) return;
+            done = true;
+            if (timer) clearTimeout(timer);
+            resolve(value);
+          },
+          (err: unknown) => {
+            errors.push(err);
+            failed++;
+            if (done) return;
+            if (failed === tasks.length) {
+              done = true;
+              if (timer) clearTimeout(timer);
+              reject(new AggregateError(errors, 'Every lookup failed'));
+            } else {
+              launch();
+            }
+          },
+        );
+    };
+    for (let i = 0; i < Math.min(opts.initial, tasks.length); i++) launch();
+  });
+}
+
 async function queryOverpass(
   query: string,
   extra: (signal: AbortSignal) => Promise<OverpassElement[]>,
@@ -139,10 +198,12 @@ async function queryOverpass(
   const endpoints = [env.OVERPASS_URL, ...FALLBACK_ENDPOINTS.filter((u) => u !== env.OVERPASS_URL)];
   const controller = new AbortController();
   try {
-    return await Promise.any([
-      extra(controller.signal),
-      ...endpoints.map((url) => queryOne(url, query, controller.signal)),
-    ]);
+    // The fast search service and the main Overpass server start together; the
+    // mirrors only join if both are slow or failing.
+    return await raceHedged(
+      [() => extra(controller.signal), ...endpoints.map((url) => () => queryOne(url, query, controller.signal))],
+      { initial: 2, hedgeMs: HEDGE_MS },
+    );
   } catch (err) {
     const errors = err instanceof AggregateError ? err.errors.map((e) => String(e?.message ?? e)) : [String(err)];
     logger.warn({ errors }, 'Overpass lookup failed');
