@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { type AuthRequest, requireAuth } from '../auth/auth.middleware.js';
-import { createContactSchema, deleteContactSchema, updateContactSchema } from './contacts.schema.js';
+import { createContactSchema, deleteContactSchema, searchAccountsSchema, updateContactSchema } from './contacts.schema.js';
 import * as contactsService from './contacts.service.js';
 
 export const circleContactsRouter = Router({ mergeParams: true });
@@ -23,6 +23,15 @@ circleContactsRouter.post('/', async (req: AuthRequest, res, next) => {
     const data = createContactSchema.parse(req.body);
     const contact = await contactsService.createContact(req.userId!, String(req.params.id), data);
     res.status(201).json({ contact });
+  } catch (err) {
+    next(err);
+  }
+});
+
+contactsRouter.get('/search', async (req: AuthRequest, res, next) => {
+  try {
+    const { name } = searchAccountsSchema.parse(req.query);
+    res.json({ accounts: await contactsService.searchAccounts(req.userId!, name) });
   } catch (err) {
     next(err);
   }

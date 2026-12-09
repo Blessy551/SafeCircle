@@ -28,6 +28,8 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
   Timer? _timer;
   final _map = MapController();
   bool _mapReady = false;
+  bool _responding = false;
+  String? _respondError;
 
   @override
   void initState() {
@@ -56,6 +58,22 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  /// Tells the traveller and the rest of the family how you are helping.
+  Future<void> _respond(String action) async {
+    setState(() {
+      _responding = true;
+      _respondError = null;
+    });
+    try {
+      await ref.read(apiClientProvider).request('POST', '/family/people/${widget.userId}/respond', body: {'action': action});
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => _respondError = e.toString());
+    } finally {
+      if (mounted) setState(() => _responding = false);
     }
   }
 
@@ -153,6 +171,17 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                       ],
                     ),
                   ),
+                  if (trip != null && trip['open'] == true) ...[
+                    const SizedBox(height: 16),
+                    _RespondCard(
+                      name: name,
+                      urgent: trip['status'] == 'sos' || trip['status'] == 'alert',
+                      responses: List<Map<String, dynamic>>.from((data['responses'] as List?) ?? []),
+                      busy: _responding,
+                      error: _respondError,
+                      onRespond: _respond,
+                    ),
+                  ],
                   if (trip != null) ...[
                     const SizedBox(height: 16),
                     _TripMap(
@@ -166,6 +195,92 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                   ],
                 ],
               ),
+      ),
+    );
+  }
+}
+
+/// "I am on my way / checking / reached them", visible to the traveller and everyone who follows them.
+class _RespondCard extends StatelessWidget {
+  final String name;
+  final bool urgent;
+  final List<Map<String, dynamic>> responses;
+  final bool busy;
+  final String? error;
+  final void Function(String action) onRespond;
+
+  const _RespondCard({
+    required this.name,
+    required this.urgent,
+    required this.responses,
+    required this.busy,
+    required this.error,
+    required this.onRespond,
+  });
+
+  static const _labels = {
+    'on_my_way': 'I am on my way',
+    'checking': 'I am checking on them',
+    'reached': 'I have reached them',
+  };
+
+  static String _summary(Map<String, dynamic> r) {
+    final you = r['isYou'] == true;
+    final who = you ? 'You' : r['name'];
+    final text = switch (r['kind']) {
+      'on_my_way' => you ? 'are on the way' : 'is on the way',
+      'checking' => you ? 'are checking on them' : 'is checking on them',
+      _ => you ? 'have reached them' : 'has reached them',
+    };
+    return '$who $text, ${agoText(r['at'] as String?)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final mine = responses.where((r) => r['isYou'] == true).map((r) => r['kind'] as String).firstOrNull;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: AppTheme.cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(urgent ? 'Let $name know you are helping' : 'Respond to $name', style: t.titleMedium),
+          const SizedBox(height: 4),
+          Text('$name and the rest of the family will see your answer.', style: t.bodyMedium),
+          const SizedBox(height: 12),
+          for (final entry in _labels.entries) ...[
+            entry.key == mine
+                ? ElevatedButton.icon(
+                    onPressed: busy ? null : () => onRespond(entry.key),
+                    icon: const Icon(LucideIcons.check),
+                    label: Text(entry.value),
+                  )
+                : OutlinedButton(
+                    onPressed: busy ? null : () => onRespond(entry.key),
+                    child: Text(entry.value),
+                  ),
+            const SizedBox(height: 8),
+          ],
+          if (error != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(error!, style: const TextStyle(color: AppTokens.ink, fontWeight: FontWeight.w700)),
+            ),
+          if (responses.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text('Who is helping', style: t.titleMedium?.copyWith(fontSize: 16)),
+            const SizedBox(height: 6),
+            for (final r in responses)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  _summary(r),
+                  style: t.bodyMedium,
+                ),
+              ),
+          ],
+        ],
       ),
     );
   }

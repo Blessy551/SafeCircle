@@ -169,7 +169,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ],
     );
 
-    final family = _FamilySection(people: ref.watch(familyStatusProvider));
+    final family = _FamilySection(
+      people: ref.watch(familyStatusProvider),
+      onRetry: () => ref.invalidate(familyStatusProvider),
+    );
 
     final Widget content;
     if (size == ScreenSize.desktop) {
@@ -261,8 +264,9 @@ class _AlertsButton extends StatelessWidget {
 /// Live status of everyone who shares their trips with this user.
 class _FamilySection extends StatelessWidget {
   final AsyncValue<List<Map<String, dynamic>>> people;
+  final VoidCallback onRetry;
 
-  const _FamilySection({required this.people});
+  const _FamilySection({required this.people, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +279,13 @@ class _FamilySection extends StatelessWidget {
           children: [
             const Expanded(child: SectionTitle('Family')),
             TextButton(
+              onPressed: () => context.go('/following'),
+              child: const Text(
+                'Following',
+                style: TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+            ),
+            TextButton(
               onPressed: () => context.push('/family'),
               child: const Text(
                 'Manage',
@@ -283,7 +294,27 @@ class _FamilySection extends StatelessWidget {
             ),
           ],
         ),
-        if (list.isEmpty)
+        if (people.hasError && list.isEmpty)
+          Material(
+            color: AppTokens.surface,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Could not load your family\'s trips. ${people.error}', style: t.bodyMedium),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(LucideIcons.rotateCcw),
+                    label: const Text('Try again'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else if (list.isEmpty)
           Material(
             color: AppTokens.surface,
             borderRadius: BorderRadius.circular(20),

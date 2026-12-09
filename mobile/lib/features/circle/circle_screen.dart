@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/circle_widgets.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/pin_gate_dialog.dart';
 import 'contact_form.dart';
+import 'shared_circles_panel.dart';
 
 class CircleScreen extends ConsumerStatefulWidget {
   const CircleScreen({super.key});
@@ -93,6 +95,11 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
     }
   }
 
+  Future<List<Map<String, dynamic>>> _searchAccounts(String name) async {
+    final res = await ref.read(apiClientProvider).request('GET', '/contacts/search?name=${Uri.encodeQueryComponent(name)}');
+    return List<Map<String, dynamic>>.from(res['accounts'] as List);
+  }
+
   /// Throws on failure so the inline form can show the server's message.
   Future<void> _saveContact(Map<String, dynamic> body) async {
     final api = ref.read(apiClientProvider);
@@ -108,7 +115,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
       _editing = null;
       _formGeneration++;
     });
-    _toast(editing == null ? '${body['name']} added to your circle.' : 'Changes saved.');
+    _toast(editing == null ? 'Added to your circle.' : 'Changes saved.');
   }
 
   /// Removing someone needs the safe PIN, so a person holding the phone cannot quietly cut
@@ -226,6 +233,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
             key: ValueKey(_editing?['_id'] ?? 'new-$_formGeneration'),
             existing: _editing,
             onSubmit: _saveContact,
+            onSearch: _searchAccounts,
             onCancel: _editing == null ? null : () => setState(() => _editing = null),
           ),
         ],
@@ -233,7 +241,11 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
     );
 
     return RefreshIndicator(
-      onRefresh: _loadCircles,
+      onRefresh: () async {
+        ref.invalidate(circleInvitesProvider);
+        ref.invalidate(sharedCirclesProvider);
+        await _loadCircles();
+      },
       child: ListView(
         padding: EdgeInsets.fromLTRB(16, 16, 16, mobile ? 24 : 120),
         children: [
@@ -266,6 +278,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
+                const SharedCirclesPanel(),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,

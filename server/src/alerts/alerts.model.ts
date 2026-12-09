@@ -13,7 +13,10 @@ export type AlertStatus = 'pending' | 'retry' | 'sent' | 'failed' | 'skipped';
 export interface IAlert extends Document {
   tripId: Types.ObjectId;
   reason: AlertReason;
-  contactId: Types.ObjectId;
+  /** The circle contact this alert is for. Unset for a family-group member, who has `userId`. */
+  contactId?: Types.ObjectId | null;
+  /** The family-group member this alert is for (an account, not a circle contact). */
+  userId?: Types.ObjectId | null;
   channel: AlertChannel;
   to: string;
   subject?: string;
@@ -36,7 +39,8 @@ const alertSchema = new Schema<IAlert>(
       enum: ['sos', 'missed_checkin', 'buddy_nudge', 'all_clear', 'trip_started', 'still_unconfirmed'],
       required: true,
     },
-    contactId: { type: Schema.Types.ObjectId, ref: 'Contact', required: true },
+    contactId: { type: Schema.Types.ObjectId, ref: 'Contact', default: null },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     channel: { type: String, enum: ['email', 'sms'], required: true },
     to: { type: String, required: true },
     subject: { type: String, default: undefined },

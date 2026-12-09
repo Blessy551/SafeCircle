@@ -24,6 +24,9 @@ export type TripNotificationKind = 'trip_started' | 'sos' | 'missed_checkin' | '
 export type NotificationKind =
   | TripNotificationKind
   | 'contact_removed'
+  | 'circle_invite'
+  | 'circle_joined'
+  | 'circle_left'
   | 'on_the_way'
   | 'contact_checking'
   | 'contact_reached';
@@ -52,6 +55,9 @@ const notificationSchema = new Schema<INotification>(
         'missed_checkin',
         'arrived',
         'contact_removed',
+        'circle_invite',
+        'circle_joined',
+        'circle_left',
         'on_the_way',
         'contact_checking',
         'contact_reached',

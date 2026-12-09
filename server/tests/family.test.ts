@@ -162,3 +162,116 @@ describe('SOS with no trip running', () => {
     expect(await AlertModel.countDocuments({ tripId, reason: 'trip_started' })).toBe(0);
   });
 });
+
+describe('SOS response, family alerts and trip activity', () => {
+  async function setup() {
+    const tag = newUuid().slice(0, 8);
+    const riya = await register('Riya', `riya3-${tag}@example.com`);
+    const mom = await register('Mom', `mom3-${tag}@example.com`);
+    const bhai = await register('Bhai', `bhai3-${tag}@example.com`);
+    const stranger = await register('Stranger', `x3-${tag}@example.com`);
+    const circle = await request(app).post('/circles').set(auth(riya)).send({ name: 'Family' });
+    const circleId = circle.body.circle._id as string;
+    await request(app).post(`/circles/${circleId}/contacts`).set(auth(riya)).send({
+      name: 'Mom',
+      relationship: 'Mother',
+      email: `mom3-${tag}@example.com`,
+      phone: '+919800000001',
+      role: 'watcher',
+    });
+    // Bhai is only in the family group, not a circle contact.
+    const group = await request(app).post('/family/groups').set(auth(riya)).send({ name: 'Home' });
+    await request(app).post('/family/groups/join').set(auth(bhai)).send({ code: group.body.group.code });
+    const trip = await request(app).post('/trips').set(auth(riya)).send({
+      circleId,
+      destination: { lat: 12.97, lng: 77.59, label: 'Library' },
+      expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    });
+    const tripId = trip.body.trip._id as string;
+    const riyaId = (await request(app).get('/family/status').set(auth(mom))).body.people[0].userId as string;
+    return { tag, riya, mom, bhai, stranger, tripId, riyaId };
+  }
+
+  it('sends SOS to family-group members by email and SMS, once, without doubling circle contacts', async () => {
+    const { tag, riya, tripId } = await setup();
+    await request(app)
+      .post(`/trips/${tripId}/sos`)
+      .set(auth(riya))
+      .send({ sosId: newUuid(), triggeredBy: 'button', location: { lat: 12.9, lng: 77.6 } });
+
+    await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'sos', userId: { $ne: null } })) === 2);
+    const family = await AlertModel.find({ tripId, reason: 'sos', userId: { $ne: null } });
+    expect(family.map((a) => a.channel).sort()).toEqual(['email', 'sms']);
+    expect(family.find((a) => a.channel === 'email')?.to).toBe(`bhai3-${tag}@example.com`);
+    // Mom is a circle contact and keeps her own alert; she is not also sent a family one.
+    const mom = await AlertModel.find({ tripId, reason: 'sos', to: `mom3-${tag}@example.com` });
+    expect(mom).toHaveLength(1);
+    expect(mom[0].contactId).toBeTruthy();
+  });
+
+  it('shows the SOS position to followers before any tracked point exists', async () => {
+    const { riya, mom, tripId } = await setup();
+    await request(app)
+      .post(`/trips/${tripId}/sos`)
+      .set(auth(riya))
+      .send({ sosId: newUuid(), triggeredBy: 'button', location: { lat: 12.9, lng: 77.6 } });
+    const status = await request(app).get('/family/status').set(auth(mom));
+    expect(status.body.people[0].trip.lastLocation).toMatchObject({ lat: 12.9, lng: 77.6 });
+  });
+
+  it('lets a follower respond, tells the traveller and the rest of the family, and stops once the trip ends', async () => {
+    const { riya, mom, bhai, stranger, tripId, riyaId } = await setup();
+    await request(app).post(`/trips/${tripId}/sos`).set(auth(riya)).send({ sosId: newUuid(), triggeredBy: 'button' });
+
+    const respond = (t: string, action: string) =>
+      request(app).post(`/family/people/${riyaId}/respond`).set(auth(t)).send({ action });
+    expect((await respond(mom, 'nonsense')).status).toBe(400);
+    expect((await respond(stranger, 'on_my_way')).status).toBe(404);
+
+    const ok = await respond(mom, 'on_my_way');
+    expect(ok.status).toBe(201);
+    expect(ok.body.response).toMatchObject({ name: 'Mom', kind: 'on_my_way', isYou: true });
+
+    const texts = async (t: string) =>
+      (await request(app).get('/notifications').set(auth(t))).body.notifications.map((n: { text: string }) => n.text);
+    await waitFor(async () => (await texts(riya)).includes('Mom is on the way.'));
+    expect(await texts(riya)).toContain('Mom is on the way.');
+    await waitFor(async () => (await texts(bhai)).includes('Mom is on the way to Riya.'));
+    expect(await texts(bhai)).toContain('Mom is on the way to Riya.');
+    // The responder is not told about her own response.
+    expect(await texts(mom)).not.toContain('Mom is on the way to Riya.');
+
+    // Everyone who follows Riya sees who is helping.
+    const view = await request(app).get(`/family/people/${riyaId}/trip`).set(auth(bhai));
+    expect(view.body.responses[0]).toMatchObject({ name: 'Mom', kind: 'on_my_way', isYou: false });
+
+    // A second answer replaces the first; there is still one entry for Mom.
+    await respond(mom, 'reached');
+    const again = await request(app).get(`/family/people/${riyaId}/trip`).set(auth(mom));
+    expect(again.body.responses).toHaveLength(1);
+    expect(again.body.responses[0]).toMatchObject({ kind: 'reached', isYou: true });
+
+    await request(app).post(`/trips/${tripId}/arrive`).set(auth(riya));
+    expect((await respond(mom, 'on_my_way')).status).toBe(409);
+  });
+
+  it('lists trip activity for followers, newest first, and nothing for strangers', async () => {
+    const { riya, mom, stranger, tripId, riyaId } = await setup();
+    await request(app).post(`/trips/${tripId}/sos`).set(auth(riya)).send({ sosId: newUuid(), triggeredBy: 'button' });
+    await request(app).post(`/family/people/${riyaId}/respond`).set(auth(mom)).send({ action: 'checking' });
+    await request(app).post(`/trips/${tripId}/arrive`).set(auth(riya));
+
+    const feed = await request(app).get('/family/activity').set(auth(mom));
+    expect(feed.status).toBe(200);
+    expect(feed.body.trips).toHaveLength(1);
+    const [item] = feed.body.trips;
+    expect(item.person).toMatchObject({ name: 'Riya', via: ['circle'] });
+    expect(item.trip.status).toBe('arrived');
+    const types = item.events.map((e: { type: string }) => e.type);
+    expect(types).toEqual(expect.arrayContaining(['trip_started', 'sos', 'response', 'arrived']));
+    expect(item.events[0].type).toBe('arrived');
+    expect(item.events.find((e: { type: string }) => e.type === 'response').text).toBe('You said you are checking on Riya.');
+
+    expect((await request(app).get('/family/activity').set(auth(stranger))).body.trips).toEqual([]);
+  });
+});

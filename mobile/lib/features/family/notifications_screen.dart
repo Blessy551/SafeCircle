@@ -32,7 +32,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final t = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppBar(
+        title: const Text('Notifications'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => context.go('/following'),
+            icon: const Icon(LucideIcons.route),
+            label: const Text('Following'),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: items.isEmpty && _loading
             ? const Center(child: CircularProgressIndicator(color: AppTokens.navy))
@@ -55,6 +64,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     'sos' => LucideIcons.siren,
                     'missed_checkin' => LucideIcons.bellRing,
                     'arrived' => LucideIcons.badgeCheck,
+                    'on_the_way' || 'contact_checking' || 'contact_reached' => LucideIcons.users,
+                    'circle_invite' || 'circle_joined' || 'circle_left' => LucideIcons.users,
                     _ => LucideIcons.navigation,
                   };
                   return Material(
@@ -62,7 +73,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     borderRadius: BorderRadius.circular(20),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(20),
-                      onTap: () => context.push('/family/person/${n['fromUserId']}'),
+                      onTap: () => n['kind'].toString().startsWith('circle_')
+                          ? context.go('/circle')
+                          : context.push('/family/person/${n['fromUserId']}'),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Row(
