@@ -15,7 +15,13 @@ const envSchema = z.object({
   WEB_BASE_URL: z.string().url().default('http://localhost:5173'),
   // Extra browser origins allowed by CORS, comma separated (e.g. the deployed Flutter website).
   CORS_ORIGINS: z.string().default(''),
-  ALERT_PROVIDER: z.enum(['console', 'aws']).default('console'),
+  // smtp: real email over SMTP, SMS still only logged. aws: SES email and SNS SMS.
+  ALERT_PROVIDER: z.enum(['console', 'smtp', 'aws']).default('console'),
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  SMTP_FROM: z.string().default(''),
   AWS_REGION: z.string().default('ap-south-1'),
   SES_FROM: z.string().default('alerts@safecircle.local'),
   SNS_SENDER_ID: z.string().default('SafeCircle'),
@@ -45,6 +51,11 @@ function loadEnv() {
     }
     if (parsed.JWT_SECRET === parsed.JWT_REFRESH_SECRET) {
       throw new Error('JWT_SECRET and JWT_REFRESH_SECRET must be different.');
+    }
+  }
+  if (parsed.ALERT_PROVIDER === 'smtp') {
+    for (const key of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM'] as const) {
+      if (!parsed[key]) throw new Error(`${key} must be set when ALERT_PROVIDER=smtp.`);
     }
   }
   return {

@@ -7,6 +7,7 @@ import { AlertModel, type IAlert } from './alerts.model.js';
 import { ConsoleAlertProvider } from './console.provider.js';
 import type { AlertProvider } from './provider.js';
 import { SesAlertProvider } from './ses.provider.js';
+import { SmtpAlertProvider } from './smtp.provider.js';
 import { SnsAlertProvider } from './sns.provider.js';
 
 const BACKOFF_MS = [5000, 15000, 45000, 45000, 45000];
@@ -25,6 +26,9 @@ export function createDefaultProviders(): AlertProviders {
     };
   }
   const consoleProvider = new ConsoleAlertProvider();
+  if (env.ALERT_PROVIDER === 'smtp') {
+    return { email: new SmtpAlertProvider(), sms: consoleProvider };
+  }
   return {
     email: consoleProvider,
     sms: consoleProvider,

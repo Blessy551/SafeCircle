@@ -144,4 +144,38 @@ describe('Shared circles', () => {
     const inv2 = (await request(app).get('/circles/invites').set(auth(mom))).body.invites;
     expect(inv2).toEqual([]);
   });
+
+  it('finds accounts by full name and adds the real account, not typed details', async () => {
+    const tag = newUuid().slice(0, 8);
+    const riya = await register('Riya', `riya-${tag}@example.com`);
+    await register('Asha Verma', `asha-${tag}@example.com`);
+    const circle = await request(app).post('/circles').set(auth(riya)).send({ name: 'Friends' });
+    const circleId = circle.body.circle._id as string;
+
+    expect((await request(app).get('/contacts/search?name=As').set(auth(riya))).status).toBe(400);
+    const none = await request(app).get('/contacts/search?name=Nobody Here').set(auth(riya));
+    expect(none.body.accounts).toEqual([]);
+    const found = await request(app).get('/contacts/search?name=asha verma').set(auth(riya));
+    expect(found.body.accounts).toHaveLength(1);
+    expect(found.body.accounts[0].maskedEmail).toBe(`a***@example.com`);
+    expect(JSON.stringify(found.body)).not.toContain(`asha-${tag}`);
+    // You never find yourself.
+    expect((await request(app).get('/contacts/search?name=Riya').set(auth(riya))).body.accounts).toEqual([]);
+
+    const added = await request(app)
+      .post(`/circles/${circleId}/contacts`)
+      .set(auth(riya))
+      .send({ userId: found.body.accounts[0].userId, relationship: 'Friend', role: 'watcher' });
+    expect(added.status).toBe(201);
+    expect(added.body.contact).toMatchObject({ name: 'Asha Verma', email: `asha-${tag}@example.com` });
+    const again = await request(app)
+      .post(`/circles/${circleId}/contacts`)
+      .set(auth(riya))
+      .send({ userId: found.body.accounts[0].userId, relationship: 'Friend', role: 'watcher' });
+    expect(again.status).toBe(409);
+    // The picked account is invited, so no email typo can leave it unmatched.
+    const asha = (await request(app).post('/auth/login').send({ email: `asha-${tag}@example.com`, password: 'password123' })).body
+      .accessToken as string;
+    expect((await request(app).get('/circles/invites').set(auth(asha))).body.invites).toHaveLength(1);
+  });
 });

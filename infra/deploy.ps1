@@ -121,6 +121,12 @@ ALERT_PROVIDER=console
 # AWS_SECRET_ACCESS_KEY=
 # AWS_REGION=ap-south-1
 # SES_FROM=alerts@yourdomain.com
+# Or real email only, over SMTP (SMS stays logged): set ALERT_PROVIDER=smtp and fill
+# SMTP_HOST=smtp-relay.brevo.com
+# SMTP_PORT=587
+# SMTP_USER=
+# SMTP_PASS=
+# SMTP_FROM=SafeCircle <alerts@yourdomain.com>
 
 ENVEOF
   echo '.env created'

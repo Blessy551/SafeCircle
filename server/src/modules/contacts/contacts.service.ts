@@ -36,19 +36,60 @@ export async function listContacts(
   return contacts.map((c) => ({ ...c.toJSON(), joined: joinedEmails.has(c.email) }));
 }
 
+function maskEmail(email: string): string {
+  const [local = '', domain = ''] = email.split('@');
+  return `${local.slice(0, 1)}***@${domain}`;
+}
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Finds accounts by exact full name (case-insensitive). The email is masked so the result
+ * only helps tell two people with the same name apart; the real address stays server-side.
+ */
+export async function searchAccounts(userId: string, name: string) {
+  const users = await UserModel.find({
+    _id: { $ne: userId },
+    name: { $regex: `^${escapeRegex(name)}$`, $options: 'i' },
+  })
+    .select('name email')
+    .limit(10);
+  return users.map((u) => ({ userId: String(u._id), name: u.name, maskedEmail: maskEmail(u.email) }));
+}
+
 export async function createContact(
   userId: string,
   circleId: string,
   input: {
-    name: string;
+    userId?: string;
+    name?: string;
     relationship: string;
-    email: string;
-    phone: string;
+    email?: string;
+    phone?: string;
     role: ContactRole;
   },
 ): Promise<IContact> {
   await assertCircleOwner(userId, circleId);
-  const contact = await ContactModel.create({ circleId, ...input });
+  let details: { name: string; email: string; phone: string };
+  if (input.userId) {
+    if (input.userId === userId) throw new AppError(400, 'SELF_CONTACT', 'You cannot add yourself.');
+    const account = await UserModel.findById(input.userId).select('name email phone');
+    if (!account) throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'That account no longer exists.');
+    if (await ContactModel.exists({ circleId, email: account.email })) {
+      throw new AppError(409, 'ALREADY_IN_CIRCLE', `${account.name} is already in this circle.`);
+    }
+    details = { name: account.name, email: account.email, phone: account.phone };
+  } else {
+    details = { name: input.name!, email: input.email!, phone: input.phone! };
+  }
+  const contact = await ContactModel.create({
+    circleId,
+    ...details,
+    relationship: input.relationship,
+    role: input.role,
+  });
   const circle = await CircleModel.findById(circleId);
   if (circle) await inviteContactIfUser(circle, contact.email);
   return contact;

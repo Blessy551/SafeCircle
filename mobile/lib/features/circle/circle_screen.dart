@@ -94,6 +94,11 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
     }
   }
 
+  Future<List<Map<String, dynamic>>> _searchAccounts(String name) async {
+    final res = await ref.read(apiClientProvider).request('GET', '/contacts/search?name=${Uri.encodeQueryComponent(name)}');
+    return List<Map<String, dynamic>>.from(res['accounts'] as List);
+  }
+
   /// Throws on failure so the inline form can show the server's message.
   Future<void> _saveContact(Map<String, dynamic> body) async {
     final api = ref.read(apiClientProvider);
@@ -109,7 +114,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
       _editing = null;
       _formGeneration++;
     });
-    _toast(editing == null ? '${body['name']} added to your circle.' : 'Changes saved.');
+    _toast(editing == null ? 'Added to your circle.' : 'Changes saved.');
   }
 
   /// Removing someone needs the safe PIN, so a person holding the phone cannot quietly cut
@@ -227,6 +232,7 @@ class _CircleScreenState extends ConsumerState<CircleScreen> {
             key: ValueKey(_editing?['_id'] ?? 'new-$_formGeneration'),
             existing: _editing,
             onSubmit: _saveContact,
+            onSearch: _searchAccounts,
             onCancel: _editing == null ? null : () => setState(() => _editing = null),
           ),
         ],
