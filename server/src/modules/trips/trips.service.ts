@@ -14,7 +14,8 @@ import { UserModel } from '../auth/auth.model.js';
 import { CheckinModel } from '../checkins/checkins.model.js';
 import { RiskEventModel } from '../checkins/riskEvents.model.js';
 import { CircleModel } from '../circles/circles.model.js';
-import { ContactModel } from '../contacts/contacts.model.js';
+import { ContactModel, type IContact } from '../contacts/contacts.model.js';
+import { followersOf } from '../family/family.service.js';
 import { LocationModel } from '../locations/locations.model.js';
 import { isUnusualHourForRoute, UNUSUAL_HOUR_CHECKIN_MS } from '../routes/routes.service.js';
 import { ResponderAckModel } from '../share/responderAck.model.js';
@@ -60,7 +61,7 @@ export interface CreatedShareLinkInfo {
 export async function startTrip(
   userId: string,
   input: {
-    circleId: string;
+    circleId?: string | null;
     buddyContactId?: string | null;
     origin?: { lat: number; lng: number };
     destination: { lat: number; lng: number; label: string };
@@ -70,7 +71,6 @@ export async function startTrip(
   },
   opts: { emergencySosId?: string } = {},
 ): Promise<{ trip: ITrip; shareLinks: CreatedShareLinkInfo[] }> {
-  assertObjectId(input.circleId, 'circle');
   // SOS must always work, so only a normal trip needs a safe PIN. Demo accounts are exempt.
   if (!opts.emergencySosId) {
     const owner = await UserModel.findById(userId).select('email safePinHash');
@@ -78,17 +78,24 @@ export async function startTrip(
       throw new AppError(409, 'PIN_REQUIRED', 'Set a safe PIN before starting a trip.');
     }
   }
-  const circle = await CircleModel.findOne({ _id: input.circleId, ownerId: userId });
-  if (!circle) {
-    throw new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');
+  let circleId: mongoose.Types.ObjectId | null = null;
+  let contacts: IContact[] = [];
+  if (input.circleId) {
+    assertObjectId(input.circleId, 'circle');
+    const circle = await CircleModel.findOne({ _id: input.circleId, ownerId: userId });
+    if (!circle) {
+      throw new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');
+    }
+    circleId = circle._id;
+    contacts = await ContactModel.find({ circleId: circle._id });
   }
 
-  const contacts = await ContactModel.find({ circleId: circle._id });
-  if (contacts.length === 0) {
+  // Family members and circle mates follow every trip, so they count even without circle contacts.
+  if (contacts.length === 0 && (await followersOf(userId)).length === 0) {
     throw new AppError(
       400,
       'NO_CONTACTS',
-      'Add at least one contact to your circle before starting a trip.',
+      'Add someone to your circle, or join a family, before starting a trip.',
     );
   }
 
@@ -117,7 +124,7 @@ export async function startTrip(
 
   const trip = await TripModel.create({
     userId,
-    circleId: circle._id,
+    circleId,
     buddyContactId: input.buddyContactId || null,
     origin: input.origin ?? null,
     destination: input.destination,

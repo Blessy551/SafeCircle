@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 export const createTripSchema = z.object({
-  circleId: z.string().min(1, 'Circle is required'),
+  // Optional: a trip may be followed by family members alone.
+  circleId: z.string().min(1).optional().nullable(),
   buddyContactId: z.string().min(1).optional().nullable(),
   origin: z
     .object({

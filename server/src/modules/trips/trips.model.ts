@@ -11,7 +11,8 @@ export type TripStatus =
 
 export interface ITrip extends Document {
   userId: Types.ObjectId;
-  circleId: Types.ObjectId;
+  /** Null when only family members follow the trip. */
+  circleId: Types.ObjectId | null;
   buddyContactId?: Types.ObjectId | null;
   origin?: { lat: number; lng: number } | null;
   destination: {
@@ -37,7 +38,7 @@ export interface ITrip extends Document {
 const tripSchema = new Schema<ITrip>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    circleId: { type: Schema.Types.ObjectId, ref: 'Circle', required: true },
+    circleId: { type: Schema.Types.ObjectId, ref: 'Circle', default: null },
     buddyContactId: { type: Schema.Types.ObjectId, ref: 'Contact', default: null },
     origin: {
       type: {

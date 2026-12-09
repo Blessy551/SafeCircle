@@ -16,6 +16,18 @@ import '../settings/safe_pin_screen.dart';
 import '../../services/location/position_within.dart';
 
 const _etaPresets = [15, 30, 45, 60];
+
+/// Everyone else in the user's family groups, by name, each once.
+List<String> familyNames(List<Map<String, dynamic>> groups) {
+  final names = <String, String>{};
+  for (final g in groups) {
+    for (final m in List<Map<String, dynamic>>.from(g['members'] as List)) {
+      if (m['isYou'] == true) continue;
+      names[m['userId'] as String] = m['name'] as String;
+    }
+  }
+  return names.values.toList();
+}
 const _noteMax = 280;
 
 /// Arrival time for a clock time picked today; if it already passed, tomorrow.
@@ -54,6 +66,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   List<Map<String, dynamic>> _circles = [];
   String? _selectedCircleId;
   List<Map<String, dynamic>> _contacts = [];
+  /// Names of people in the user's family groups. They follow every trip, circle or not.
+  List<String> _family = [];
   String? _buddyId;
   bool _loading = true;
   bool _loadingContacts = false;
@@ -70,11 +84,14 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
 
   Future<void> _init() async {
     try {
-      final res = await ref.read(apiClientProvider).request('GET', '/circles');
-      final circles = List<Map<String, dynamic>>.from(res['circles'] as List);
+      final api = ref.read(apiClientProvider);
+      final results = await Future.wait([api.request('GET', '/circles'), api.request('GET', '/family/groups')]);
+      final circles = List<Map<String, dynamic>>.from(results[0]['circles'] as List);
+      final family = familyNames(List<Map<String, dynamic>>.from(results[1]['groups'] as List));
       if (!mounted) return;
       setState(() {
         _circles = circles;
+        _family = family;
         if (circles.isNotEmpty) _selectedCircleId = circles.first['_id'] as String;
       });
       if (_selectedCircleId != null) await _loadContacts(_selectedCircleId!);
@@ -249,6 +266,17 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     }
   }
 
+  /// Opens the family screen, then picks up any family joined there.
+  Future<void> _openFamily() async {
+    await context.push('/family');
+    try {
+      final res = await ref.read(apiClientProvider).request('GET', '/family/groups');
+      if (mounted) setState(() => _family = familyNames(List<Map<String, dynamic>>.from(res['groups'] as List)));
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
   DateTime? get _arrival {
     final now = DateTime.now();
     if (_customTime != null) return arrivalFor(_customTime!, now);
@@ -264,7 +292,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   }
 
   String? get _circleError {
-    if (_selectedCircleId == null) return 'Create a circle first so someone can follow your trip.';
+    if (_family.isNotEmpty) return null;
+    if (_selectedCircleId == null) return 'Create a circle or join a family so someone can follow your trip.';
     if (!_loadingContacts && _contacts.isEmpty) return 'Add at least one person to this circle first.';
     return null;
   }
@@ -684,7 +713,9 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     final error = _submitted ? _circleError : null;
     return _FormCard(
       title: 'Who follows this trip?',
-      trailing: _selectedCircleId == null ? null : WatchingBadge(count: _contacts.length),
+      trailing: _selectedCircleId == null && _family.isEmpty
+          ? null
+          : WatchingBadge(count: _contacts.length + _family.length),
       children: [
         if (_circles.isNotEmpty)
           DropdownButtonFormField<String>(
@@ -723,16 +754,36 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
             onChanged: (id) => setState(() => _buddyId = id),
           ),
         ],
+        if (_family.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          const Text('Family', style: TextStyle(fontWeight: FontWeight.w800, color: AppTokens.navy)),
+          const SizedBox(height: 4),
+          const Text('They see this trip in the app and are alerted if you need help.'),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final name in _family) ContactPill(contact: {'name': name, 'role': 'watcher'})],
+          ),
+        ],
         if (error != null) ...[
           _FieldError(text: error),
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () => context.go('/circle'),
-              icon: const Icon(LucideIcons.userPlus),
-              label: const Text('Go to my circle'),
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => context.go('/circle'),
+                icon: const Icon(LucideIcons.userPlus),
+                label: const Text('Go to my circle'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _openFamily,
+                icon: const Icon(LucideIcons.house),
+                label: const Text('Join a family'),
+              ),
+            ],
           ),
         ],
       ],

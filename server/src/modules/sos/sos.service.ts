@@ -3,6 +3,7 @@ import { AppError } from '../../lib/errors.js';
 import { cancelTimersForTrip } from '../../timers/timerService.js';
 import { CircleModel } from '../circles/circles.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
+import { followersOf } from '../family/family.service.js';
 import { type ITrip, TripModel } from '../trips/trips.model.js';
 import { isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
 import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
@@ -99,7 +100,8 @@ const EMERGENCY_TRIP_MS = 2 * 60 * 60 * 1000;
 /**
  * SOS pressed with no trip running. Uses the open trip if there is one; otherwise opens an
  * emergency trip on the user's first circle that has contacts, so every contact gets their
- * live link with the SOS. Idempotent on sosId: a retry never opens a second trip.
+ * live link with the SOS. With no such circle, the trip has no circle and the SOS reaches family
+ * and shared-circle members only. Idempotent on sosId: a retry never opens a second trip.
  */
 export async function triggerEmergencySos(
   userId: string,
@@ -118,11 +120,11 @@ export async function triggerEmergencySos(
         break;
       }
     }
-    if (!circleId) {
+    if (!circleId && (await followersOf(userId)).length === 0) {
       throw new AppError(
         400,
         'NO_CONTACTS',
-        'Nobody is in your circle yet, so SOS cannot reach anyone. Add a contact, or call 112 now.',
+        'Nobody is in your circle or family yet, so SOS cannot reach anyone. Add a contact, or call 112 now.',
       );
     }
     const loc = input.location;
