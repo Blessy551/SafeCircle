@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,6 +13,7 @@ import '../../core/widgets/circle_widgets.dart';
 import '../../services/api/api_client.dart';
 import '../../services/foreground/foreground_service.dart';
 import '../settings/safe_pin_screen.dart';
+import '../../services/location/position_within.dart';
 
 const _etaPresets = [15, 30, 45, 60];
 const _noteMax = 280;
@@ -87,12 +87,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       final live = ref.read(locationBatchServiceProvider).state.position;
       final pos = live != null && DateTime.now().difference(live.timestamp).inMinutes < 2
           ? live
-          : await Geolocator.getCurrentPosition(
-              locationSettings: const LocationSettings(
-                accuracy: LocationAccuracy.medium,
-                timeLimit: Duration(seconds: 8),
-              ),
-            );
+          : await positionWithin(const Duration(seconds: 8));
       if (!mounted) return;
       setState(() => _origin = LatLng(pos.latitude, pos.longitude));
       WidgetsBinding.instance.addPostFrameCallback((_) {

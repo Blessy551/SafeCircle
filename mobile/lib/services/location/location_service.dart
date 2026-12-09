@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:uuid/uuid.dart';
 import '../outbox/outbox_service.dart';
+import 'position_within.dart';
 
 enum GpsStatus { off, starting, on, denied, serviceDisabled }
 
@@ -77,11 +78,10 @@ class LocationBatchService {
 
     // Send a first fix right away so the circle sees the trip start where the user is.
     try {
-      final first = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 10),
-        ),
+      final first = await positionWithin(
+        const Duration(seconds: 10),
+        accuracy: LocationAccuracy.high,
+        maxAge: const Duration(seconds: 30),
       );
       _record(first);
       await flushBatch();
@@ -123,7 +123,7 @@ class LocationBatchService {
   Future<void> sendNow() async {
     if (_activeTripId == null) return;
     try {
-      _record(await Geolocator.getCurrentPosition());
+      _record(await positionWithin(const Duration(seconds: 10), maxAge: const Duration(seconds: 30)));
     } catch (_) {
       // Location unavailable; still flush whatever is buffered.
     }

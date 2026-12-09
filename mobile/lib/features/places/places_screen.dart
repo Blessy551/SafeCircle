@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,8 @@ import '../../core/config/app_config.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../services/location/position_within.dart';
+import 'nearby_places_cache.dart';
 
 class PlacesScreen extends ConsumerStatefulWidget {
   const PlacesScreen({super.key});
@@ -20,6 +23,13 @@ class PlacesScreen extends ConsumerStatefulWidget {
 }
 
 class _PlacesScreenState extends ConsumerState<PlacesScreen> {
+  /// Moving this far from where the list was fetched brings a fresh list.
+  static const double _refetchAfterMeters = 250;
+  /// A failed background refresh is not tried again sooner than this.
+  static const Duration _refreshBackoff = Duration(seconds: 30);
+  static const Duration _requestTimeout = Duration(seconds: 20);
+  static const List<String> _types = ['police', 'hospital', 'shop'];
+
   String _type = 'police';
   bool _mapMode = false;
   bool _loading = true;
@@ -27,16 +37,35 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
   LatLng _center = const LatLng(12.9716, 77.5946);
   List<Map<String, dynamic>> _places = [];
 
+  /// Where the list on screen was fetched.
+  LatLng? _fetchedAt;
+  final MotionTracker _motion = MotionTracker();
+  StreamSubscription<Position>? _positionSub;
+  Timer? _stillTimer;
+  bool _refreshing = false;
+  DateTime? _lastRefreshTry;
+
+  NearbyPlacesCache get _cache => ref.read(nearbyPlacesCacheProvider);
+
   @override
   void initState() {
     super.initState();
     _load();
   }
 
+  @override
+  void dispose() {
+    _positionSub?.cancel();
+    _stillTimer?.cancel();
+    super.dispose();
+  }
+
   /// Bumped on every load, so a slow answer for an older filter is dropped.
   int _loadId = 0;
 
-  Future<void> _load() async {
+  /// Shows the list for the selected type: from the cache when it was fetched near
+  /// here, otherwise from the server. [force] skips the cache (the Retry button).
+  Future<void> _load({bool force = false}) async {
     final id = ++_loadId;
     setState(() {
       _loading = true;
@@ -46,22 +75,22 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
     try {
       final pos = await _currentPosition();
       if (!mounted || id != _loadId) return;
-      _center = LatLng(pos.latitude, pos.longitude);
+      _center = pos;
+      _watchMovement();
 
-      final api = ref.read(apiClientProvider);
-      final path = '/places/nearby?lat=${_center.latitude}&lng=${_center.longitude}&type=$_type&radius=2000';
-      Map<String, dynamic> res;
-      try {
-        // Usually under 2 seconds. A first lookup for a new area can be slow on the map
-        // servers, so allow for that and quietly try once more before showing Retry.
-        res = await api.request('GET', path, timeout: const Duration(seconds: 30));
-      } catch (e) {
-        debugPrint('Places lookup slow or failed, trying again: $e');
+      if (!force) {
+        final kept = await _cache.lookup(_type, _center, DateTime.now());
         if (!mounted || id != _loadId) return;
-        res = await api.request('GET', path, timeout: const Duration(seconds: 30));
+        if (kept != null) {
+          _fetchedAt = kept.origin;
+          setState(() => _places = withDistancesFrom(_center, kept.places));
+          return;
+        }
       }
+
+      final places = await _fetch(_type, _center);
       if (!mounted || id != _loadId) return;
-      setState(() => _places = List<Map<String, dynamic>>.from(res['places'] as List));
+      setState(() => _places = withDistancesFrom(_center, places));
     } on http.ClientException catch (e) {
       debugPrint('Places request failed: $e');
       if (mounted && id == _loadId) {
@@ -76,38 +105,147 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
     }
   }
 
-  /// A fresh live-trip fix if there is one, otherwise asks the device. Without a
-  /// real location the results would be for the wrong city, so each failure
-  /// gets its own message.
-  Future<Position> _currentPosition() async {
-    final live = ref.read(locationBatchServiceProvider).state.position;
-    if (live != null && DateTime.now().difference(live.timestamp).inMinutes < 5) return live;
+  /// Asks the server for [type] around [at]. The answer is kept for this app run, and
+  /// saved on the device too when the person has been staying put.
+  Future<List<Map<String, dynamic>>> _fetch(String type, LatLng at) async {
+    final res = await ref.read(apiClientProvider).request(
+          'GET',
+          '/places/nearby?lat=${at.latitude}&lng=${at.longitude}&type=$type&radius=2000',
+          timeout: _requestTimeout,
+        );
+    final places = List<Map<String, dynamic>>.from(res['places'] as List);
+    final entry = CachedNearby(origin: at, savedAt: DateTime.now(), places: places);
+    if (_motion.isStill) {
+      await _cache.save(type, entry);
+    } else {
+      _cache.remember(type, entry);
+    }
+    if (type == _type) _fetchedAt = at;
+    return places;
+  }
 
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      throw Exception('Location is turned off on this device. Turn it on, then tap Retry.');
-    }
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
-      throw Exception(
-        'Location access is blocked. Allow location for this site in your browser settings '
-        '(the icon next to the address bar), then tap Retry.',
+  /// Follows the person while the screen is open, so the list keeps up with a walk.
+  void _watchMovement() {
+    if (_positionSub != null) return;
+    try {
+      _positionSub = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, distanceFilter: 20),
+      ).listen(
+        (p) {
+          _fixAt = DateTime.now();
+          _onPosition(LatLng(p.latitude, p.longitude));
+        },
+        onError: (Object e) => debugPrint('Places location updates stopped: $e'),
       );
+    } catch (e) {
+      debugPrint('Places location updates unavailable: $e');
+      return;
+    }
+    // A phone that stays put sends few or no new fixes, so check for that on a timer.
+    _stillTimer = Timer.periodic(const Duration(seconds: 15), (_) => _onPosition(_center));
+  }
+
+  void _onPosition(LatLng pos) {
+    if (!mounted) return;
+    final nowStill = _motion.update(pos, DateTime.now());
+    if (pos != _center) {
+      _center = pos;
+      if (_places.isNotEmpty) setState(() => _places = withDistancesFrom(pos, _places));
+    }
+    final fetchedAt = _fetchedAt;
+    if (!_loading && _error == null && fetchedAt != null && metersBetween(fetchedAt, pos) > _refetchAfterMeters) {
+      unawaited(_refresh());
+    }
+    if (nowStill) unawaited(_saveAllTypesHere());
+  }
+
+  /// On the move: swaps in the list for the new spot without hiding the current one.
+  Future<void> _refresh() async {
+    final last = _lastRefreshTry;
+    if (_refreshing || (last != null && DateTime.now().difference(last) < _refreshBackoff)) return;
+    _refreshing = true;
+    _lastRefreshTry = DateTime.now();
+    final id = _loadId;
+    final type = _type;
+    try {
+      final places = await _fetch(type, _center);
+      if (!mounted || id != _loadId || type != _type) return;
+      setState(() => _places = withDistancesFrom(_center, places));
+    } catch (e) {
+      debugPrint('Refreshing nearby places failed, keeping the current list: $e');
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  /// Staying put for about two minutes: saves this spot's lists for all three types on
+  /// the device, so switching filters or coming back here needs no network.
+  Future<void> _saveAllTypesHere() async {
+    final at = _center;
+    for (final type in _types) {
+      if (!mounted || !_motion.isStill) return;
+      try {
+        final kept = await _cache.lookup(type, at, DateTime.now());
+        if (kept != null) {
+          await _cache.save(type, kept);
+        } else {
+          await _fetch(type, at);
+        }
+      } catch (e) {
+        debugPrint('Could not save nearby $type places: $e');
+      }
+    }
+  }
+
+  /// When the location updates last gave a real fix. While that is recent, a filter
+  /// switch reuses it instead of asking the browser again.
+  DateTime? _fixAt;
+
+  /// The person's position, as fast as it can be had: the location updates this screen
+  /// already follows, then the live trip, then one fix capped at 10 seconds. Without a
+  /// real location the results would be for the wrong city, so each failure gets its
+  /// own message.
+  Future<LatLng> _currentPosition() async {
+    final fixAt = _fixAt;
+    if (fixAt != null && DateTime.now().difference(fixAt) < const Duration(minutes: 2)) return _center;
+
+    final live = ref.read(locationBatchServiceProvider).state.position;
+    if (live != null && DateTime.now().difference(live.timestamp).inMinutes < 5) {
+      return LatLng(live.latitude, live.longitude);
+    }
+
+    const blocked = 'Location access is blocked. Allow location for this site in your browser settings '
+        '(the icon next to the address bar), then tap Retry.';
+    if (kIsWeb) {
+      // On the web, asking for permission is itself a full location fix with no time
+      // limit, so skip it: the fix below shows the browser prompt when one is needed.
+      if (await Geolocator.checkPermission() == LocationPermission.deniedForever) throw Exception(blocked);
+    } else {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw Exception('Location is turned off on this device. Turn it on, then tap Retry.');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        throw Exception(blocked);
+      }
+      final last = await _lastKnown();
+      if (last != null && DateTime.now().difference(last.timestamp).inMinutes < 10) {
+        return LatLng(last.latitude, last.longitude);
+      }
     }
 
     try {
-      return await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 10),
-        ),
-      );
+      final pos = await positionWithin(const Duration(seconds: 10));
+      return LatLng(pos.latitude, pos.longitude);
+    } on PermissionDeniedException {
+      throw Exception(blocked);
     } catch (e) {
       debugPrint('Places location fix failed: $e');
       final last = await _lastKnown();
-      if (last != null) return last;
+      if (last != null) return LatLng(last.latitude, last.longitude);
       throw Exception('Could not find your location in time. Check that location is on, then tap Retry.');
     }
   }
@@ -208,7 +346,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                               children: [
                                 Text(_error!, textAlign: TextAlign.center),
                                 const SizedBox(height: 12),
-                                OutlinedButton(onPressed: _load, child: const Text('Retry')),
+                                OutlinedButton(onPressed: () => _load(force: true), child: const Text('Retry')),
                               ],
                             ),
                           ),
@@ -226,7 +364,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                                       textAlign: TextAlign.center,
                                     ),
                                     const SizedBox(height: 12),
-                                    OutlinedButton(onPressed: _load, child: const Text('Retry')),
+                                    OutlinedButton(onPressed: () => _load(force: true), child: const Text('Retry')),
                                   ],
                                 ),
                               ),

@@ -191,7 +191,7 @@ describe('Route Profiles and Nearby Places', () => {
     expect(res1.body.places).toHaveLength(2);
     expect(res1.body.places[0].hoursListed).toBe(false);
     expect(res1.body.places[1].hoursListed).toBe(true);
-    // Every Overpass server is asked once, in parallel.
+    // The fast search service and the main Overpass server are asked first.
     const callsAfterFirst = fetchMock.mock.calls.length;
     expect(callsAfterFirst).toBeGreaterThanOrEqual(1);
 
