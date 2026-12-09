@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/circle_widgets.dart';
 import '../../core/widgets/empty_state.dart';
