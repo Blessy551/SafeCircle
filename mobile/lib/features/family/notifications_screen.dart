@@ -32,7 +32,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final t = Theme.of(context).textTheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppBar(
+        title: const Text('Notifications'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => context.push('/activity'),
+            icon: const Icon(LucideIcons.route),
+            label: const Text('Trip activity'),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: items.isEmpty && _loading
             ? const Center(child: CircularProgressIndicator(color: AppTokens.navy))
@@ -55,6 +64,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     'sos' => LucideIcons.siren,
                     'missed_checkin' => LucideIcons.bellRing,
                     'arrived' => LucideIcons.badgeCheck,
+                    'on_the_way' || 'contact_checking' || 'contact_reached' => LucideIcons.users,
                     _ => LucideIcons.navigation,
                   };
                   return Material(

@@ -9,6 +9,13 @@ final familyStatusProvider = FutureProvider.autoDispose<List<Map<String, dynamic
   return List<Map<String, dynamic>>.from((res['people'] as List?) ?? []);
 });
 
+/// Trips of everyone the user follows (open ones and the last 48 hours), each with its events.
+final tripActivityProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  if (!ref.watch(authProvider).authenticated) return [];
+  final res = await ref.read(apiClientProvider).request('GET', '/family/activity');
+  return List<Map<String, dynamic>>.from((res['trips'] as List?) ?? []);
+});
+
 class NotificationsState {
   final int unread;
   final List<Map<String, dynamic>> items;
@@ -53,7 +60,10 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
       _seen.addAll(items.map((n) => n['id'] as String));
       _primed = true;
       state = NotificationsState(unread: (res['unread'] as num?)?.toInt() ?? 0, items: items, fresh: fresh);
-      if (fresh.isNotEmpty) _ref.invalidate(familyStatusProvider);
+      if (fresh.isNotEmpty) {
+        _ref.invalidate(familyStatusProvider);
+        _ref.invalidate(tripActivityProvider);
+      }
     } catch (_) {
       // Offline; try again on the next tick.
     }

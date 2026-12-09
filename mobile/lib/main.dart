@@ -13,6 +13,7 @@ import 'features/checkin/checkin_screen.dart';
 import 'features/circle/circle_screen.dart';
 import 'features/demo/demo_screen.dart';
 import 'features/family/family_groups_screen.dart';
+import 'features/family/trip_activity_screen.dart';
 import 'features/family/family_person_screen.dart';
 import 'features/family/notifications_screen.dart';
 import 'features/fakecall/fake_call_screen.dart';
@@ -103,6 +104,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
         GoRoute(path: '/fake-call', builder: (_, __) => const FakeCallScreen()),
         GoRoute(path: '/demo', builder: (_, __) => const DemoScreen()),
         GoRoute(path: '/family', builder: (_, __) => const FamilyGroupsScreen()),
+        GoRoute(path: '/activity', builder: (_, __) => const TripActivityScreen()),
         GoRoute(
           path: '/family/person/:userId',
           builder: (_, state) => FamilyPersonScreen(userId: state.pathParameters['userId']!),
