@@ -23,4 +23,5 @@ export const routeQuerySchema = z.object({
   fromLng: lng,
   toLat: lat,
   toLng: lng,
+  profile: z.enum(['foot', 'car']).default('foot'),
 });

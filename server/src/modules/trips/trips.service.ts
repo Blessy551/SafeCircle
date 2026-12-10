@@ -26,6 +26,7 @@ import {
   type ITrip,
   OPEN_STATUSES,
   shownStatus,
+  type TravelMode,
   type TripDuress,
   TripModel,
   type TripStatus,
@@ -75,6 +76,7 @@ export async function startTrip(
     destination: { lat: number; lng: number; label: string };
     expectedArrival: string;
     note?: string;
+    travelMode?: TravelMode;
     pin?: string;
   },
   opts: { emergencySosId?: string; duress?: TripDuress } = {},
@@ -139,6 +141,7 @@ export async function startTrip(
     destination: input.destination,
     expectedArrival,
     note: input.note || null,
+    travelMode: input.travelMode ?? null,
     status: 'active',
     startedAt: now,
     checkinWindowMs,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cancelSosSchema } from '../sos/sos.schema.js';
+import { TRAVEL_MODES } from './trips.model.js';
 
 /** The PIN, and where the traveller is, which the circle needs if it was the duress PIN. */
 export const endTripSchema = cancelSosSchema.pick({ pin: true, location: true });
@@ -29,6 +30,7 @@ export const createTripSchema = z.object({
       message: 'Expected arrival must be within the next 24 hours.',
     }),
   note: z.string().trim().max(280, 'Trip note must be 280 characters or fewer').optional(),
+  travelMode: z.enum(TRAVEL_MODES).optional(),
   pin: z
     .string()
     .regex(/^\d{4,6}$/, 'Share PIN must be 4 to 6 digits')

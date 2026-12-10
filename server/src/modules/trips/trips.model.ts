@@ -24,6 +24,9 @@ export interface TripDuress {
   shownStatus: ShownStatus;
 }
 
+export const TRAVEL_MODES = ['walk', 'two_wheeler', 'car', 'bus'] as const;
+export type TravelMode = (typeof TRAVEL_MODES)[number];
+
 export interface ITrip extends Document {
   userId: Types.ObjectId;
   /** Null when only family members follow the trip. */
@@ -38,6 +41,8 @@ export interface ITrip extends Document {
   expectedArrival: Date;
   /** Optional free-text note from the user, such as the bus they are taking. */
   note?: string | null;
+  /** Null for an SOS without a trip, and when the app could not tell. */
+  travelMode?: TravelMode | null;
   extensions: number;
   status: TripStatus;
   startedAt: Date;
@@ -91,6 +96,7 @@ const tripSchema = new Schema<ITrip>(
     },
     expectedArrival: { type: Date, required: true },
     note: { type: String, trim: true, maxlength: 280, default: null },
+    travelMode: { type: String, enum: [...TRAVEL_MODES, null], default: null },
     extensions: { type: Number, default: 0 },
     status: {
       type: String,

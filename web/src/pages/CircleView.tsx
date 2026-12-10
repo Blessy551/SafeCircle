@@ -26,6 +26,13 @@ import {
   Shield,
 } from 'lucide-react';
 
+const TRAVEL_TEXT = {
+  walk: 'Travelling on foot',
+  two_wheeler: 'Travelling by two-wheeler',
+  car: 'Travelling by car',
+  bus: 'Travelling by bus',
+};
+
 interface ShareViewData {
   trip: {
     id: string;
@@ -35,6 +42,7 @@ interface ShareViewData {
     /** The duress PIN was used: nobody should call the traveller. */
     silent?: boolean;
     destination: { lat: number; lng: number; label: string };
+    travelMode?: keyof typeof TRAVEL_TEXT | null;
     expectedArrival: string;
     startedAt: string;
     updatedAt: string;
@@ -441,6 +449,12 @@ export function CircleView() {
                 <MapPin size={18} aria-hidden="true" />
                 <span>Destination: {screen.data.trip.destination.label}</span>
               </p>
+              {screen.data.trip.travelMode && (
+                <p style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Navigation size={18} aria-hidden="true" />
+                  <span>{TRAVEL_TEXT[screen.data.trip.travelMode]}</span>
+                </p>
+              )}
               <p className="sc-muted" style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Clock size={18} aria-hidden="true" />
                 <span>

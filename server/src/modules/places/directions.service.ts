@@ -1,11 +1,14 @@
 import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 
-// Destination search and walking routes for the start-trip map. Both come from free
+// Destination search and routes for the start-trip map. Both come from free
 // OpenStreetMap services: Photon is built for search-as-you-type, and the FOSSGIS
-// router has a real walking profile. The app never calls them directly.
+// router has real foot and car profiles. The app never calls them directly.
 const PHOTON_URL = 'https://photon.komoot.io';
-const FOOT_ROUTER_URL = 'https://routing.openstreetmap.de/routed-foot/route/v1/driving';
+// The profile is the `routed-` part; the router ignores the one at the end. It also has
+// `routed-bike`, which is a bicycle, and nothing for motorcycles or buses. Car times are for
+// empty roads: there is no traffic data.
+const ROUTER_URL = 'https://routing.openstreetmap.de';
 const TIMEOUT_MS = 6_000;
 const HEADERS = { 'User-Agent': 'SafeCircle/1.0 (student safety app)', Accept: 'application/json' };
 
@@ -60,13 +63,19 @@ export async function reverseGeocode(input: { lat: number; lng: number }): Promi
   return first ? { ...toSuggestion(first), lat: input.lat, lng: input.lng } : null;
 }
 
-export async function walkingRoute(input: { fromLat: number; fromLng: number; toLat: number; toLng: number }) {
+export async function findRoute(input: {
+  fromLat: number;
+  fromLng: number;
+  toLat: number;
+  toLng: number;
+  profile: 'foot' | 'car';
+}) {
   const coords = `${input.fromLng},${input.fromLat};${input.toLng},${input.toLat}`;
   const json = await getJson<{
     routes?: Array<{ distance: number; duration: number; geometry: { coordinates: [number, number][] } }>;
-  }>(`${FOOT_ROUTER_URL}/${coords}?overview=full&geometries=geojson`, 'route');
+  }>(`${ROUTER_URL}/routed-${input.profile}/route/v1/driving/${coords}?overview=full&geometries=geojson`, 'route');
   const route = json.routes?.[0];
-  if (!route) throw new AppError(404, 'NO_ROUTE', 'No walking route found. The pin is still saved.');
+  if (!route) throw new AppError(404, 'NO_ROUTE', 'No route found. The pin is still saved.');
   return {
     distanceMeters: Math.round(route.distance),
     durationMinutes: Math.max(1, Math.round(route.duration / 60)),
