@@ -11,7 +11,7 @@ import { stopAllDemoMovers } from '../src/modules/demo/demo.mover.js';
 import { FamilyGroupModel, NotificationModel } from '../src/modules/family/family.model.js';
 import { RouteProfileModel } from '../src/modules/routes/routes.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 // Demo mode is off by default, so this file turns it on before the app is imported.
 vi.hoisted(() => {
@@ -34,7 +34,7 @@ async function counts(): Promise<Record<string, number>> {
 
 it('previews, then deletes demo data and leaves real data alone', async () => {
   // A real user with a trip of their own, who also has a demo person in their circle and family.
-  const reg = await request(app).post('/auth/register').send({
+  const reg = await registerUser(app, {
     name: 'Riya',
     email: 'riya@example.com',
     phone: '+919876543210',

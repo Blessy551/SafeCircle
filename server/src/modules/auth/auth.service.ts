@@ -5,6 +5,7 @@ import { DEMO_DOMAIN, isDemoEmail } from '../../lib/demo.js';
 import { AppError } from '../../lib/errors.js';
 import { newUuid, sha256 } from '../../lib/ids.js';
 import { type IUser, UserModel } from './auth.model.js';
+import { checkCode, sendCode } from './emailCode.service.js';
 
 const BCRYPT_ROUNDS = 10;
 const ACCESS_TTL_SEC = 15 * 60;
@@ -48,44 +49,44 @@ function signRefreshToken(userId: string): { token: string; expiresAt: Date } {
   return { token, expiresAt };
 }
 
+interface Session {
+  user: SafeUser;
+  accessToken: string;
+  refreshToken: string;
+}
+
+/**
+ * Creates the account and emails a code. There is no session until the code is entered.
+ * An address that was never verified can be registered again, so a typo or a stranger cannot
+ * keep it from its owner.
+ */
 export async function register(input: {
   name: string;
   email: string;
   phone: string;
   password: string;
-}): Promise<{ user: SafeUser; accessToken: string; refreshToken: string }> {
+}): Promise<{ email: string }> {
   if (input.email.toLowerCase().endsWith(`@${DEMO_DOMAIN}`)) {
     // Reserved for the built-in demo people, which run test scenarios.
     throw new AppError(400, 'EMAIL_RESERVED', 'Use your own email address to create an account.');
   }
   const existing = await UserModel.findOne({ email: input.email.toLowerCase() });
-  if (existing) {
+  if (existing?.emailVerified) {
     throw new AppError(409, 'EMAIL_IN_USE', 'An account with this email already exists.');
   }
 
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
-  const user = new UserModel({
-    name: input.name,
-    email: input.email.toLowerCase(),
-    phone: input.phone,
-    passwordHash,
-  });
-
-  const accessToken = signAccessToken(String(user._id));
-  const refresh = signRefreshToken(String(user._id));
-  user.refreshTokens.push({
-    tokenHash: sha256(refresh.token),
-    expiresAt: refresh.expiresAt,
-  });
-
-  await user.save();
-  return { user: toSafeUser(user), accessToken, refreshToken: refresh.token };
+  const details = { name: input.name, phone: input.phone, passwordHash };
+  if (existing) {
+    await sendCode(existing, details);
+    return { email: existing.email };
+  }
+  const user = await UserModel.create({ ...details, email: input.email.toLowerCase(), emailVerified: false });
+  await sendCode(user);
+  return { email: user.email };
 }
 
-export async function login(input: {
-  email: string;
-  password: string;
-}): Promise<{ user: SafeUser; accessToken: string; refreshToken: string }> {
+async function checkPassword(input: { email: string; password: string }): Promise<IUser> {
   const user = await UserModel.findOne({ email: input.email.toLowerCase() });
   if (!user) {
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
@@ -95,25 +96,30 @@ export async function login(input: {
   if (!valid) {
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
   }
-
-  const now = new Date();
-  user.refreshTokens = user.refreshTokens.filter((t) => t.expiresAt > now);
-
-  const accessToken = signAccessToken(String(user._id));
-  const refresh = signRefreshToken(String(user._id));
-  user.refreshTokens.push({
-    tokenHash: sha256(refresh.token),
-    expiresAt: refresh.expiresAt,
-  });
-
-  await user.save();
-  return { user: toSafeUser(user), accessToken, refreshToken: refresh.token };
+  return user;
 }
 
-/** Signs in a user without a password. Used only by the demo module. */
-export async function issueSession(
-  userId: string,
-): Promise<{ user: SafeUser; accessToken: string; refreshToken: string }> {
+export async function login(input: { email: string; password: string }): Promise<Session> {
+  const user = await checkPassword(input);
+  if (!user.emailVerified) {
+    throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'Verify your email address to sign in.');
+  }
+  return issueSession(String(user._id));
+}
+
+/** Verifies the address and signs in. Repeating it after a lost answer just signs in. */
+export async function verifyEmail(input: { email: string; password: string; code: string }): Promise<Session> {
+  const user = await checkPassword(input);
+  if (!user.emailVerified) await checkCode(user, input.code);
+  return issueSession(String(user._id));
+}
+
+export async function resendCode(input: { email: string; password: string }): Promise<void> {
+  await sendCode(await checkPassword(input));
+}
+
+/** Signs in a user without checking anything. The caller must have done that. */
+export async function issueSession(userId: string): Promise<Session> {
   const user = await UserModel.findById(userId);
   if (!user) {
     throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');

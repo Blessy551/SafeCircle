@@ -5,6 +5,7 @@ import { startAlertWorker } from './alerts/alertWorker.js';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
+import { markExistingUsersVerified } from './modules/auth/emailCode.service.js';
 import { initSocket } from './realtime/socket.js';
 import { startTimerWorker } from './timers/worker.js';
 
@@ -14,6 +15,11 @@ async function main(): Promise<void> {
   // the first request, or duplicate alerts can slip in on a fresh database.
   await Promise.all(mongoose.modelNames().map((name) => mongoose.model(name).init()));
   logger.info('Connected to MongoDB');
+  const migrated = await markExistingUsersVerified();
+  if (migrated > 0) logger.info({ users: migrated }, 'Marked existing accounts as email verified');
+  if (env.NODE_ENV === 'production' && env.ALERT_PROVIDER === 'console') {
+    logger.warn('ALERT_PROVIDER=console: no email is sent, so new accounts cannot get their verification code');
+  }
 
   registerAgents();
   await startTimerWorker();

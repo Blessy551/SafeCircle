@@ -81,12 +81,20 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> login(String email, String password) async {
-    final res = await _api.request(
-      'POST',
-      '/auth/login',
-      body: {'email': email, 'password': password},
-      auth: false,
-    );
+    await _signIn('/auth/login', {'email': email, 'password': password});
+  }
+
+  /// Checks the emailed code and signs in.
+  Future<void> verifyEmail(String email, String password, String code) async {
+    await _signIn('/auth/verify-email', {'email': email, 'password': password, 'code': code});
+  }
+
+  Future<void> resendCode(String email, String password) async {
+    await _api.request('POST', '/auth/resend-code', body: {'email': email, 'password': password}, auth: false);
+  }
+
+  Future<void> _signIn(String path, Map<String, dynamic> body) async {
+    final res = await _api.request('POST', path, body: body, auth: false);
     await _api.saveTokens(
       res['accessToken'] as String,
       res['refreshToken'] as String,
@@ -98,8 +106,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
+  /// Creates the account. The server emails a code; [verifyEmail] then signs in.
   Future<void> register(String name, String email, String phone, String password) async {
-    final res = await _api.request(
+    await _api.request(
       'POST',
       '/auth/register',
       body: {
@@ -109,15 +118,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
         'password': password,
       },
       auth: false,
-    );
-    await _api.saveTokens(
-      res['accessToken'] as String,
-      res['refreshToken'] as String,
-    );
-    state = AuthState(
-      loading: false,
-      authenticated: true,
-      user: res['user'] as Map<String, dynamic>,
     );
   }
 

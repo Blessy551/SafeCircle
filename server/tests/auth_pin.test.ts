@@ -1,14 +1,14 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
 const app = createApp();
 
 async function signUp(email = 'pin@example.com'): Promise<string> {
-  const reg = await request(app).post('/auth/register').send({
+  const reg = await registerUser(app, {
     name: 'Pin Tester',
     email,
     phone: '+919876543299',

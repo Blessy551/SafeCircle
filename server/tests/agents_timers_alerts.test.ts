@@ -13,7 +13,7 @@ import { SosEventModel } from '../src/modules/sos/sosEvents.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
 import { TimerModel } from '../src/timers/timers.model.js';
 import { processDueTimers, recoverStaleTimers } from '../src/timers/worker.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -28,7 +28,7 @@ async function waitFor(fn: () => Promise<boolean>, timeoutMs = 2000): Promise<vo
 }
 
 async function setupTripFixture(withBuddy = true) {
-  const reg = await request(app).post('/auth/register').send({
+  const reg = await registerUser(app, {
     name: 'Riya',
     email: `riya-${newUuid()}@example.com`,
     phone: '+919876543210',

@@ -2,7 +2,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { newUuid } from '../src/lib/ids.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -10,7 +10,7 @@ const app = createApp();
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 async function userWithCircle(): Promise<{ token: string; circleId: string }> {
-  const reg = await request(app).post('/auth/register').send({
+  const reg = await registerUser(app, {
     name: 'Riya',
     email: `riya-${newUuid()}@example.com`,
     phone: '+919876543210',

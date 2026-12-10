@@ -5,7 +5,7 @@ import { AlertModel } from '../src/alerts/alerts.model.js';
 import { createApp } from '../src/app.js';
 import { newUuid } from '../src/lib/ids.js';
 import { stopAllDemoMovers } from '../src/modules/demo/demo.mover.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -17,7 +17,7 @@ beforeAll(() => registerAgents());
 afterAll(() => stopAllDemoMovers());
 
 async function userWithPin(name: string): Promise<string> {
-  const reg = await request(app).post('/auth/register').send({
+  const reg = await registerUser(app, {
     name,
     email: `${name.toLowerCase()}-${newUuid()}@example.com`,
     phone: '+919876543210',

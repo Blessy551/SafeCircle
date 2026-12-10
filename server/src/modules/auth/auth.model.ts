@@ -5,11 +5,24 @@ export interface IRefreshTokenEntry {
   expiresAt: Date;
 }
 
+/** The code emailed to prove the address. Removed once the account is verified. */
+export interface IEmailCode {
+  hash: string;
+  expiresAt: Date;
+  attempts: number;
+  /** When the latest code went out. Unset when sending it failed. */
+  sentAt?: Date;
+  /** The last resends, oldest first. The first code is not one. */
+  resentAt: Date[];
+}
+
 export interface IUser extends Document {
   name: string;
   email: string;
   phone: string;
   passwordHash: string;
+  emailVerified: boolean;
+  emailCode?: IEmailCode;
   duressPinHash?: string | null;
   safePinHash?: string | null;
   pinFailedAttempts: number;
@@ -28,12 +41,25 @@ const refreshTokenSchema = new Schema<IRefreshTokenEntry>(
   { _id: false },
 );
 
+const emailCodeSchema = new Schema<IEmailCode>(
+  {
+    hash: { type: String, required: true },
+    expiresAt: { type: Date, required: true },
+    attempts: { type: Number, default: 0 },
+    sentAt: { type: Date },
+    resentAt: { type: [Date], default: [] },
+  },
+  { _id: false },
+);
+
 const userSchema = new Schema<IUser>(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },
     passwordHash: { type: String, required: true },
+    emailVerified: { type: Boolean, default: false, required: true },
+    emailCode: { type: emailCodeSchema, default: undefined },
     duressPinHash: { type: String, default: null },
     safePinHash: { type: String, default: null },
     pinFailedAttempts: { type: Number, default: 0 },

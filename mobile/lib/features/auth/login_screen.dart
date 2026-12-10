@@ -4,6 +4,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/ui_kit.dart';
+import '../../services/api/api_client.dart';
+import 'verify_email_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -16,11 +18,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _isRegister = false;
   bool _busy = false;
   String? _error;
+  String? _confirmError;
 
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
 
   @override
   void dispose() {
@@ -28,10 +32,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _emailCtrl.dispose();
     _phoneCtrl.dispose();
     _passCtrl.dispose();
+    _confirmCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
+    if (_isRegister && _confirmCtrl.text != _passCtrl.text) {
+      setState(() => _confirmError = 'The passwords do not match.');
+      return;
+    }
+    final email = _emailCtrl.text.trim();
+    final password = _passCtrl.text;
     setState(() {
       _busy = true;
       _error = null;
@@ -41,18 +52,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (_isRegister) {
         await notifier.register(
           _nameCtrl.text.trim(),
-          _emailCtrl.text.trim(),
+          email,
           _phoneCtrl.text.trim(),
-          _passCtrl.text,
+          password,
         );
+        _openVerify(email, password, codeJustSent: true);
       } else {
-        await notifier.login(_emailCtrl.text.trim(), _passCtrl.text);
+        await notifier.login(email, password);
+      }
+    } on ApiException catch (e) {
+      if (e.code == 'EMAIL_NOT_VERIFIED') {
+        _openVerify(email, password, codeJustSent: false);
+      } else if (mounted) {
+        setState(() => _error = e.message);
       }
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// This form stays underneath, still filled in, for "Wrong email? Go back".
+  void _openVerify(String email, String password, {required bool codeJustSent}) {
+    if (!mounted) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => VerifyEmailScreen(email: email, password: password, codeJustSent: codeJustSent),
+      ),
+    );
+  }
+
+  /// Clears the mismatch message as soon as either password field changes.
+  void _onPasswordChanged(String _) {
+    if (_confirmError != null) setState(() => _confirmError = null);
   }
 
   Widget _notice(String text, {required Color color}) {
@@ -133,9 +166,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           controller: _passCtrl,
                           decoration: const InputDecoration(labelText: 'Password'),
                           obscureText: true,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _busy ? null : _submit(),
+                          textInputAction: _isRegister ? TextInputAction.next : TextInputAction.done,
+                          onChanged: _onPasswordChanged,
+                          onSubmitted: (_) => _busy || _isRegister ? null : _submit(),
                         ),
+                        if (_isRegister) ...[
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _confirmCtrl,
+                            decoration: InputDecoration(labelText: 'Confirm password', errorText: _confirmError),
+                            obscureText: true,
+                            textInputAction: TextInputAction.done,
+                            onChanged: _onPasswordChanged,
+                            onSubmitted: (_) => _busy ? null : _submit(),
+                          ),
+                        ],
                         const SizedBox(height: 18),
                         ElevatedButton(
                           onPressed: _busy ? null : _submit,
@@ -152,6 +197,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               : () => setState(() {
                                     _isRegister = !_isRegister;
                                     _error = null;
+                                    _confirmError = null;
+                                    _confirmCtrl.clear();
                                   }),
                           child: Text(
                             _isRegister

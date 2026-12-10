@@ -4,7 +4,7 @@ import { registerAgents } from '../src/agents/index.js';
 import { AlertModel } from '../src/alerts/alerts.model.js';
 import { createApp } from '../src/app.js';
 import { newUuid } from '../src/lib/ids.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -13,7 +13,7 @@ const app = createApp();
 beforeAll(() => registerAgents());
 
 async function register(name: string, email: string): Promise<string> {
-  const res = await request(app).post('/auth/register').send({
+  const res = await registerUser(app, {
     name,
     email,
     phone: '+919876543210',

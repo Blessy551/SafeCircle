@@ -16,7 +16,7 @@ import { SosEventModel } from '../src/modules/sos/sosEvents.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
 import { TimerModel } from '../src/timers/timers.model.js';
 import { processDueTimers, registerTimerHandler } from '../src/timers/worker.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -38,7 +38,7 @@ interface ShareLinkInfo {
 }
 
 async function startTripFixture(opts: { pin?: string } = {}) {
-  const reg = await request(app).post('/auth/register').send({
+  const reg = await registerUser(app, {
     name: 'Riya',
     email: `riya-${newUuid()}@example.com`,
     phone: '+919876543210',

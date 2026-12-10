@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { LocationModel } from '../src/modules/locations/locations.model.js';
 import { newUuid } from '../src/lib/ids.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
 const app = createApp();
 
 async function setupUserAndCircle() {
-  const reg = await request(app).post('/auth/register').send({
+  const reg = await registerUser(app, {
     name: 'Riya',
     email: `riya-${newUuid()}@example.com`,
     phone: '+919876543210',

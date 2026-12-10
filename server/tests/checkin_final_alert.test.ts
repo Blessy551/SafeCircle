@@ -9,7 +9,7 @@ import { TripModel } from '../src/modules/trips/trips.model.js';
 import { scheduleTimer } from '../src/timers/timerService.js';
 import { TimerModel } from '../src/timers/timers.model.js';
 import { processDueTimers } from '../src/timers/worker.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -29,7 +29,7 @@ async function waitFor(fn: () => Promise<boolean>, timeoutMs = 3000): Promise<bo
 
 /** A trip with two contacts, already in the alert state. */
 async function alertTrip(): Promise<string> {
-  const reg = await request(app).post('/auth/register').send({
+  const reg = await registerUser(app, {
     name: 'Riya',
     email: 'riya@example.com',
     phone: '+919876543210',

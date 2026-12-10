@@ -4,7 +4,7 @@ import { registerAgents } from '../src/agents/index.js';
 import { createApp } from '../src/app.js';
 import { ContactModel } from '../src/modules/contacts/contacts.model.js';
 import { NotificationModel } from '../src/modules/family/family.model.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -15,7 +15,7 @@ beforeAll(() => registerAgents());
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 async function register(name: string, email: string): Promise<{ token: string; id: string }> {
-  const res = await request(app).post('/auth/register').send({
+  const res = await registerUser(app, {
     name,
     email,
     phone: '+919876543210',

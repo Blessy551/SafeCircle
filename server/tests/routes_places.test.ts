@@ -7,14 +7,14 @@ import { createApp } from '../src/app.js';
 import { newUuid } from '../src/lib/ids.js';
 import { UNUSUAL_HOUR_CHECKIN_MS } from '../src/modules/routes/routes.service.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
 const app = createApp();
 
 async function setupUserWithCircle() {
-  const reg = await request(app).post('/auth/register').send({
+  const reg = await registerUser(app, {
     name: 'Riya',
     email: `riya-${newUuid()}@example.com`,
     phone: '+919876543210',

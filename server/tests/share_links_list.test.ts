@@ -2,7 +2,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -10,7 +10,7 @@ const app = createApp();
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 async function register(name: string, email: string): Promise<string> {
-  const res = await request(app).post('/auth/register').send({
+  const res = await registerUser(app, {
     name,
     email,
     phone: '+919876543210',

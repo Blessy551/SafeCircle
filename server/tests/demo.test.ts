@@ -5,7 +5,7 @@ import { createDefaultProviders, processDueAlerts, setAlertProviders } from '../
 import { AlertModel } from '../src/alerts/alerts.model.js';
 import { createApp } from '../src/app.js';
 import { stopAllDemoMovers } from '../src/modules/demo/demo.mover.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 // Demo mode is off by default, so this file turns it on before the app is imported.
 vi.hoisted(() => {
@@ -62,7 +62,7 @@ describe('demo personas and scenarios', () => {
   });
 
   it('refuses scenarios for a real account', async () => {
-    const reg = await request(app).post('/auth/register').send({
+    const reg = await registerUser(app, {
       name: 'Real',
       email: 'real@example.com',
       phone: '+919876543210',

@@ -42,6 +42,11 @@ export function setAlertProviders(providers: AlertProviders): void {
   activeProviders = providers;
 }
 
+/** Sends one email right away, outside the queue: no retries, and nothing is stored. */
+export async function sendEmail(email: { to: string; subject: string; body: string }): Promise<void> {
+  await activeProviders.email.send({ channel: 'email', ...email });
+}
+
 const demoProvider = new ConsoleAlertProvider();
 
 async function isDemoTrip(tripId: string): Promise<boolean> {

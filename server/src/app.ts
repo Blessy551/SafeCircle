@@ -98,6 +98,7 @@ export function createApp(): express.Express {
         },
       });
     app.use(['/auth/login', '/auth/register'], strict(20));
+    app.use(['/auth/verify-email', '/auth/resend-code'], strict(30));
     app.use('/family/groups/join', strict(10));
     // Name search is a directory lookup, so cap how fast anyone can sweep it.
     app.use('/contacts/search', rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many searches. Wait a minute and try again.' } } }));

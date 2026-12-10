@@ -12,7 +12,7 @@ import { LocationModel } from '../src/modules/locations/locations.model.js';
 import { SosEventModel } from '../src/modules/sos/sosEvents.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
 import { initSocket } from '../src/realtime/socket.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -26,9 +26,7 @@ const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 beforeAll(() => registerAgents());
 
 async function register(name: string, email: string): Promise<{ token: string; id: string }> {
-  const res = await request(app)
-    .post('/auth/register')
-    .send({ name, email, phone: '+919876543210', password: 'password123' });
+  const res = await registerUser(app, { name, email, phone: '+919876543210', password: 'password123' });
   return { token: res.body.accessToken, id: res.body.user.id };
 }
 

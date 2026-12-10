@@ -173,7 +173,8 @@ All server settings are environment variables. See `.env.example`.
 | `APP_BASE_URL` | Public URL of the API |
 | `WEB_BASE_URL` | Public URL of the circle view. It is always allowed by CORS |
 | `CORS_ORIGINS` | Extra browser origins allowed by CORS, comma separated. Set this to your deployed website, for example `https://safecircle.example.com` |
-| `ALERT_PROVIDER` | `console` (log only) or `aws` (SES email and SNS SMS) |
+| `ALERT_PROVIDER` | `console` (log only), `smtp` (real email, SMS only logged) or `aws` (SES email and SNS SMS). New accounts must enter a code sent by email. With `console` the code is only in the server log, so use `smtp` or `aws` in production |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Used when `ALERT_PROVIDER=smtp` |
 | `AWS_REGION`, `SES_FROM`, `SNS_SENDER_ID` | Used when `ALERT_PROVIDER=aws` |
 | `LLM_ENABLED`, `GEMINI_API_KEY` | Optional message wording. Off by default |
 | `OVERPASS_URL` | OpenStreetMap Overpass endpoint for nearby safe places. Backup servers are tried at the same time |

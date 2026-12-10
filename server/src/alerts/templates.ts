@@ -44,6 +44,21 @@ export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string
   }
 }
 
+export function renderVerificationEmail(code: string): { subject: string; body: string } {
+  return {
+    subject: 'Your SafeCircle code',
+    body: [
+      'Hello from SafeCircle.',
+      '',
+      `Your code is ${code}`,
+      '',
+      'Enter it in SafeCircle to verify your email address. It expires in 10 minutes.',
+      '',
+      'If you did not sign up for SafeCircle, ignore this email.',
+    ].join('\n'),
+  };
+}
+
 export function renderEmailContent(
   reason: AlertReason,
   ctx: TemplateContext,

@@ -46,12 +46,13 @@ function escapeRegex(s: string): string {
 }
 
 /**
- * Finds accounts by exact full name (case-insensitive). The email is masked so the result
+ * Finds verified accounts by exact full name (case-insensitive). The email is masked so the result
  * only helps tell two people with the same name apart; the real address stays server-side.
  */
 export async function searchAccounts(userId: string, name: string) {
   const users = await UserModel.find({
     _id: { $ne: userId },
+    emailVerified: true,
     name: { $regex: `^${escapeRegex(name)}$`, $options: 'i' },
   })
     .select('name email')
