@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -9,14 +9,14 @@ const app = createApp();
 
 describe('Auth, Profile, Circles, and Contacts', () => {
   it('registers, logs in, rotates refresh token, rejects reused refresh token, and logs out', async () => {
-    const reg = await request(app).post('/auth/register').send({
+    const reg = await registerUser(app, {
       name: 'Riya Sharma',
       email: 'riya@example.com',
       phone: '+919876543210',
       password: 'password123',
     });
 
-    expect(reg.status).toBe(201);
+    expect(reg.status).toBe(200);
     expect(reg.body.user.email).toBe('riya@example.com');
     expect(reg.body.accessToken).toBeTruthy();
     expect(reg.body.refreshToken).toBeTruthy();
@@ -77,7 +77,7 @@ describe('Auth, Profile, Circles, and Contacts', () => {
   });
 
   it('creates circles and performs contact CRUD with ownership checks', async () => {
-    const reg = await request(app).post('/auth/register').send({
+    const reg = await registerUser(app, {
       name: 'Asha',
       email: 'asha@example.com',
       phone: '+919876543211',
@@ -123,7 +123,7 @@ describe('Auth, Profile, Circles, and Contacts', () => {
     expect(updateRes.body.contact.role).toBe('watcher');
 
     // Another user cannot access or delete
-    const other = await request(app).post('/auth/register').send({
+    const other = await registerUser(app, {
       name: 'Other',
       email: 'other@example.com',
       phone: '+919822223333',

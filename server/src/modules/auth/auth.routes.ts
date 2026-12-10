@@ -5,6 +5,7 @@ import {
   refreshSchema,
   registerSchema,
   updateMeSchema,
+  verifyEmailSchema,
   verifyPinSchema,
 } from './auth.schema.js';
 import * as authService from './auth.service.js';
@@ -17,6 +18,25 @@ authRouter.post('/register', async (req, res, next) => {
     const data = registerSchema.parse(req.body);
     const result = await authService.register(data);
     res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/verify-email', async (req, res, next) => {
+  try {
+    const data = verifyEmailSchema.parse(req.body);
+    res.json(await authService.verifyEmail(data));
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/resend-code', async (req, res, next) => {
+  try {
+    const data = loginSchema.parse(req.body);
+    await authService.resendCode(data);
+    res.status(204).send();
   } catch (err) {
     next(err);
   }

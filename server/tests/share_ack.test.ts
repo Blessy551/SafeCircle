@@ -4,7 +4,7 @@ import { registerAgents } from '../src/agents/index.js';
 import { createApp } from '../src/app.js';
 import { NotificationModel } from '../src/modules/family/family.model.js';
 import { ResponderAckModel } from '../src/modules/share/responderAck.model.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -24,7 +24,7 @@ async function waitFor(fn: () => Promise<boolean>, timeoutMs = 3000): Promise<bo
 
 /** Riya starts a trip shared with Mom (watcher) and Bhai (responder), PIN 4321. */
 async function startTrip() {
-  const reg = await request(app).post('/auth/register').send({
+  const reg = await registerUser(app, {
     name: 'Riya',
     email: 'riya@example.com',
     phone: '+919876543210',

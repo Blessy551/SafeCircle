@@ -4,7 +4,7 @@ import { registerAgents } from '../src/agents/index.js';
 import { AlertModel } from '../src/alerts/alerts.model.js';
 import { createApp } from '../src/app.js';
 import { newUuid } from '../src/lib/ids.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -15,7 +15,7 @@ beforeAll(() => registerAgents());
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 async function register(name: string, email: string): Promise<string> {
-  const res = await request(app).post('/auth/register').send({ name, email, phone: '+919876543210', password: 'password123' });
+  const res = await registerUser(app, { name, email, phone: '+919876543210', password: 'password123' });
   const token = res.body.accessToken as string;
   await request(app).put('/me').set(auth(token)).send({ safePin: '1357' });
   return token;

@@ -110,6 +110,7 @@ async function ensureUser(info: { name: string; email: string; phone: string }):
   if (!user) {
     user = await UserModel.create({
       ...info,
+      emailVerified: true,
       // Demo accounts sign in through /demo/login only; this password is never shown.
       passwordHash: await bcrypt.hash(randomToken(24), 10),
     });

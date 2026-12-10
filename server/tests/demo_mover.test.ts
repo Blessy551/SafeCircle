@@ -11,7 +11,7 @@ import {
 } from '../src/modules/demo/demo.mover.js';
 import { LocationModel } from '../src/modules/locations/locations.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
-import { setupTestDb } from './setup.js';
+import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
 
@@ -104,7 +104,7 @@ describe('demo trip mover', () => {
   });
 
   it('never touches a real trip', async () => {
-    const reg = await request(app).post('/auth/register').send({
+    const reg = await registerUser(app, {
       name: 'Real',
       email: 'real@example.com',
       phone: '+919876543210',
