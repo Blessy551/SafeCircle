@@ -1,12 +1,12 @@
 import { haversineMeters, pointToSegmentMeters } from '../lib/geo.js';
 import { encodeGeohash, geohashNeighbors } from '../lib/geohash.js';
 import { RiskEventModel } from '../modules/checkins/riskEvents.model.js';
-import { LocationModel } from '../modules/locations/locations.model.js';
+import { LocationModel, MAX_ACCURACY_METERS } from '../modules/locations/locations.model.js';
 import { TripModel } from '../modules/trips/trips.model.js';
 import { eventBus } from './eventBus.js';
 
 export const RISK_CONFIG = {
-  maxAccuracyMeters: 100,
+  maxAccuracyMeters: MAX_ACCURACY_METERS,
   coldStartCorridorMeters: 500,
   consecutiveDeviationRequired: 2,
   longStopRadiusMeters: 30,

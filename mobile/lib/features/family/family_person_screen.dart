@@ -11,6 +11,7 @@ import '../../core/config/app_config.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/map_credit.dart';
 
 /// Live view of one family member's trip, refreshed every few seconds.
 class FamilyPersonScreen extends ConsumerStatefulWidget {
@@ -350,6 +351,7 @@ class _TripMap extends StatelessWidget {
                   ),
               ],
             ),
+            const MapCredit(),
           ],
         ),
       ),

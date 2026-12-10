@@ -8,7 +8,7 @@ import { decryptToken } from '../../lib/tokenCrypto.js';
 import { emitToTrip } from '../../realtime/socket.js';
 import { UserModel } from '../auth/auth.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
-import { LocationModel } from '../locations/locations.model.js';
+import { newestPoint, recentRoute } from '../locations/positions.service.js';
 import { isShownOpen, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from './responderAck.model.js';
@@ -190,22 +190,17 @@ export async function getShareView(
     },
   );
 
-  const [user, contact, points, acks] = await Promise.all([
+  const [user, contact, points, last, acks] = await Promise.all([
     UserModel.findById(trip.userId).select('name'),
     ContactModel.findById(link.contactId),
-    LocationModel.find({ tripId: trip._id }).sort({ ts: 1 }).limit(500),
+    recentRoute(trip),
+    newestPoint(trip),
     ResponderAckModel.find({ tripId: trip._id }).sort({ at: -1 }),
   ]);
 
-  const lastLocation =
-    points.length > 0
-      ? {
-          lat: points[points.length - 1].lat,
-          lng: points[points.length - 1].lng,
-          accuracy: points[points.length - 1].accuracy,
-          ts: points[points.length - 1].ts.toISOString(),
-        }
-      : null;
+  const lastLocation = last
+    ? { lat: last.lat, lng: last.lng, accuracy: last.accuracy, ts: last.ts.toISOString() }
+    : null;
 
   return {
     trip: {

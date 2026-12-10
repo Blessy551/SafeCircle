@@ -2,8 +2,9 @@ import mongoose from 'mongoose';
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { emitToTrip } from '../../realtime/socket.js';
-import { TripModel } from '../trips/trips.model.js';
-import { LocationModel } from './locations.model.js';
+import { type ITrip, TripModel } from '../trips/trips.model.js';
+import { type ILocationPoint, LocationModel } from './locations.model.js';
+import { newestPoint } from './positions.service.js';
 
 export interface LocationPointInput {
   pointId: string;
@@ -11,6 +12,23 @@ export interface LocationPointInput {
   lng: number;
   accuracy: number;
   ts: string;
+}
+
+/** Takes the trip, because under duress the traveller must not get these. */
+function emitPosition(trip: ITrip, point: ILocationPoint): void {
+  emitToTrip(trip, 'location', {
+    lat: point.lat,
+    lng: point.lng,
+    accuracy: point.accuracy,
+    ts: point.ts.toISOString(),
+  });
+}
+
+/** An SOS brings back rough points that were left out, so followers get the newest one now. */
+export async function sendNewestPosition(tripId: string): Promise<void> {
+  const trip = await TripModel.findById(tripId);
+  const newest = trip && (await newestPoint(trip));
+  if (trip && newest) emitPosition(trip, newest);
 }
 
 export async function recordLocations(
@@ -61,13 +79,9 @@ export async function recordLocations(
   }
 
   if (inserted > 0) {
-    const latest = sorted[sorted.length - 1];
-    emitToTrip(trip, 'location', {
-      lat: latest.lat,
-      lng: latest.lng,
-      accuracy: latest.accuracy,
-      ts: latest.ts,
-    });
+    // A batch that was stuck offline can be older than what followers already see.
+    const newest = await newestPoint(trip);
+    if (newest && sorted.some((p) => p.pointId === newest.pointId)) emitPosition(trip, newest);
 
     eventBus.emit('location.received', {
       tripId: String(trip._id),

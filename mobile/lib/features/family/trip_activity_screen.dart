@@ -9,6 +9,7 @@ import '../../core/config/app_config.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/map_credit.dart';
 
 /// The "Following" tab: everyone who shares their trips with you. Who is out right now (on one
 /// map and as cards), and what happened on each trip (started, SOS, missed check-in, who
@@ -176,6 +177,7 @@ class _OverviewMap extends StatelessWidget {
                   ),
               ],
             ),
+            const MapCredit(),
           ],
         ),
       ),
