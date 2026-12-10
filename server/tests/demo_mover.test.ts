@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { registerAgents } from '../src/agents/index.js';
 import { createApp } from '../src/app.js';
 import {
@@ -12,6 +12,11 @@ import {
 import { LocationModel } from '../src/modules/locations/locations.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
 import { setupTestDb } from './setup.js';
+
+// Demo mode is off by default, so this file turns it on before the app is imported.
+vi.hoisted(() => {
+  process.env.DEMO_ENABLED = 'true';
+});
 
 setupTestDb();
 

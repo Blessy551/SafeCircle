@@ -321,10 +321,9 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     final fieldsOk = _formKey.currentState!.validate();
     if (!fieldsOk || _dest == null || _etaError != null || _circleError != null) return;
 
-    // A trip needs a safe PIN first. Demo accounts are exempt on the server.
-    final auth = ref.read(authProvider.notifier);
+    // A trip needs a safe PIN first.
     final hasPin = (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
-    if (!hasPin && !auth.isDemoUser) return _setUpPins();
+    if (!hasPin) return _setUpPins();
 
     setState(() => _starting = true);
     try {

@@ -79,10 +79,11 @@ export async function startTrip(
   },
   opts: { emergencySosId?: string; duress?: TripDuress } = {},
 ): Promise<{ trip: ITrip; shareLinks: CreatedShareLinkInfo[] }> {
-  // SOS must always work, so only a normal trip needs a safe PIN. Demo accounts are exempt.
+  // SOS must always work, so only a normal trip needs a safe PIN.
+  // Demo accounts are exempt only while demo mode is on, which it never is in production.
   if (!opts.emergencySosId) {
     const owner = await UserModel.findById(userId).select('email safePinHash');
-    if (owner && !owner.safePinHash && !isDemoEmail(owner.email)) {
+    if (owner && !owner.safePinHash && !(env.DEMO_ENABLED && isDemoEmail(owner.email))) {
       throw new AppError(409, 'PIN_REQUIRED', 'Set a safe PIN before starting a trip.');
     }
   }

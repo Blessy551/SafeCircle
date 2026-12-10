@@ -1,16 +1,13 @@
 import request from 'supertest';
-import { afterAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { newUuid } from '../src/lib/ids.js';
-import { stopAllDemoMovers } from '../src/modules/demo/demo.mover.js';
 import { setupTestDb } from './setup.js';
 
 setupTestDb();
 
 const app = createApp();
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
-
-afterAll(() => stopAllDemoMovers());
 
 async function userWithCircle(): Promise<{ token: string; circleId: string }> {
   const reg = await request(app).post('/auth/register').send({
@@ -51,17 +48,6 @@ describe('safe PIN required to start a trip', () => {
   it('starts the trip once a safe PIN is set', async () => {
     const { token, circleId } = await userWithCircle();
     await request(app).put('/me').set(auth(token)).send({ safePin: '1357' });
-    const res = await request(app).post('/trips').set(auth(token)).send(tripBody(circleId));
-    expect(res.status).toBe(201);
-  });
-
-  it('lets a demo user start a trip without a safe PIN', async () => {
-    const login = await request(app).post('/demo/login').send({ persona: 'student' });
-    const token = login.body.accessToken as string;
-    const me = await request(app).get('/me').set(auth(token));
-    expect(me.body.user.hasSafePin).toBe(false);
-    const circles = await request(app).get('/circles').set(auth(token));
-    const circleId = circles.body.circles[0]._id as string;
     const res = await request(app).post('/trips').set(auth(token)).send(tripBody(circleId));
     expect(res.status).toBe(201);
   });

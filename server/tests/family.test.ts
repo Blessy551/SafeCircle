@@ -113,19 +113,6 @@ describe('Family status and notifications', () => {
     await request(app).delete(`/family/groups/${group.body.group.id}/members/me`).set(auth(bhai));
     expect((await request(app).get('/family/status').set(auth(bhai))).body.people).toHaveLength(0);
   });
-
-  it('demo parent and brother follow Ananya through circle and family', async () => {
-    const parent = (await request(app).post('/demo/login').send({ persona: 'parent' })).body.accessToken as string;
-    const brother = (await request(app).post('/demo/login').send({ persona: 'brother' })).body.accessToken as string;
-    await request(app).post('/demo/scenarios/normal_trip').set(auth(parent));
-    for (const t of [parent, brother]) {
-      const s = await request(app).get('/family/status').set(auth(t));
-      const ananya = s.body.people.find((p: { name: string }) => p.name === 'Ananya Rao');
-      expect(ananya.trip.open).toBe(true);
-    }
-    const groups = await request(app).get('/family/groups').set(auth(brother));
-    expect(groups.body.groups[0].code).toBe('RAOFAM');
-  });
 });
 
 describe('SOS with no trip running', () => {

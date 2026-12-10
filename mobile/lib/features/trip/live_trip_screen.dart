@@ -119,18 +119,10 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
   Widget build(BuildContext context) {
     final trip = ref.watch(activeTripProvider);
     final gps = ref.watch(gpsStateProvider).valueOrNull ?? const GpsState();
-    final isDemo = trip?['isDemo'] == true;
     // The trip socket lives in TripRuntime; ignore anything left over from another trip.
     final socketState = ref.watch(tripSocketProvider);
     final live = socketState.tripId == trip?['_id'] ? socketState : const TripSocketState();
-    ref.listen<TripSocketState>(tripSocketProvider, (prev, next) {
-      final pos = next.position;
-      if (isDemo && pos != null && pos != prev?.position && _mapReady && _following) {
-        _mapController.move(pos, _mapController.camera.zoom);
-      }
-    });
     ref.listen<AsyncValue<GpsState>>(gpsStateProvider, (_, next) {
-      if (isDemo) return;
       final pos = next.valueOrNull?.position;
       if (pos != null && _mapReady && _following) {
         _mapController.move(LatLng(pos.latitude, pos.longitude), _mapController.camera.zoom);
@@ -165,11 +157,10 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     final dest = trip['destination'] as Map<String, dynamic>;
     final destLatLng = LatLng((dest['lat'] as num).toDouble(), (dest['lng'] as num).toDouble());
     final links = List<Map<String, dynamic>>.from((trip['shareLinks'] as List?) ?? []);
-    // A test-scenario trip shows only the location the server sends, never this device's GPS.
-    final myPos = !isDemo && gps.position != null
+    final myPos = gps.position != null
         ? LatLng(gps.position!.latitude, gps.position!.longitude)
         : live.position ?? _startPos;
-    final path = isDemo ? <LatLng>[] : gps.path.map((p) => LatLng(p.latitude, p.longitude)).toList();
+    final path = gps.path.map((p) => LatLng(p.latitude, p.longitude)).toList();
 
     final map = _TripMap(
       controller: _mapController,

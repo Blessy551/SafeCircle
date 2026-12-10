@@ -41,7 +41,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final activeTrip = ref.watch(activeTripProvider);
     final user = ref.watch(authProvider).user;
     final firstName = ((user?['name'] as String?) ?? '').split(' ').first;
-    final isDemo = ((user?['email'] as String?) ?? '').endsWith('@demo.safecircle.local');
     final size = context.screenSize;
 
     final greeting = Row(
@@ -147,22 +146,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: isDemo
-                  ? FeatureTile(
-                      title: 'Test scenarios',
-                      subtitle: 'Try SOS, check-ins',
-                      icon: LucideIcons.flaskConical,
-                      color: AppTokens.accentSoft,
-                      height: 150,
-                      onTap: () => context.push('/demo'),
-                    )
-                  : FeatureTile(
-                      title: s.navSettings,
-                      subtitle: 'Shake, PIN, language',
-                      icon: LucideIcons.settings,
-                      height: 150,
-                      onTap: () => context.go('/settings'),
-                    ),
+              child: FeatureTile(
+                title: s.navSettings,
+                subtitle: 'Shake, PIN, language',
+                icon: LucideIcons.settings,
+                height: 150,
+                onTap: () => context.go('/settings'),
+              ),
             ),
           ],
         ),

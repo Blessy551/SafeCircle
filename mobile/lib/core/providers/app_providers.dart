@@ -121,31 +121,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
-  /// Demo sign-in. The student gets a session; the parent and friend get
-  /// their private watcher link, which is returned for the caller to open.
-  Future<String?> demoLogin(String persona) async {
-    final res = await _api.request(
-      'POST',
-      '/demo/login',
-      body: {'persona': persona},
-      auth: false,
-    );
-    if (res['opens'] == 'link') return res['url'] as String;
-    await _api.saveTokens(
-      res['accessToken'] as String,
-      res['refreshToken'] as String,
-    );
-    state = AuthState(
-      loading: false,
-      authenticated: true,
-      user: res['user'] as Map<String, dynamic>,
-    );
-    return null;
-  }
-
-  bool get isDemoUser =>
-      (state.user?['email'] as String? ?? '').endsWith('@demo.safecircle.local');
-
   /// Saves profile changes. The answer holds the new profile, so nothing is fetched again.
   Future<void> updateMe(Map<String, dynamic> changes) async {
     final res = await _api.request('PUT', '/me', body: changes);

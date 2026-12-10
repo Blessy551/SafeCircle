@@ -833,7 +833,6 @@ class _Footer extends StatelessWidget {
         linkColumn('Get started', [
           ('Start a trip', onStart),
           (signedIn ? 'Open app' : 'Sign in', onOpenApp),
-          if (!signedIn) ('Try a demo', onOpenApp),
         ]),
       ],
     );

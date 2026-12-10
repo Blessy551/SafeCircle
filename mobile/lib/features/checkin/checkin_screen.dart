@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../trip/trip_actions.dart';
 import 'checkin_panel.dart';
 
-/// Full-page check-in, opened from the demo screen. During a trip the same
+/// Full-page check-in. During a trip the same
 /// panel also appears as a modal over any screen (see TripRuntime).
 class CheckinScreen extends ConsumerWidget {
   const CheckinScreen({super.key});
