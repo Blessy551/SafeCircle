@@ -4,43 +4,45 @@ import { AppError } from '../../lib/errors.js';
 import { cancelTimersForTrip, scheduleTimer } from '../../timers/timerService.js';
 import { triggerSos } from '../sos/sos.service.js';
 import { TripModel } from '../trips/trips.model.js';
-import { arriveTrip, transitionTripStatus } from '../trips/trips.service.js';
+import { endTripWithPin } from '../trips/endTrip.service.js';
+import { transitionTripStatus } from '../trips/trips.service.js';
 import { CheckinModel } from './checkins.model.js';
 
 export async function answerCheckin(
   userId: string,
   tripId: string,
-  input: { checkinId: string; answer: 'safe' | 'not_yet' | 'help' },
+  input: {
+    checkinId: string;
+    answer: 'safe' | 'not_yet' | 'help';
+    pin?: string;
+    location?: { lat: number; lng: number };
+  },
 ) {
   const trip = await TripModel.findOne({ _id: tripId, userId });
   if (!trip) {
     throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
   }
 
+  // "Safe" ends the trip, so it needs the PIN, also when retried.
+  if (input.answer === 'safe') {
+    const { trip: updated, ended } = await endTripWithPin(userId, tripId, 'arrived', input);
+    if (ended) {
+      await CheckinModel.updateOne(
+        { tripId: trip._id, checkinId: input.checkinId },
+        { $set: { respondedAt: new Date(), result: 'safe' } },
+      );
+      await cancelTimersForTrip(tripId);
+      eventBus.emit('checkin.answered', { tripId, checkinId: input.checkinId, answer: 'safe' });
+    }
+    return { trip: updated };
+  }
+
   // A retried answer (the client resends when a response is lost) must not fail or
   // repeat its side effects.
-  const resultFor = { safe: 'safe', not_yet: 'extended', help: 'help' } as const;
+  const resultFor = { not_yet: 'extended', help: 'help' } as const;
   const previous = await CheckinModel.findOne({ tripId: trip._id, checkinId: input.checkinId });
   if (previous && previous.result === resultFor[input.answer]) {
     return { trip };
-  }
-  if (input.answer === 'safe' && trip.status === 'arrived') {
-    return { trip };
-  }
-
-  if (input.answer === 'safe') {
-    await CheckinModel.updateOne(
-      { tripId: trip._id, checkinId: input.checkinId },
-      { $set: { respondedAt: new Date(), result: 'safe' } },
-    );
-    await cancelTimersForTrip(tripId);
-    const updated = await arriveTrip(userId, tripId);
-    eventBus.emit('checkin.answered', {
-      tripId,
-      checkinId: input.checkinId,
-      answer: 'safe',
-    });
-    return { trip: updated };
   }
 
   if (input.answer === 'not_yet') {
@@ -55,6 +57,16 @@ export async function answerCheckin(
     const newExpectedArrival = new Date(
       Math.max(Date.now(), trip.expectedArrival.getTime()) + LADDER_CONFIG.notYetExtensionMs,
     );
+
+    if (trip.duress?.shownStatus === 'checkin_due') {
+      // The SOS stays on. Only what the traveller sees moves on, as it would normally.
+      const shown = await TripModel.findOneAndUpdate(
+        { _id: trip._id, 'duress.shownStatus': 'checkin_due' },
+        { $set: { 'duress.shownStatus': 'active', expectedArrival: newExpectedArrival }, $inc: { extensions: 1 } },
+        { new: true },
+      );
+      return { trip: shown ?? trip };
+    }
 
     const { trip: updated } = await transitionTripStatus({
       tripId,

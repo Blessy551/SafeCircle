@@ -19,13 +19,19 @@ class PinGateResult {
 /// PIN, or null when the user backs out. Wrong PINs, the lockout and network errors are all
 /// shown inside the dialog, so callers only handle success.
 ///
-/// Used to cancel SOS and to remove someone from the circle.
+/// With [submit], the PIN goes straight to the action that needs it and the server checks it
+/// there. [submit] throws when the action failed, and the dialog stays open and says why. The
+/// result then never says duress: the server does not tell.
+///
+/// Used to end a trip, to cancel SOS and to remove someone from the circle.
 Future<PinGateResult?> showPinGateDialog(
   BuildContext context, {
   required String title,
   required String message,
   required String confirmLabel,
   required String backLabel,
+  Future<void> Function(String pin)? submit,
+  String? failureText,
 }) {
   return showDialog<PinGateResult>(
     context: context,
@@ -35,6 +41,8 @@ Future<PinGateResult?> showPinGateDialog(
       message: message,
       confirmLabel: confirmLabel,
       backLabel: backLabel,
+      submit: submit,
+      failureText: failureText,
     ),
   );
 }
@@ -44,6 +52,8 @@ class PinGateDialog extends ConsumerStatefulWidget {
   final String message;
   final String confirmLabel;
   final String backLabel;
+  final Future<void> Function(String pin)? submit;
+  final String? failureText;
 
   const PinGateDialog({
     super.key,
@@ -51,6 +61,8 @@ class PinGateDialog extends ConsumerStatefulWidget {
     required this.message,
     required this.confirmLabel,
     required this.backLabel,
+    this.submit,
+    this.failureText,
   });
 
   @override
@@ -101,7 +113,14 @@ class _PinGateDialogState extends ConsumerState<PinGateDialog> {
       _checking = true;
       _error = null;
     });
+    final failureText = widget.failureText ?? 'Could not check your PIN. Check your connection and try again.';
     try {
+      final submit = widget.submit;
+      if (submit != null) {
+        await submit(pin);
+        if (mounted) Navigator.of(context).pop(PinGateResult(pin: pin, duress: false));
+        return;
+      }
       final res = await ref.read(apiClientProvider).request('POST', '/auth/verify-pin', body: {'pin': pin});
       if (!mounted) return;
       if (res['ok'] == true) {
@@ -122,15 +141,17 @@ class _PinGateDialogState extends ConsumerState<PinGateDialog> {
       });
     } on ApiException catch (e) {
       if (!mounted) return;
+      if (e.code == 'INVALID_PIN' || e.code == 'PIN_LOCKED') _ctrl.clear();
       setState(() {
         _error = switch (e.code) {
+          'INVALID_PIN' || 'PIN_LOCKED' => e.message,
           'PIN_NOT_SET' => 'You have not set a safe PIN yet. Set one in Settings first.',
           'VALIDATION_ERROR' => 'Enter your 4 to 6 digit PIN.',
-          _ => 'Could not check your PIN. Check your connection and try again.',
+          _ => failureText,
         };
       });
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not check your PIN. Check your connection and try again.');
+      if (mounted) setState(() => _error = failureText);
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -163,7 +184,7 @@ class _PinGateDialogState extends ConsumerState<PinGateDialog> {
               enabled: !locked && !_checking,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-              decoration: const InputDecoration(labelText: 'Safe PIN'),
+              decoration: const InputDecoration(labelText: 'Your PIN'),
               onSubmitted: (_) => _submit(),
             ),
             if (notice != null) ...[

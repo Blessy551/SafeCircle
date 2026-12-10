@@ -63,8 +63,8 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
   }
 
   Future<void> _markArrivedSafe() async {
-    await markTripArrived(ref);
-    if (mounted) context.go('/home');
+    final ended = await markTripArrived(context, ref);
+    if (ended && mounted) context.go('/home');
   }
 
   void _showShareLinks(List<Map<String, dynamic>> links) {

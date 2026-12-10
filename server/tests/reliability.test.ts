@@ -279,13 +279,13 @@ describe('Reliability fixes', () => {
     const first = await request(app)
       .post(`/trips/${tripId}/checkin`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ checkinId, answer: 'safe' });
+      .send({ checkinId, answer: 'safe', pin: '1357' });
     expect(first.status).toBe(200);
 
     const retry = await request(app)
       .post(`/trips/${tripId}/checkin`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ checkinId, answer: 'safe' });
+      .send({ checkinId, answer: 'safe', pin: '1357' });
     expect(retry.status).toBe(200);
     expect((await TripModel.findById(tripId))?.status).toBe('arrived');
   });

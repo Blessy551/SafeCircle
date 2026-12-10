@@ -6,6 +6,8 @@ export interface TemplateContext {
   link: string;
   locationLink: string;
   summary?: string;
+  /** The duress PIN was used: a call could tell the person with them that help is coming. */
+  silent?: boolean;
 }
 
 function clampSms(text: string): string {
@@ -15,6 +17,11 @@ function clampSms(text: string): string {
 export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string {
   switch (reason) {
     case 'sos':
+      if (ctx.silent) {
+        return clampSms(
+          `SafeCircle silent SOS: ${ctx.name} may be in danger. Do not call or text them. ${ctx.link}`,
+        );
+      }
       return clampSms(
         `SafeCircle: ${ctx.name} pressed SOS at ${ctx.time}. Live location: ${ctx.link} Please call them now.`,
       );
@@ -43,6 +50,18 @@ export function renderEmailContent(
 ): { subject: string; body: string } {
   switch (reason) {
     case 'sos':
+      if (ctx.silent) {
+        return {
+          subject: `SafeCircle silent SOS: ${ctx.name} may be in danger`,
+          body: [
+            `SafeCircle: ${ctx.name} used their duress PIN at ${ctx.time}. Someone may be forcing them to say they are safe.`,
+            'Do not call or text them: their phone shows nothing unusual, and a call could put them at risk.',
+            `Last known location: ${ctx.locationLink}`,
+            `Follow live trip: ${ctx.link}`,
+            'Call 112 and share this location.',
+          ].join('\n'),
+        };
+      }
       return {
         subject: `SafeCircle SOS: ${ctx.name} needs help`,
         body: [

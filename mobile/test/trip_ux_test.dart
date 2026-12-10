@@ -106,7 +106,7 @@ void main() {
 
   testWidgets('check-in panel offers safe, more time and help', (tester) async {
     String? answer;
-    await _host(tester, CheckinPanel(onAnswered: (a) => answer = a));
+    await _host(tester, CheckinPanel(onAnswered: (a) => answer = a, onSafe: () async => true));
     expect(find.text('Did you reach safely?'), findsOneWidget);
     expect(find.text("I'm safe"), findsOneWidget);
     expect(find.text('Need more time'), findsOneWidget);

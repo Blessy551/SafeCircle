@@ -93,6 +93,8 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
     final name = data?['name'] as String? ?? 'Family member';
     final trip = data?['trip'] as Map<String, dynamic>?;
     final phone = data?['phone'] as String?;
+    // Their duress PIN was used: a call could tell whoever is with them that help is coming.
+    final silent = trip?['silent'] == true;
 
     return Scaffold(
       appBar: AppBar(title: Text(name)),
@@ -134,9 +136,11 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                       child: Semantics(
                         liveRegion: true,
                         child: Text(
-                          trip['status'] == 'sos'
-                              ? '$name pressed SOS. Call them now.'
-                              : '$name has not confirmed arrival. Call or message them.',
+                          silent
+                              ? '$name sent a silent SOS and may be in danger. Do not call or text them. Call 112.'
+                              : trip['status'] == 'sos'
+                                  ? '$name pressed SOS. Call them now.'
+                                  : '$name has not confirmed arrival. Call or message them.',
                           style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
                         ),
                       ),
@@ -160,7 +164,14 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                                   : 'Waiting for the first location.',
                           style: const TextStyle(color: Color(0xFFD6E0EC), fontSize: 15),
                         ),
-                        if (phone != null) ...[
+                        if (silent) ...[
+                          const SizedBox(height: 14),
+                          ElevatedButton.icon(
+                            onPressed: () => _call('112', '112'),
+                            icon: const Icon(LucideIcons.phone),
+                            label: const Text('Call 112'),
+                          ),
+                        ] else if (phone != null) ...[
                           const SizedBox(height: 14),
                           ElevatedButton.icon(
                             onPressed: () => _call(name, phone),

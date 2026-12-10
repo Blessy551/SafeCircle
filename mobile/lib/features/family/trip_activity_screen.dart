@@ -279,7 +279,11 @@ class _TripCard extends StatelessWidget {
                 if (open) ...[
                   const SizedBox(height: 8),
                   Text(
-                    needsHelp ? 'Open to call them or tell the family you are helping' : 'Open to see the live map',
+                    trip['silent'] == true
+                        ? 'Do not call or text them. Open to see where they are'
+                        : needsHelp
+                            ? 'Open to call them or tell the family you are helping'
+                            : 'Open to see the live map',
                     style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 14),
                   ),
                 ],

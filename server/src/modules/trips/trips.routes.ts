@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { type AuthRequest, requireAuth } from '../auth/auth.middleware.js';
-import { createTripSchema } from './trips.schema.js';
+import { endTripWithPin } from './endTrip.service.js';
+import { createTripSchema, endTripSchema } from './trips.schema.js';
 import * as tripsService from './trips.service.js';
 
 export const tripsRouter = Router();
@@ -37,7 +38,8 @@ tripsRouter.get('/:id', async (req: AuthRequest, res, next) => {
 
 tripsRouter.post('/:id/arrive', async (req: AuthRequest, res, next) => {
   try {
-    const trip = await tripsService.arriveTrip(req.userId!, String(req.params.id));
+    const data = endTripSchema.parse(req.body ?? {});
+    const { trip } = await endTripWithPin(req.userId!, String(req.params.id), 'arrived', data);
     res.json({ trip });
   } catch (err) {
     next(err);
@@ -46,7 +48,8 @@ tripsRouter.post('/:id/arrive', async (req: AuthRequest, res, next) => {
 
 tripsRouter.post('/:id/cancel', async (req: AuthRequest, res, next) => {
   try {
-    const trip = await tripsService.cancelTrip(req.userId!, String(req.params.id));
+    const data = endTripSchema.parse(req.body ?? {});
+    const { trip } = await endTripWithPin(req.userId!, String(req.params.id), 'cancelled', data);
     res.json({ trip });
   } catch (err) {
     next(err);

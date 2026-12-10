@@ -120,14 +120,16 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
     // Arrive
     const arriveRes = await request(app)
       .post(`/trips/${tripId}/arrive`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`)
+      .send({ pin: '1357' });
     expect(arriveRes.status).toBe(200);
     expect(arriveRes.body.trip.status).toBe('arrived');
 
     // Illegal transition: arrived -> cancelled
     const cancelAfterArrive = await request(app)
       .post(`/trips/${tripId}/cancel`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`)
+      .send({ pin: '1357' });
     expect(cancelAfterArrive.status).toBe(409);
     expect(cancelAfterArrive.body.error.code).toBe('INVALID_TRIP_TRANSITION');
 
@@ -206,7 +208,8 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
     // End trip -> remaining active link expires
     await request(app)
       .post(`/trips/${tripId}/cancel`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`)
+      .send({ pin: '1357' });
 
     const afterEnd = await request(app)
       .get(`/share/${watcher.token}`)

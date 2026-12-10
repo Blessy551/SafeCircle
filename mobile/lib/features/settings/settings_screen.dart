@@ -5,7 +5,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/web/web_bridge.dart';
-import 'safe_pin_screen.dart';
+import 'change_pin_screen.dart';
+import 'pin_setup_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -15,8 +16,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  final _duressCtrl = TextEditingController();
-  final _currentPinCtrl = TextEditingController();
   bool _saving = false;
   bool _shakeEnabled = true;
   List<Map<String, dynamic>> _routes = [];
@@ -51,28 +50,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _saveSettings() async {
-    final api = ref.read(apiClientProvider);
-    final pin = _duressCtrl.text.trim();
-    final hasSafePin = (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
-    final currentPin = _currentPinCtrl.text.trim();
-    // Once a safe PIN exists, changing the duress PIN needs it.
-    if (pin.isNotEmpty && hasSafePin && currentPin.isEmpty) {
-      _showMessage('Enter your current safe PIN to change the duress PIN.');
-      return;
-    }
     setState(() => _saving = true);
     try {
-      await api.request('PUT', '/me', body: {
-        'shakeEnabled': _shakeEnabled,
-        if (pin.isNotEmpty) 'duressPin': pin,
-        if (pin.isNotEmpty && hasSafePin) 'currentPin': currentPin,
-      });
-      if (pin.isNotEmpty) {
-        ref.read(duressPinProvider.notifier).state = pin;
-        _duressCtrl.clear();
-        _currentPinCtrl.clear();
-      }
-      await ref.read(authProvider.notifier).refreshMe();
+      await ref.read(authProvider.notifier).updateMe({'shakeEnabled': _shakeEnabled});
       _showMessage('Settings saved');
     } catch (e) {
       _showMessage(e.toString());
@@ -86,10 +66,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _openSafePin() async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const SafePinScreen()),
-    );
+  /// Without a safe PIN there is nothing to change yet, so both PINs are set up together.
+  Future<void> _openPin({required bool duress}) async {
+    final hasSafePin = (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
+    if (hasSafePin) {
+      await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => ChangePinScreen(duress: duress)));
+    } else if (await PinSetupScreen.open(context)) {
+      _showMessage('PINs saved');
+    }
   }
 
   Future<void> _requestMotionAccess() async {
@@ -122,18 +106,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   @override
-  void dispose() {
-    _duressCtrl.dispose();
-    _currentPinCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final highContrast = ref.watch(highContrastProvider);
     final sensitivity = ref.watch(shakeSensitivityProvider);
     final motionAllowed = ref.watch(motionPermissionProvider);
-    final hasSafePin = (ref.watch(authProvider).user?['hasSafePin'] as bool?) ?? false;
+    final user = ref.watch(authProvider).user;
+    final hasSafePin = (user?['hasSafePin'] as bool?) ?? false;
+    final hasDuressPin = (user?['hasDuressPin'] as bool?) ?? false;
 
     return Scaffold(
       body: SafeArea(
@@ -181,36 +160,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ],
                   ],
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _openSafePin,
-                    icon: const Icon(LucideIcons.keyRound),
-                    label: Text(hasSafePin ? 'Change safe PIN' : 'Set safe PIN'),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _duressCtrl,
-                    obscureText: true,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Duress PIN (4 to 6 digits)',
-                    ),
-                  ),
-                  if (hasSafePin) ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _currentPinCtrl,
-                      obscureText: true,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Current safe PIN (needed to change the duress PIN)',
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 14),
                   ElevatedButton(
                     onPressed: _saving ? null : _saveSettings,
                     child: Text(_saving ? 'Saving...' : 'Save safety settings'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            _Card(
+              padding: const EdgeInsets.all(16),
+              decoration: AppTheme.cardDecoration(highContrast: highContrast),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Your PINs', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                  _PinRow(
+                    name: 'Safe PIN',
+                    text: 'Ends a trip or cancels an SOS.',
+                    isSet: hasSafePin,
+                    onPressed: () => _openPin(duress: false),
+                  ),
+                  const Divider(height: 24, color: AppTokens.line),
+                  _PinRow(
+                    name: 'Duress PIN',
+                    text: 'Looks the same, but silently alerts your circle.',
+                    isSet: hasDuressPin,
+                    onPressed: () => _openPin(duress: true),
                   ),
                 ],
               ),
@@ -290,6 +268,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PinRow extends StatelessWidget {
+  final String name;
+  final String text;
+  final bool isSet;
+  final VoidCallback onPressed;
+
+  const _PinRow({required this.name, required this.text, required this.isSet, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final action = isSet ? 'Change' : 'Set';
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(isSet ? name : '$name (not set)', style: t.titleMedium),
+              Text(text, style: t.bodyMedium),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        OutlinedButton(
+          // The theme's buttons fill the width; this one sits in a row.
+          style: OutlinedButton.styleFrom(minimumSize: const Size(96, 48)),
+          onPressed: onPressed,
+          child: Text(action, semanticsLabel: '$action $name'),
+        ),
+      ],
     );
   }
 }

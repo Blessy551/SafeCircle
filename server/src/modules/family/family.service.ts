@@ -9,12 +9,11 @@ import { CircleModel } from '../circles/circles.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
 import { LocationModel } from '../locations/locations.model.js';
 import { SosEventModel } from '../sos/sosEvents.model.js';
-import { TripModel, type TripStatus } from '../trips/trips.model.js';
+import { OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from '../share/responderAck.model.js';
 import { FamilyGroupModel, NotificationModel, type NotificationKind, type TripNotificationKind } from './family.model.js';
 
-const OPEN_STATUSES: TripStatus[] = ['active', 'checkin_due', 'alert', 'sos'];
 const RECENT_MS = 12 * 60 * 60 * 1000;
 // No 0/O or 1/I, so codes are easy to read out loud.
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -136,8 +135,17 @@ async function assertCanFollow(viewerId: string, personId: string): Promise<void
   }
 }
 
+/** A trip under duress comes first: the traveller may have been made to start a new one. */
+async function openTripFor(personId: string) {
+  const open = { userId: personId, status: { $in: OPEN_STATUSES } };
+  return (
+    (await TripModel.findOne({ ...open, duress: { $ne: null } }).sort({ startedAt: -1 })) ??
+    (await TripModel.findOne(open).sort({ startedAt: -1 }))
+  );
+}
+
 async function currentTripFor(personId: string) {
-  const open = await TripModel.findOne({ userId: personId, status: { $in: OPEN_STATUSES } }).sort({ startedAt: -1 });
+  const open = await openTripFor(personId);
   if (open) return open;
   return TripModel.findOne({ userId: personId, endedAt: { $gte: new Date(Date.now() - RECENT_MS) } }).sort({
     endedAt: -1,
@@ -172,6 +180,7 @@ function tripSummary(trip: NonNullable<Awaited<ReturnType<typeof currentTripFor>
     status: trip.status,
     statusLabel: getStatusLabel(trip.status),
     open: OPEN_STATUSES.includes(trip.status),
+    silent: Boolean(trip.duress),
     destination: trip.destination,
     expectedArrival: trip.expectedArrival,
     startedAt: trip.startedAt,
@@ -247,12 +256,21 @@ export async function notifyFollowers(tripId: string, kind: TripNotificationKind
   const owner = await UserModel.findById(trip.userId).select('name');
   const followers = await followersOf(String(trip.userId));
   if (followers.length === 0) return;
-  const text = NOTICE_TEXT[kind](owner?.name ?? 'Someone in your family', trip.destination.label);
+  const name = owner?.name ?? 'Someone in your family';
+  const silent = kind === 'sos' && Boolean(trip.duress);
+  const text =
+    silent
+      ? `Silent SOS: ${name} may be in danger. Do not call or text them.`
+      : NOTICE_TEXT[kind](name, trip.destination.label);
+  const news = { text, readAt: null, createdAt: new Date() };
   await NotificationModel.bulkWrite(
     followers.map((id) => new mongoose.Types.ObjectId(id)).map((uid) => ({
       updateOne: {
         filter: { userId: uid, kind, tripId: trip._id },
-        update: { $setOnInsert: { userId: uid, kind, tripId: trip._id, fromUserId: trip.userId, text, readAt: null, createdAt: new Date() } },
+        // A silent SOS replaces an earlier "call them now" notice for the same trip.
+        update: silent
+          ? { $set: news, $setOnInsert: { fromUserId: trip.userId } }
+          : { $setOnInsert: { fromUserId: trip.userId, ...news } },
         upsert: true,
       },
     })),
@@ -295,8 +313,9 @@ export async function notifyContactResponse(
   contactName: string,
   response: ResponseKind,
 ): Promise<void> {
-  const trip = await TripModel.findById(tripId).select('userId');
-  if (!trip) return;
+  const trip = await TripModel.findById(tripId).select('userId duress');
+  // Under duress the traveller's phone must not show that anyone was alerted.
+  if (!trip || trip.duress) return;
   const contact = new mongoose.Types.ObjectId(contactId);
   const { kind, text } = RESPONSE_NOTICE[response];
   await NotificationModel.updateOne(
@@ -381,7 +400,7 @@ const YOU_TEXT: Record<ResponseKind, (owner: string) => string> = {
 export async function respondToPerson(viewerId: string, personId: string, kind: ResponseKind) {
   if (!mongoose.Types.ObjectId.isValid(personId)) throw new AppError(400, 'INVALID_ID', 'Invalid person id.');
   await assertCanFollow(viewerId, personId);
-  const trip = await TripModel.findOne({ userId: personId, status: { $in: OPEN_STATUSES } }).sort({ startedAt: -1 });
+  const trip = await openTripFor(personId);
   if (!trip) throw new AppError(409, 'NO_OPEN_TRIP', 'This person has no trip in progress, so there is nothing to respond to.');
   const viewer = await UserModel.findById(viewerId).select('name');
   if (!viewer) throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');
@@ -391,7 +410,7 @@ export async function respondToPerson(viewerId: string, personId: string, kind: 
     { $set: { contactName: viewer.name, kind, at: new Date() } },
     { upsert: true, new: true },
   );
-  emitToTrip(String(trip._id), 'ack', { contactName: ack.contactName, kind: ack.kind, at: ack.at.toISOString() });
+  emitToTrip(trip, 'ack', { contactName: ack.contactName, kind: ack.kind, at: ack.at.toISOString() });
   eventBus.emit('follower.responded', {
     tripId: String(trip._id),
     responderId: viewerId,
@@ -484,7 +503,7 @@ export async function activityFeed(userId: string) {
           : { type: 'trip_started', at: trip.startedAt, text: `${who} started a trip to ${trip.destination.label}.` },
       );
       for (const e of sosEvents.filter((x) => String(x.tripId) === String(trip._id))) {
-        events.push({ type: 'sos', at: e.ts, text: `${who} pressed SOS.` });
+        events.push({ type: 'sos', at: e.ts, text: trip.duress && e.triggeredBy === 'quiet' ? `${who} sent a silent SOS.` : `${who} pressed SOS.` });
       }
       for (const c of checkins.filter((x) => String(x.tripId) === String(trip._id))) {
         events.push({ type: 'missed_checkin', at: c.promptedAt, text: `${who} did not answer a check-in.` });

@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../trip/trip_actions.dart';
 import 'checkin_panel.dart';
 
 /// Full-page check-in, opened from the demo screen. During a trip the same
 /// panel also appears as a modal over any screen (see TripRuntime).
-class CheckinScreen extends StatelessWidget {
+class CheckinScreen extends ConsumerWidget {
   const CheckinScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(title: const Text('Safety check-in')),
       body: SafeArea(
@@ -18,6 +20,7 @@ class CheckinScreen extends StatelessWidget {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: CheckinPanel(
+                onSafe: () => markTripArrived(context, ref),
                 onAnswered: (answer) {
                   switch (answer) {
                     case 'safe':

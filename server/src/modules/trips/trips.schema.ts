@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { cancelSosSchema } from '../sos/sos.schema.js';
+
+/** The PIN, and where the traveller is, which the circle needs if it was the duress PIN. */
+export const endTripSchema = cancelSosSchema.pick({ pin: true, location: true });
 
 export const createTripSchema = z.object({
   // Optional: a trip may be followed by family members alone.
