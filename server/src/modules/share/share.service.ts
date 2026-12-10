@@ -215,6 +215,7 @@ export async function getShareView(
       statusLabel: getStatusLabel(trip.status),
       silent: Boolean(trip.duress),
       destination: trip.destination,
+      travelMode: trip.travelMode ?? null,
       expectedArrival: trip.expectedArrival.toISOString(),
       startedAt: trip.startedAt.toISOString(),
       updatedAt: trip.updatedAt.toISOString(),

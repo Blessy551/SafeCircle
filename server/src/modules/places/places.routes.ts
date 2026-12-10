@@ -36,7 +36,7 @@ placesRouter.get('/reverse', async (req: AuthRequest, res, next) => {
 
 placesRouter.get('/route', async (req: AuthRequest, res, next) => {
   try {
-    res.json(await directions.walkingRoute(routeQuerySchema.parse(req.query)));
+    res.json(await directions.findRoute(routeQuerySchema.parse(req.query)));
   } catch (err) {
     next(err);
   }

@@ -14,8 +14,14 @@ import '../../services/api/api_client.dart';
 import '../../services/foreground/foreground_service.dart';
 import '../settings/pin_setup_screen.dart';
 import '../../services/location/position_within.dart';
+import 'travel_mode.dart';
 
 const _etaPresets = [15, 30, 45, 60];
+
+/// Used until there is a travel estimate.
+const _fallbackEta = 30;
+
+typedef _Route = ({int meters, int minutes, List<LatLng> path});
 
 /// Everyone else in the user's family groups, by name, each once.
 List<String> familyNames(List<Map<String, dynamic>> groups) {
@@ -59,9 +65,14 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   int _searchSeq = 0;
   /// True while the label text came from search or the map, not from typing.
   bool _labelFromMap = false;
-  List<LatLng> _routePath = [];
-  String? _routeText;
-  int? _etaMinutes = 30;
+  /// Routes to the current destination by router profile, so switching modes asks only once each.
+  final Map<String, _Route> _routes = {};
+  bool _routeFailed = false;
+  /// Null until the user picked one, now or on an earlier trip, or the distance is known.
+  TravelMode? _mode;
+  TravelMode? _pickedMode;
+  /// The time chip the user tapped. Null: use the travel estimate.
+  int? _etaMinutes;
   TimeOfDay? _customTime;
   List<Map<String, dynamic>> _circles = [];
   String? _selectedCircleId;
@@ -82,7 +93,14 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     _init();
   }
 
+  String? get _userId => ref.read(authProvider).user?['id'] as String?;
+
+  _Route? get _route => _routes[_mode?.profile];
+
   Future<void> _init() async {
+    final userId = _userId;
+    if (userId != null) _pickedMode ??= await TravelModeStore.load(userId);
+    if (!mounted) return;
     try {
       final api = ref.read(apiClientProvider);
       final results = await Future.wait([api.request('GET', '/circles'), api.request('GET', '/family/groups')]);
@@ -110,6 +128,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _dest == null) _mapController.move(_origin!, 15);
       });
+      // The destination was picked before we knew where the person is.
+      if (_dest != null) unawaited(_updateRoute());
     } catch (_) {
       // No location permission or GPS; the map keeps its default centre and the
       // trip starts without an origin, which the server accepts.
@@ -198,11 +218,18 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   void _setDestination(LatLng point) {
     setState(() {
       _dest = point;
-      _routePath = [];
-      _routeText = null;
+      _routes.clear();
+      _mode = _pickedMode;
     });
     _fitMap();
-    unawaited(_loadRoute(point));
+    unawaited(_updateRoute());
+  }
+
+  void _pickMode(TravelMode mode) {
+    setState(() => _mode = _pickedMode = mode);
+    final userId = _userId;
+    if (userId != null) unawaited(TravelModeStore.save(userId, mode));
+    unawaited(_updateRoute());
   }
 
   void _fitMap() {
@@ -214,41 +241,53 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     }
     _mapController.fitCamera(
       CameraFit.coordinates(
-        coordinates: [_origin!, dest, ..._routePath],
+        coordinates: [_origin!, dest, ...?_route?.path],
         padding: const EdgeInsets.all(56),
         maxZoom: 17,
       ),
     );
   }
 
-  Future<void> _loadRoute(LatLng dest) async {
-    final from = _origin;
-    if (from == null) return;
+  /// Finds the route for the chosen mode. Without one, the walking distance decides the mode.
+  Future<void> _updateRoute() async {
+    final dest = _dest;
+    if (dest == null || _origin == null) return;
+    setState(() => _routeFailed = false);
     try {
-      final res = await ref.read(apiClientProvider).request(
-            'GET',
-            '/places/route?fromLat=${from.latitude}&fromLng=${from.longitude}'
-                '&toLat=${dest.latitude}&toLng=${dest.longitude}',
-            timeout: const Duration(seconds: 8),
-          );
-      if (!mounted || _dest != dest) return;
-      final meters = (res['distanceMeters'] as num).toInt();
-      final minutes = (res['durationMinutes'] as num).toInt();
-      setState(() {
-        _routePath = [
-          for (final p in res['path'] as List)
-            LatLng(((p as Map)['lat'] as num).toDouble(), (p['lng'] as num).toDouble()),
-        ];
-        final distance = meters >= 1000 ? '${(meters / 1000).toStringAsFixed(1)} km' : '$meters m';
-        _routeText = '$distance, about ${_minutesText(minutes)} on foot';
-      });
-      _fitMap();
+      if (_mode == null) {
+        final walk = await _loadRoute(dest, TravelMode.walk.profile);
+        if (!mounted || _dest != dest) return;
+        setState(() => _mode ??= defaultTravelMode(walk.meters));
+      }
+      await _loadRoute(dest, _mode!.profile);
+      if (mounted && _dest == dest) _fitMap();
     } catch (_) {
-      // Route lines are a help, not a requirement; the trip works with just the pin.
+      // The trip works with just the pin; the card says there is no estimate.
+      if (mounted && _dest == dest) setState(() => _routeFailed = true);
     }
   }
 
-  String _minutesText(int m) => m < 60 ? '$m minutes' : '${m ~/ 60} h ${m % 60} min';
+  Future<_Route> _loadRoute(LatLng dest, String profile) async {
+    final known = _routes[profile];
+    if (known != null) return known;
+    final from = _origin!;
+    final res = await ref.read(apiClientProvider).request(
+          'GET',
+          '/places/route?fromLat=${from.latitude}&fromLng=${from.longitude}'
+              '&toLat=${dest.latitude}&toLng=${dest.longitude}&profile=$profile',
+          timeout: const Duration(seconds: 8),
+        );
+    final route = (
+      meters: (res['distanceMeters'] as num).toInt(),
+      minutes: (res['durationMinutes'] as num).toInt(),
+      path: [
+        for (final p in res['path'] as List)
+          LatLng(((p as Map)['lat'] as num).toDouble(), (p['lng'] as num).toDouble()),
+      ],
+    );
+    if (mounted && _dest == dest) setState(() => _routes[profile] = route);
+    return route;
+  }
 
   Future<void> _loadContacts(String circleId) async {
     setState(() => _loadingContacts = true);
@@ -277,17 +316,18 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     }
   }
 
-  DateTime? get _arrival {
+  DateTime get _arrival {
     final now = DateTime.now();
     if (_customTime != null) return arrivalFor(_customTime!, now);
-    if (_etaMinutes != null) return now.add(Duration(minutes: _etaMinutes!));
-    return null;
+    final route = _route;
+    if (_etaMinutes == null && route != null) return defaultArrival(now, _mode!.minutesFor(route.minutes));
+    return now.add(Duration(minutes: _etaMinutes ?? _fallbackEta));
   }
 
   String? get _etaError {
-    final at = _arrival;
-    if (at == null) return 'Choose when you expect to arrive.';
-    if (at.difference(DateTime.now()).inMinutes < 5) return 'Pick a time at least 5 minutes from now.';
+    final left = _arrival.difference(DateTime.now());
+    if (left.inMinutes < 5) return 'Pick a time at least 5 minutes from now.';
+    if (left > const Duration(hours: 24)) return 'Pick a time within the next 24 hours.';
     return null;
   }
 
@@ -359,7 +399,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       if (_buddyId != null) 'buddyContactId': _buddyId,
       if (_origin != null) 'origin': {'lat': _origin!.latitude, 'lng': _origin!.longitude},
       'destination': {'lat': _dest!.latitude, 'lng': _dest!.longitude, 'label': label},
-      'expectedArrival': _arrival!.toUtc().toIso8601String(),
+      'expectedArrival': _arrival.toUtc().toIso8601String(),
+      if (_mode != null) 'travelMode': _mode!.id,
       if (note.isNotEmpty) 'note': note,
     });
 
@@ -506,9 +547,9 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
           ),
           children: [
             TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
-            if (_routePath.length > 1)
+            if (_route case final route? when route.path.length > 1)
               PolylineLayer(
-                polylines: [Polyline(points: _routePath, strokeWidth: 6, color: AppTokens.navy)],
+                polylines: [Polyline(points: route.path, strokeWidth: 6, color: AppTokens.navy)],
               ),
             MarkerLayer(
               markers: [
@@ -571,6 +612,14 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     );
   }
 
+  /// The estimate, or why there is none. Null while we do not know where the person is.
+  String? get _routeStatus {
+    final route = _route;
+    if (route != null) return estimateText(_mode!, meters: route.meters, routeMinutes: route.minutes);
+    if (_origin == null) return null;
+    return _routeFailed ? 'No travel time found. Set your arrival time yourself.' : 'Finding the travel time...';
+  }
+
   Widget _destinationCard({required bool withMap}) {
     return _FormCard(
       title: 'Where are you going?',
@@ -631,14 +680,24 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
           SizedBox(height: 360, child: _destinationMap(framed: true)),
         ],
         const SizedBox(height: 8),
-        if (_routeText != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(_routeText!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
+        if (_dest != null) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final m in TravelMode.values)
+                _EtaChip(label: m.label, icon: m.icon, selected: _mode == m, onTap: () => _pickMode(m)),
+            ],
           ),
+          if (_routeStatus case final status?)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 4),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(status, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              ),
+            ),
+        ],
         if (_submitted && _dest == null)
           const _FieldError(text: 'Pick a place from the search, or tap the map to drop the pin.')
         else
@@ -674,9 +733,12 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                     const Text('Expected arrival',
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTokens.navy)),
                     Text(
-                      arrival == null ? 'Not set' : TimeOfDay.fromDateTime(arrival).format(context),
+                      TimeOfDay.fromDateTime(arrival).format(context),
                       style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: AppTokens.ink, height: 1.2),
                     ),
+                    if (_customTime == null && _etaMinutes == null && _route != null)
+                      const Text('Travel time plus 10 minutes to spare',
+                          style: TextStyle(fontSize: 14, color: AppTokens.navy)),
                   ],
                 ),
               ),
@@ -691,7 +753,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
             for (final m in _etaPresets)
               _EtaChip(
                 label: m == 60 ? '1 hour' : '$m min',
-                selected: _customTime == null && _etaMinutes == m,
+                selected: _customTime == null && (_etaMinutes ?? (_route == null ? _fallbackEta : null)) == m,
                 onTap: () => setState(() {
                   _etaMinutes = m;
                   _customTime = null;
