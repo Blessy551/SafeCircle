@@ -114,8 +114,8 @@ void main() {
   test('estimate text per mode', () {
     String text(TravelMode m, int meters, int minutes) => estimateText(m, meters: meters, routeMinutes: minutes);
     expect(text(TravelMode.walk, 850, 11), '850 m · about 11 min on foot');
-    expect(text(TravelMode.twoWheeler, 12500, 35), '12.5 km · about 35 min by two-wheeler');
-    expect(text(TravelMode.car, 12500, 60), '12.5 km · about 1 h by car');
+    expect(text(TravelMode.twoWheeler, 12500, 35), '12.5 km · approx. 46 min by two-wheeler');
+    expect(text(TravelMode.car, 12500, 40), '12.5 km · approx. 1 h by car');
     expect(text(TravelMode.bus, 12500, 35), '12.5 km · approx. 1 h 10 min by bus');
   });
 
@@ -140,7 +140,7 @@ void main() {
     testWidgets('picks a mode by distance, then follows and remembers the choice per user', (tester) async {
       final api = _FakeApi();
       await _open(tester, api);
-      expect(find.text('12.5 km · about 25 min by car'), findsOneWidget);
+      expect(find.text('12.5 km · approx. 38 min by car'), findsOneWidget);
 
       await _tap(tester, 'Bus');
       expect(find.text('12.5 km · approx. 50 min by bus'), findsOneWidget);
