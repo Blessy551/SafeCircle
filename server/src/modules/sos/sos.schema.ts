@@ -10,6 +10,8 @@ export const triggerSosSchema = z.object({
       lng: z.number().min(-180).max(180),
     })
     .optional(),
+  /** When SOS was pressed; it may have waited offline. A bad value must never block an SOS. */
+  pressedAt: z.string().datetime().optional().catch(undefined),
 });
 
 /** A missing PIN is left to the service, which answers PIN_REQUIRED. */

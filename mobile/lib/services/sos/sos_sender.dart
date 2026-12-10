@@ -41,10 +41,16 @@ Future<Map<String, dynamic>?> quickLocation(WidgetRef ref) async {
 Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
   final api = ref.read(apiClientProvider);
   final sosId = const Uuid().v4();
+  final pressedAt = DateTime.now().toUtc().toIso8601String();
   final loc = await quickLocation(ref);
   final trip = ref.read(activeTripProvider);
   final tripId = trip?['_id'] as String?;
-  final body = {'sosId': sosId, 'triggeredBy': triggeredBy, if (loc != null) 'location': loc};
+  final body = {
+    'sosId': sosId,
+    'triggeredBy': triggeredBy,
+    'pressedAt': pressedAt,
+    if (loc != null) 'location': loc,
+  };
 
   try {
     final res = await api
@@ -82,7 +88,7 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
             'triggeredBy': triggeredBy,
             if (loc != null) 'location': loc,
           },
-          createdAt: DateTime.now().toUtc().toIso8601String(),
+          createdAt: pressedAt,
         ),
       );
   return SosResult(SosOutcome.queued, location: loc);
