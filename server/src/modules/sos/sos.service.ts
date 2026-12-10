@@ -10,6 +10,13 @@ import { isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, Tri
 import { emitStatus, isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
 import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
 
+/** The position sent with an SOS is as old as the press, so it must not look newer than that. */
+function pressTime(pressedAt?: string): Date {
+  const now = new Date();
+  const pressed = pressedAt ? new Date(pressedAt) : now;
+  return pressed < now ? pressed : now;
+}
+
 /**
  * Records an SOS and alerts the circle. With `showAs`, the duress PIN was used: the traveller
  * keeps seeing that status while the trip is in SOS for everyone else.
@@ -21,6 +28,7 @@ export async function triggerSos(
     sosId: string;
     triggeredBy: SosTrigger;
     location?: { lat: number; lng: number };
+    pressedAt?: string;
   },
   opts: { showAs?: ShownStatus } = {},
 ) {
@@ -39,7 +47,7 @@ export async function triggerSos(
         tripId: trip._id,
         triggeredBy: input.triggeredBy,
         location: input.location ?? null,
-        ts: new Date(),
+        ts: pressTime(input.pressedAt),
       });
       created = true;
     } catch (err) {
@@ -127,7 +135,7 @@ const EMERGENCY_TRIP_MS = 2 * 60 * 60 * 1000;
  */
 export async function triggerEmergencySos(
   userId: string,
-  input: { sosId: string; triggeredBy: SosTrigger; location?: { lat: number; lng: number } },
+  input: { sosId: string; triggeredBy: SosTrigger; location?: { lat: number; lng: number }; pressedAt?: string },
   opts: { hidden?: boolean } = {},
 ) {
   let trip: ITrip | null =

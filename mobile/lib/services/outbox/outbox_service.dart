@@ -35,6 +35,14 @@ class OutboxEntry {
       );
 }
 
+/// A queued SOS as sent to the server. It may have waited offline, so it says when it was pressed.
+Map<String, dynamic> queuedSosBody(OutboxEntry entry) => {
+      'sosId': entry.id,
+      'triggeredBy': entry.payload['triggeredBy'],
+      'pressedAt': entry.createdAt,
+      if (entry.payload['location'] != null) 'location': entry.payload['location'],
+    };
+
 class OutboxService {
   static const _boxName = 'safecircle_outbox';
   final ApiClient _api;
@@ -118,11 +126,7 @@ class OutboxService {
     switch (entry.type) {
       case 'sos':
         // No trip running when SOS was pressed: the server opens an emergency trip.
-        await _api.request('POST', tripId == null ? '/me/sos' : '/trips/$tripId/sos', body: {
-          'sosId': entry.id,
-          'triggeredBy': entry.payload['triggeredBy'],
-          if (entry.payload['location'] != null) 'location': entry.payload['location'],
-        });
+        await _api.request('POST', tripId == null ? '/me/sos' : '/trips/$tripId/sos', body: queuedSosBody(entry));
         break;
       case 'locations':
         await _api.request('POST', '/trips/$tripId/locations', body: {
