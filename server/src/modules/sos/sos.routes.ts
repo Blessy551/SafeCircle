@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { type AuthRequest, requireAuth } from '../auth/auth.middleware.js';
-import { triggerSosSchema } from './sos.schema.js';
+import { cancelSosSchema, triggerSosSchema } from './sos.schema.js';
 import * as sosService from './sos.service.js';
 
 export const sosRouter = Router({ mergeParams: true });
@@ -21,6 +21,15 @@ sosRouter.post('/', async (req: AuthRequest, res, next) => {
 export const emergencySosRouter = Router();
 
 emergencySosRouter.use(requireAuth);
+
+emergencySosRouter.post('/cancel', async (req: AuthRequest, res, next) => {
+  try {
+    const data = cancelSosSchema.parse(req.body);
+    res.json(await sosService.cancelSos(req.userId!, data));
+  } catch (err) {
+    next(err);
+  }
+});
 
 emergencySosRouter.post('/', async (req: AuthRequest, res, next) => {
   try {

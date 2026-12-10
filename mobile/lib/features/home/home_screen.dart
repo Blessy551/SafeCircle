@@ -103,7 +103,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? TripStatusCard(
             trip: activeTrip,
             arrivedLabel: s.markArrivedSafe,
-            onArrived: () => markTripArrived(ref),
+            onArrived: () => markTripArrived(context, ref),
             onOpen: () => context.go('/live-trip'),
           )
         : EmptyState(title: s.noActiveTrip, body: 'Your trip status and arrival countdown will show here.');

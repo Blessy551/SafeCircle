@@ -12,7 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/circle_widgets.dart';
 import '../../services/api/api_client.dart';
 import '../../services/foreground/foreground_service.dart';
-import '../settings/safe_pin_screen.dart';
+import '../settings/pin_setup_screen.dart';
 import '../../services/location/position_within.dart';
 
 const _etaPresets = [15, 30, 45, 60];
@@ -324,7 +324,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     // A trip needs a safe PIN first. Demo accounts are exempt on the server.
     final auth = ref.read(authProvider.notifier);
     final hasPin = (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
-    if (!hasPin && !auth.isDemoUser && !await _openSafePinScreen()) return;
+    if (!hasPin && !auth.isDemoUser) return _setUpPins();
 
     setState(() => _starting = true);
     try {
@@ -332,8 +332,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
         await _postTrip();
       } on ApiException catch (e) {
         if (e.code != 'PIN_REQUIRED') rethrow;
-        // The profile on this device was out of date: set the PIN, then try once more.
-        if (await _openSafePinScreen()) await _postTrip();
+        // The profile on this device was out of date.
+        if (mounted) await _setUpPins();
       }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
@@ -342,12 +342,14 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     }
   }
 
-  /// Opens the safe PIN screen. True once a PIN was saved.
-  Future<bool> _openSafePinScreen() async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const SafePinScreen()),
+  /// Explains and sets the PINs, then comes back to this form with everything still filled in.
+  /// The user starts the trip themselves, since the arrival time may need another look.
+  Future<void> _setUpPins() async {
+    final saved = await PinSetupScreen.open(context);
+    if (!saved || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('PINs saved. Check your trip, then start it.')),
     );
-    return saved == true && mounted;
   }
 
   Future<void> _postTrip() async {

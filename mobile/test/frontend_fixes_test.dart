@@ -163,9 +163,11 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('cancel asks the server, and a right PIN cancels', (tester) async {
+    testWidgets('cancel asks the server: a wrong PIN does nothing, a right one cancels', (tester) async {
       final api = _FakeApi({
-        '/auth/verify-pin': (Map<String, dynamic>? b) => <String, dynamic>{'ok': true, 'mode': 'cancel'},
+        '/me/sos/cancel': (Map<String, dynamic>? b) => b?['pin'] == '1234'
+            ? <String, dynamic>{'cancelled': true}
+            : throw ApiException(403, 'INVALID_PIN', 'Incorrect PIN. 4 tries left.'),
       });
       await _pump(tester, api, const SosCountdownScreen());
       await tester.tap(find.text('Cancel'));
@@ -173,11 +175,17 @@ void main() {
       // The countdown waits while the PIN is typed.
       await tester.pump(const Duration(seconds: 8));
       expect(find.text('Cancel SOS'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '0000');
+      await tester.tap(find.text('Cancel SOS'));
+      await tester.pumpAndSettle();
+      expect(find.text('Incorrect PIN. 4 tries left.'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '1234');
       await tester.tap(find.text('Cancel SOS'));
       await tester.pumpAndSettle();
       expect(find.text('SOS cancelled.'), findsOneWidget);
-      expect(api.calls, ['POST /auth/verify-pin {pin: 1234}']);
+      // Nothing else is sent: the server alone decides what the PIN means.
+      expect(api.calls, hasLength(2));
+      expect(api.calls, everyElement(startsWith('POST /me/sos/cancel')));
       await tester.pumpWidget(const SizedBox());
     });
   });

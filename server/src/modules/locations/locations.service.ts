@@ -62,7 +62,7 @@ export async function recordLocations(
 
   if (inserted > 0) {
     const latest = sorted[sorted.length - 1];
-    emitToTrip(String(trip._id), 'location', {
+    emitToTrip(trip, 'location', {
       lat: latest.lat,
       lng: latest.lng,
       accuracy: latest.accuracy,

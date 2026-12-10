@@ -92,6 +92,7 @@ export async function handleAlertRequested(payload: {
     }));
 
   const windowKey = payload.windowKey ?? 'default';
+  const silent = Boolean(trip.duress);
 
   const docs: Array<{
     tripId: unknown;
@@ -116,6 +117,7 @@ export async function handleAlertRequested(payload: {
       link,
       locationLink,
       summary,
+      silent,
     };
 
     const email = renderEmailContent(payload.reason, ctx);
@@ -150,7 +152,7 @@ export async function handleAlertRequested(payload: {
   }
 
   for (const member of familyMembers) {
-    const ctx = { name: userName, time: timeStr, link: appLink(), locationLink, summary };
+    const ctx = { name: userName, time: timeStr, link: appLink(), locationLink, summary, silent };
     const email = renderEmailContent(payload.reason, ctx);
     const base = {
       tripId: trip._id,
@@ -189,7 +191,7 @@ export async function handleAlertRequested(payload: {
     }
   }
 
-  emitToTrip(String(trip._id), 'alert', {
+  emitToTrip(trip, 'alert', {
     reason: payload.reason,
     at: new Date().toISOString(),
   });

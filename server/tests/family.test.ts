@@ -251,7 +251,7 @@ describe('SOS response, family alerts and trip activity', () => {
     expect(again.body.responses).toHaveLength(1);
     expect(again.body.responses[0]).toMatchObject({ kind: 'reached', isYou: true });
 
-    await request(app).post(`/trips/${tripId}/arrive`).set(auth(riya));
+    await request(app).post(`/trips/${tripId}/arrive`).set(auth(riya)).send({ pin: '1357' });
     expect((await respond(mom, 'on_my_way')).status).toBe(409);
   });
 
@@ -259,7 +259,7 @@ describe('SOS response, family alerts and trip activity', () => {
     const { riya, mom, stranger, tripId, riyaId } = await setup();
     await request(app).post(`/trips/${tripId}/sos`).set(auth(riya)).send({ sosId: newUuid(), triggeredBy: 'button' });
     await request(app).post(`/family/people/${riyaId}/respond`).set(auth(mom)).send({ action: 'checking' });
-    await request(app).post(`/trips/${tripId}/arrive`).set(auth(riya));
+    await request(app).post(`/trips/${tripId}/arrive`).set(auth(riya)).send({ pin: '1357' });
 
     const feed = await request(app).get('/family/activity').set(auth(mom));
     expect(feed.status).toBe(200);

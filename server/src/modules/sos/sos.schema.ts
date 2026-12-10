@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { verifyPinSchema } from '../auth/auth.schema.js';
 
 export const triggerSosSchema = z.object({
   sosId: z.string().min(1, 'sosId is required'),
@@ -10,3 +11,8 @@ export const triggerSosSchema = z.object({
     })
     .optional(),
 });
+
+/** A missing PIN is left to the service, which answers PIN_REQUIRED. */
+export const cancelSosSchema = triggerSosSchema
+  .pick({ sosId: true, location: true })
+  .extend({ pin: verifyPinSchema.shape.pin.optional() });

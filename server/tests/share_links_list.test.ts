@@ -93,7 +93,7 @@ describe('GET /trips/:id/share-links', () => {
   it('returns no links once the trip has ended', async () => {
     const token = await register('Riya', 'riya@example.com');
     const { tripId } = await startTrip(token);
-    await request(app).post(`/trips/${tripId}/cancel`).set(auth(token));
+    await request(app).post(`/trips/${tripId}/cancel`).set(auth(token)).send({ pin: '1357' });
     const res = await list(token, tripId);
     expect(res.status).toBe(200);
     expect(res.body.shareLinks).toEqual([]);

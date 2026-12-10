@@ -95,7 +95,8 @@ describe('Route Profiles and Nearby Places', () => {
 
       await request(app)
         .post(`/trips/${tripId}/arrive`)
-        .set('Authorization', `Bearer ${token}`);
+        .set('Authorization', `Bearer ${token}`)
+      .send({ pin: '1357' });
 
       await new Promise((r) => setTimeout(r, 100));
     }

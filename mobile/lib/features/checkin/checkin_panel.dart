@@ -7,13 +7,16 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/outbox/outbox_service.dart';
 
-/// The check-in question with its answers. Queues the answer through the
-/// outbox (idempotent by id) and then tells the host which one was picked,
-/// so the host decides where to go next.
+/// The check-in question with its answers. "Safe" ends the trip, which needs the PIN, so the host
+/// asks for it in [onSafe]. The other answers are queued through the outbox (idempotent by id).
+/// [onAnswered] then tells the host which one was picked, so it decides where to go next.
 class CheckinPanel extends ConsumerStatefulWidget {
   final void Function(String answer) onAnswered;
 
-  const CheckinPanel({super.key, required this.onAnswered});
+  /// Asks for the PIN and ends the trip. False when the user backed out.
+  final Future<bool> Function() onSafe;
+
+  const CheckinPanel({super.key, required this.onAnswered, required this.onSafe});
 
   @override
   ConsumerState<CheckinPanel> createState() => _CheckinPanelState();
@@ -56,6 +59,12 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
       _error = null;
     });
     try {
+      if (answer == 'safe') {
+        // Ending the trip can remove this panel, so keep the callback.
+        final onAnswered = widget.onAnswered;
+        if (await widget.onSafe()) onAnswered(answer);
+        return;
+      }
       await ref.read(outboxServiceProvider).enqueue(
             OutboxEntry(
               id: const Uuid().v4(),
@@ -65,7 +74,6 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
             ),
           );
       ref.read(checkinDueProvider.notifier).state = false;
-      if (answer == 'safe') ref.read(activeTripProvider.notifier).state = null;
       widget.onAnswered(answer);
     } catch (_) {
       if (mounted) setState(() => _error = 'Your answer could not be saved. Try again.');

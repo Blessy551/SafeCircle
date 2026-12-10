@@ -173,7 +173,7 @@ async function deleteDemoTrips(userId: string, onlyOpen: boolean): Promise<void>
   });
   for (const t of trips) {
     stopDemoMover(String(t._id));
-    await deleteTrip(userId, String(t._id));
+    await deleteTrip(userId, String(t._id), { evenIfOpen: true });
   }
 }
 

@@ -146,6 +146,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
   bool get isDemoUser =>
       (state.user?['email'] as String? ?? '').endsWith('@demo.safecircle.local');
 
+  /// Saves profile changes. The answer holds the new profile, so nothing is fetched again.
+  Future<void> updateMe(Map<String, dynamic> changes) async {
+    final res = await _api.request('PUT', '/me', body: changes);
+    state = state.copyWith(user: res['user'] as Map<String, dynamic>);
+  }
+
   Future<void> refreshMe() async {
     final res = await _api.request('GET', '/me');
     state = state.copyWith(user: res['user'] as Map<String, dynamic>);
@@ -163,7 +169,6 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
 
 final activeTripProvider = StateProvider<Map<String, dynamic>?>((ref) => null);
 final shakeSensitivityProvider = StateProvider<double>((ref) => 2.7);
-final duressPinProvider = StateProvider<String?>((ref) => null);
 
 /// True when the browser lets us read motion sensors. iOS Safari needs a tap
 /// in Settings first; other platforms are allowed from the start.

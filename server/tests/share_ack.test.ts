@@ -172,7 +172,7 @@ describe('Checking on them / reached them', () => {
     expect(revoked.status).toBe(410);
     expect(revoked.body.error.code).toBe('LINK_REVOKED');
 
-    await request(app).post(`/trips/${tripId}/cancel`).set(auth(token));
+    await request(app).post(`/trips/${tripId}/cancel`).set(auth(token)).send({ pin: '1357' });
     const expired = await respond(watcher.token, { action: 'reached' });
     expect(expired.status).toBe(410);
     expect(expired.body.error.code).toBe('LINK_EXPIRED');

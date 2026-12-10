@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:uuid/uuid.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/pin_gate_dialog.dart';
@@ -44,7 +45,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
       if (!mounted) return;
       if (_secondsLeft <= 1) {
         t.cancel();
-        _dispatchSos(triggeredBy: 'button');
+        _dispatchSos();
       } else {
         setState(() => _secondsLeft--);
         Haptics.vibrate(200);
@@ -52,13 +53,13 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     });
   }
 
-  Future<void> _dispatchSos({required String triggeredBy, bool silentUi = false}) async {
-    if (!silentUi && mounted) setState(() => _sending = true);
-    final result = await sendSos(ref, triggeredBy: triggeredBy);
-    if (result.outcome == SosOutcome.queued && !silentUi) {
+  Future<void> _dispatchSos() async {
+    if (mounted) setState(() => _sending = true);
+    final result = await sendSos(ref, triggeredBy: 'button');
+    if (result.outcome == SosOutcome.queued) {
       await _openSmsFallback(ref.read(activeTripProvider), result.location);
     }
-    if (mounted && !silentUi) {
+    if (mounted) {
       setState(() {
         _sending = false;
         _sent = true;
@@ -84,8 +85,12 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
 
   bool get _hasSafePin => (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
 
-  /// Cancelling needs the safe PIN, checked by the server. A user who never set one can still
-  /// cancel, since there is nothing to check against.
+  /// Same id on every try, so a retried duress cancel alerts the circle once.
+  final _cancelId = const Uuid().v4();
+
+  /// Cancelling needs the PIN, checked by the server. For the duress PIN the server sends the SOS
+  /// itself and answers as if it was cancelled, so this screen never knows the difference.
+  /// A user who never set a PIN can still cancel, since there is nothing to check against.
   Future<void> _handleCancel() async {
     if (_sending || _sent || _pinDialogOpen) return;
     if (!_hasSafePin) {
@@ -99,14 +104,24 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     _pinEntryTimer = Timer(_pinEntryLimit, () {
       if (!mounted || !_pinDialogOpen) return;
       Navigator.of(context, rootNavigator: true).pop();
-      _dispatchSos(triggeredBy: 'button');
+      _dispatchSos();
     });
+    final api = ref.read(apiClientProvider);
+    final location = quickLocation(ref);
     final result = await showPinGateDialog(
       context,
       title: 'Enter your PIN to cancel SOS',
-      message: 'Your SOS sends unless you enter your safe PIN.',
+      message: 'Your SOS sends unless you enter your PIN.',
       confirmLabel: 'Cancel SOS',
       backLabel: 'Keep SOS',
+      submit: (pin) async {
+        final loc = await location;
+        await api.request('POST', '/me/sos/cancel', body: {
+          'sosId': _cancelId,
+          'pin': pin,
+          if (loc != null) 'location': loc,
+        });
+      },
     );
     _pinDialogOpen = false;
     _pinEntryTimer?.cancel();
@@ -116,11 +131,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
       _startCountdown(resume: true);
       return;
     }
-    if (result.duress) {
-      // Duress PIN: the screen says cancelled while the SOS goes out quietly.
-      await _dispatchSos(triggeredBy: 'quiet', silentUi: true);
-    }
-    if (mounted) setState(() => _cancelled = true);
+    setState(() => _cancelled = true);
   }
 
   void _blockBack() {

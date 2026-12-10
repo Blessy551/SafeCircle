@@ -128,7 +128,8 @@ describe('Agents, Timers, and Alerts', () => {
     // Arrive after SOS -> sends all-clear emails only (no SMS)
     const arriveRes = await request(app)
       .post(`/trips/${tripId}/arrive`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`)
+      .send({ pin: '1357' });
     expect(arriveRes.status).toBe(200);
 
     await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'all_clear' })) === 2);

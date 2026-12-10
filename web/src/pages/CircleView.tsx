@@ -32,6 +32,8 @@ interface ShareViewData {
     userName: string;
     status: 'active' | 'checkin_due' | 'alert' | 'sos' | 'arrived' | 'cancelled' | 'expired';
     statusLabel: string;
+    /** The duress PIN was used: nobody should call the traveller. */
+    silent?: boolean;
     destination: { lat: number; lng: number; label: string };
     expectedArrival: string;
     startedAt: string;
@@ -188,7 +190,7 @@ export function CircleView() {
 
     socket.on(
       'status',
-      (st: { state: ShareViewData['trip']['status']; label: string; updatedAt: string }) => {
+      (st: { state: ShareViewData['trip']['status']; label: string; silent?: boolean; updatedAt: string }) => {
         if (st.state === 'arrived' || st.state === 'cancelled' || st.state === 'expired') {
           setScreen({
             kind: 'expired',
@@ -206,6 +208,7 @@ export function CircleView() {
                 ...prev.data.trip,
                 status: st.state,
                 statusLabel: st.label,
+                silent: st.silent ?? false,
                 updatedAt: st.updatedAt,
               },
             },
@@ -410,7 +413,9 @@ export function CircleView() {
                 <div>
                   <div>SOS active: {screen.data.trip.userName} needs help right now.</div>
                   <div style={{ fontSize: 16, fontWeight: 400, marginTop: 4 }}>
-                    Please call them immediately or coordinate with other responders.
+                    {screen.data.trip.silent
+                      ? 'This is a silent SOS. Do not call or text them: it could put them at risk. Call 112 and share their location.'
+                      : 'Please call them immediately or coordinate with other responders.'}
                   </div>
                 </div>
               </div>

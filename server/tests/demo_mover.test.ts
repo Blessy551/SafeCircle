@@ -78,7 +78,8 @@ describe('demo trip mover', () => {
 
   it('stops when the trip ends, and arrived_safe never leaves a mover running', async () => {
     const { token, trip } = await runScenario('normal_trip');
-    await request(app).post(`/trips/${trip._id}/arrive`).set(auth(token));
+    await request(app).put('/me').set(auth(token)).send({ safePin: '1357' });
+    await request(app).post(`/trips/${trip._id}/arrive`).set(auth(token)).send({ pin: '1357' });
     await new Promise((r) => setTimeout(r, 50));
     expect(isDemoMoving(trip._id)).toBe(false);
 

@@ -6,7 +6,7 @@ import { AppError } from '../../lib/errors.js';
 import { isDemoEmail } from '../../lib/demo.js';
 import { randomToken, sha256 } from '../../lib/ids.js';
 import { encryptToken } from '../../lib/tokenCrypto.js';
-import { emitToTrip } from '../../realtime/socket.js';
+import { emitToOwner, emitToTrip, emitToWatchers } from '../../realtime/socket.js';
 import { scheduleTimer } from '../../timers/timerService.js';
 import { TimerModel } from '../../timers/timers.model.js';
 import { AlertModel } from '../../alerts/alerts.model.js';
@@ -21,7 +21,15 @@ import { isUnusualHourForRoute, UNUSUAL_HOUR_CHECKIN_MS } from '../routes/routes
 import { ResponderAckModel } from '../share/responderAck.model.js';
 import { ShareLinkModel } from '../share/share.model.js';
 import { SosEventModel } from '../sos/sosEvents.model.js';
-import { type ITrip, TripModel, type TripStatus } from './trips.model.js';
+import {
+  isShownOpen,
+  type ITrip,
+  OPEN_STATUSES,
+  shownStatus,
+  type TripDuress,
+  TripModel,
+  type TripStatus,
+} from './trips.model.js';
 
 const HOURS_12_MS = 12 * 60 * 60 * 1000;
 const HOURS_24_MS = 24 * 60 * 60 * 1000;
@@ -69,7 +77,7 @@ export async function startTrip(
     note?: string;
     pin?: string;
   },
-  opts: { emergencySosId?: string } = {},
+  opts: { emergencySosId?: string; duress?: TripDuress } = {},
 ): Promise<{ trip: ITrip; shareLinks: CreatedShareLinkInfo[] }> {
   // SOS must always work, so only a normal trip needs a safe PIN. Demo accounts are exempt.
   if (!opts.emergencySosId) {
@@ -134,6 +142,7 @@ export async function startTrip(
     startedAt: now,
     checkinWindowMs,
     ...(opts.emergencySosId ? { emergencySosId: opts.emergencySosId } : {}),
+    ...(opts.duress ? { duress: opts.duress } : {}),
   });
 
   const pinHash = input.pin ? await bcrypt.hash(input.pin, 10) : null;
@@ -175,7 +184,7 @@ export async function startTrip(
 /** The user's trips, each marked `isDemo` when the owner is a built-in demo account. */
 export async function listTrips(userId: string): Promise<Array<ReturnType<ITrip['toJSON']> & { isDemo: boolean }>> {
   const [trips, owner] = await Promise.all([
-    TripModel.find({ userId }).sort({ startedAt: -1 }).limit(50),
+    TripModel.find({ userId, 'duress.shownStatus': { $ne: 'hidden' } }).sort({ startedAt: -1 }).limit(50),
     UserModel.findById(userId).select('email'),
   ]);
   const isDemo = owner ? isDemoEmail(owner.email) : false;
@@ -184,17 +193,36 @@ export async function listTrips(userId: string): Promise<Array<ReturnType<ITrip[
 
 export async function getTrip(userId: string, tripId: string): Promise<ITrip> {
   assertObjectId(tripId, 'trip');
-  const trip = await TripModel.findOne({ _id: tripId, userId });
+  const trip = await TripModel.findOne({ _id: tripId, userId, 'duress.shownStatus': { $ne: 'hidden' } });
   if (!trip) {
     throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
   }
   return trip;
 }
 
+/** Pushes the trip's status: the real one to followers, the shown one to the traveller. */
+export function emitStatus(trip: ITrip): void {
+  const updatedAt = new Date().toISOString();
+  if (!trip.duress) {
+    emitToTrip(trip, 'status', { state: trip.status, label: getStatusLabel(trip.status), updatedAt });
+    return;
+  }
+  emitToWatchers(trip, 'status', {
+    state: trip.status,
+    label: getStatusLabel(trip.status),
+    silent: true,
+    updatedAt,
+  });
+  const shown = trip.duress.shownStatus;
+  if (shown !== 'hidden') emitToOwner(trip, 'status', { state: shown, label: getStatusLabel(shown), updatedAt });
+}
+
 export async function transitionTripStatus(params: {
   tripId: string;
   userId?: string;
   from: TripStatus[];
+  /** Also allow a trip under duress, whatever its real status. */
+  orDuress?: boolean;
   to: TripStatus;
   extraFilter?: Record<string, unknown>;
   set?: Record<string, unknown>;
@@ -212,7 +240,9 @@ export async function transitionTripStatus(params: {
   const previousStatus = existing.status;
   const filter: Record<string, unknown> = {
     _id: params.tripId,
-    status: { $in: params.from },
+    ...(params.orDuress
+      ? { $or: [{ status: { $in: params.from } }, { status: 'sos', duress: { $ne: null } }] }
+      : { status: { $in: params.from } }),
     ...(params.userId ? { userId: params.userId } : {}),
     ...(params.extraFilter ?? {}),
   };
@@ -232,15 +262,11 @@ export async function transitionTripStatus(params: {
     throw new AppError(
       409,
       'INVALID_TRIP_TRANSITION',
-      `Cannot move trip from ${existing.status} to ${params.to}.`,
+      `Cannot move trip from ${shownStatus(existing)} to ${params.to}.`,
     );
   }
 
-  emitToTrip(String(updated._id), 'status', {
-    state: updated.status,
-    label: getStatusLabel(updated.status),
-    updatedAt: new Date().toISOString(),
-  });
+  emitStatus(updated);
 
   return { trip: updated, previousStatus };
 }
@@ -263,7 +289,7 @@ export async function arriveTrip(userId: string, tripId: string): Promise<ITrip>
     userId,
     from: ['active', 'checkin_due', 'alert', 'sos'],
     to: 'arrived',
-    set: { endedAt, endedReason: 'arrived' },
+    set: { endedAt, endedReason: 'arrived', duress: null },
   });
 
   await finalizeTripRetention(tripId, endedAt);
@@ -283,12 +309,14 @@ export async function arriveTrip(userId: string, tripId: string): Promise<ITrip>
 
 export async function cancelTrip(userId: string, tripId: string): Promise<ITrip> {
   const endedAt = new Date();
-  const { trip } = await transitionTripStatus({
+  const { trip, previousStatus } = await transitionTripStatus({
     tripId,
     userId,
     from: ['active', 'checkin_due'],
+    // After a fake SOS cancel the trip looks cancellable but is really in SOS.
+    orDuress: true,
     to: 'cancelled',
-    set: { endedAt, endedReason: 'cancelled' },
+    set: { endedAt, endedReason: 'cancelled', duress: null },
   });
 
   await finalizeTripRetention(tripId, endedAt);
@@ -297,6 +325,9 @@ export async function cancelTrip(userId: string, tripId: string): Promise<ITrip>
     tripId: String(trip._id),
     reason: 'cancelled',
   });
+  if (previousStatus === 'sos') {
+    eventBus.emit('alert.requested', { tripId: String(trip._id), reason: 'all_clear', windowKey: 'all-clear' });
+  }
 
   return trip;
 }
@@ -320,9 +351,23 @@ export async function expireTrip(tripId: string): Promise<ITrip> {
   return trip;
 }
 
-export async function deleteTrip(userId: string, tripId: string): Promise<void> {
-  assertObjectId(tripId, 'trip');
-  const trip = await TripModel.findOneAndDelete({ _id: tripId, userId });
+export async function deleteTrip(
+  userId: string,
+  tripId: string,
+  opts: { evenIfOpen?: boolean } = {},
+): Promise<void> {
+  const existing = await getTrip(userId, tripId);
+  // Deleting a running trip would end it without the PIN.
+  if (isShownOpen(existing) && !opts.evenIfOpen) {
+    throw new AppError(409, 'TRIP_OPEN', 'End this trip before deleting it.');
+  }
+  // It only looks ended. Keep it, and answer as if it were gone.
+  if (existing.duress && !opts.evenIfOpen) return;
+  const trip = await TripModel.findOneAndDelete({
+    _id: tripId,
+    userId,
+    ...(opts.evenIfOpen ? {} : { status: { $nin: OPEN_STATUSES } }),
+  });
   if (!trip) {
     throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
   }

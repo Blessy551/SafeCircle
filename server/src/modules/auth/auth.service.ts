@@ -268,6 +268,28 @@ export async function verifyPin(
   return { ok: false, lockedUntilMs: outcome.lockedUntilMs };
 }
 
+/**
+ * Guards an action that needs a PIN. Returns which PIN it was; a missing, wrong or locked PIN
+ * throws. Only a wrong PIN counts toward the lockout.
+ */
+export async function requirePin(userId: string, pin: string | undefined): Promise<'safe' | 'duress'> {
+  if (!pin) throw new AppError(403, 'PIN_REQUIRED', 'Enter your PIN.');
+  const outcome = await attemptPin(userId, pin);
+  if (outcome.kind === 'locked') {
+    const mins = Math.max(1, Math.ceil((outcome.lockedUntilMs - Date.now()) / 60_000));
+    throw new AppError(
+      429,
+      'PIN_LOCKED',
+      `Too many wrong PINs. Try again in ${mins} ${mins === 1 ? 'minute' : 'minutes'}.`,
+    );
+  }
+  if (outcome.kind === 'wrong') {
+    const left = outcome.attemptsLeft;
+    throw new AppError(403, 'INVALID_PIN', `Incorrect PIN. ${left} ${left === 1 ? 'try' : 'tries'} left.`);
+  }
+  return outcome.mode === 'duress' ? 'duress' : 'safe';
+}
+
 /** Changing a PIN while a safe PIN exists needs the current safe PIN, so a stolen phone cannot reset it. */
 async function requireCurrentPin(userId: string, currentPin: string | undefined): Promise<void> {
   const denied = new AppError(403, 'CURRENT_PIN_REQUIRED', 'Enter your current PIN to change this.');

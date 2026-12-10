@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../features/checkin/checkin_panel.dart';
+import '../../features/trip/trip_actions.dart';
 import '../../services/haptics/haptics.dart';
 import '../../services/shake/shake_service.dart';
 import '../../services/trip_socket/trip_socket.dart';
@@ -33,6 +34,7 @@ class TripRuntime extends ConsumerStatefulWidget {
 class _TripRuntimeState extends ConsumerState<TripRuntime> {
   bool _shakeRunning = false;
   bool _restoring = false;
+  bool _endingTrip = false;
   Map<String, dynamic>? _notice;
   String? _ackToast;
   Timer? _ackTimer;
@@ -191,6 +193,19 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     }
   }
 
+  /// "I'm safe" in the check-in modal. The PIN dialog opens in the app's navigator, which is
+  /// under the modal, so the modal steps aside until the dialog is done.
+  Future<bool> _endTripFromCheckin() async {
+    final navigator = widget.router.routerDelegate.navigatorKey.currentContext;
+    if (navigator == null) return false;
+    setState(() => _endingTrip = true);
+    try {
+      return await markTripArrived(navigator, ref);
+    } finally {
+      if (mounted) setState(() => _endingTrip = false);
+    }
+  }
+
   void _onCheckinAnswered(String answer) {
     switch (answer) {
       case 'safe':
@@ -282,7 +297,13 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
             bottom: bottomInset + 24,
             child: SosButton(pulse: true, onPressed: () => widget.router.push('/sos-countdown')),
           ),
-        if (showCheckin) Positioned.fill(child: _CheckinModal(onAnswered: _onCheckinAnswered)),
+        if (showCheckin)
+          Positioned.fill(
+            child: Offstage(
+              offstage: _endingTrip,
+              child: _CheckinModal(onAnswered: _onCheckinAnswered, onSafe: _endTripFromCheckin),
+            ),
+          ),
         if (ackToast != null)
           Positioned(
             left: 16,
@@ -325,7 +346,9 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
 class _CheckinModal extends StatelessWidget {
   final void Function(String answer) onAnswered;
 
-  const _CheckinModal({required this.onAnswered});
+  final Future<bool> Function() onSafe;
+
+  const _CheckinModal({required this.onAnswered, required this.onSafe});
 
   @override
   Widget build(BuildContext context) {
@@ -350,7 +373,7 @@ class _CheckinModal extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(24),
                         decoration: AppTheme.cardDecoration(),
-                        child: CheckinPanel(onAnswered: onAnswered),
+                        child: CheckinPanel(onAnswered: onAnswered, onSafe: onSafe),
                       ),
                     ),
                   ),

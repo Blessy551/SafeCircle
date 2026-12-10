@@ -1,13 +1,19 @@
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
+import { logger } from '../../lib/logger.js';
 import { cancelTimersForTrip } from '../../timers/timerService.js';
+import { requirePin } from '../auth/auth.service.js';
 import { CircleModel } from '../circles/circles.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
 import { followersOf } from '../family/family.service.js';
-import { type ITrip, TripModel } from '../trips/trips.model.js';
-import { isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
+import { isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
+import { emitStatus, isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
 import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
 
+/**
+ * Records an SOS and alerts the circle. With `showAs`, the duress PIN was used: the traveller
+ * keeps seeing that status while the trip is in SOS for everyone else.
+ */
 export async function triggerSos(
   userId: string,
   tripId: string,
@@ -16,6 +22,7 @@ export async function triggerSos(
     triggeredBy: SosTrigger;
     location?: { lat: number; lng: number };
   },
+  opts: { showAs?: ShownStatus } = {},
 ) {
   const trip = await TripModel.findOne({ _id: tripId, userId });
   if (!trip) {
@@ -50,6 +57,7 @@ export async function triggerSos(
   // Everything below is idempotent, so it also runs on a retry. If the first attempt
   // recorded the SOS but the server died before alerting, the client's retry still
   // gets the circle notified (the alert idempotency key prevents duplicates).
+  const duress = opts.showAs ? { at: trip.duress?.at ?? new Date(), shownStatus: opts.showAs } : null;
   let currentTrip: ITrip = trip;
   if (trip.status === 'active' || trip.status === 'checkin_due' || trip.status === 'alert') {
     try {
@@ -58,6 +66,8 @@ export async function triggerSos(
         userId,
         from: ['active', 'checkin_due', 'alert'],
         to: 'sos',
+        // Same write as the status, so the traveller is never shown the SOS in between.
+        ...(duress ? { set: { duress } } : {}),
       });
       currentTrip = res.trip;
     } catch (err) {
@@ -65,6 +75,12 @@ export async function triggerSos(
       if (!isTransitionConflict(err)) throw err;
       currentTrip = (await TripModel.findById(tripId)) ?? trip;
     }
+  }
+  if (currentTrip.status === 'sos' && duress && currentTrip.duress?.shownStatus !== duress.shownStatus) {
+    currentTrip = await setDuress(currentTrip, duress);
+  } else if (!duress && currentTrip.duress && isShownOpen(currentTrip)) {
+    // The traveller pressed SOS in the open, so there is nothing left to hide.
+    currentTrip = await setDuress(currentTrip, null);
   }
 
   await cancelTimersForTrip(tripId, [
@@ -94,7 +110,13 @@ export async function triggerSos(
   return { trip: currentTrip, sosEvent, deduplicated: !created };
 }
 
-const OPEN_STATUSES = ['active', 'checkin_due', 'alert', 'sos'];
+async function setDuress(trip: ITrip, duress: ITrip['duress']): Promise<ITrip> {
+  const updated = await TripModel.findOneAndUpdate({ _id: trip._id, status: 'sos' }, { $set: { duress } }, { new: true });
+  if (!updated) return trip;
+  emitStatus(updated);
+  return updated;
+}
+
 const EMERGENCY_TRIP_MS = 2 * 60 * 60 * 1000;
 
 /**
@@ -106,10 +128,11 @@ const EMERGENCY_TRIP_MS = 2 * 60 * 60 * 1000;
 export async function triggerEmergencySos(
   userId: string,
   input: { sosId: string; triggeredBy: SosTrigger; location?: { lat: number; lng: number } },
+  opts: { hidden?: boolean } = {},
 ) {
   let trip: ITrip | null =
     (await TripModel.findOne({ userId, emergencySosId: input.sosId })) ??
-    (await TripModel.findOne({ userId, status: { $in: OPEN_STATUSES } }).sort({ startedAt: -1 }));
+    (await TripModel.findOne({ userId, ...SHOWN_OPEN }).sort({ startedAt: -1 }));
 
   if (!trip) {
     const circles = await CircleModel.find({ ownerId: userId }).sort({ createdAt: 1 });
@@ -139,7 +162,10 @@ export async function triggerEmergencySos(
             : { lat: 0, lng: 0, label: 'Location not shared yet' },
           expectedArrival: new Date(Date.now() + EMERGENCY_TRIP_MS).toISOString(),
         },
-        { emergencySosId: input.sosId },
+        {
+          emergencySosId: input.sosId,
+          ...(opts.hidden ? { duress: { at: new Date(), shownStatus: 'hidden' } } : {}),
+        },
       ));
     } catch (err) {
       // A parallel retry created it first.
@@ -149,5 +175,30 @@ export async function triggerEmergencySos(
     }
   }
 
-  return triggerSos(userId, String(trip!._id), input);
+  return triggerSos(userId, String(trip!._id), input, opts.hidden ? { showAs: shownStatus(trip!) } : {});
+}
+
+/**
+ * Cancels an SOS that is still counting down on the phone. The safe PIN cancels it, so nothing
+ * is sent. The duress PIN gets the same answer while the SOS goes out silently. A wrong PIN
+ * throws and the countdown goes on.
+ */
+export async function cancelSos(
+  userId: string,
+  input: { sosId: string; pin?: string; location?: { lat: number; lng: number } },
+): Promise<{ cancelled: true }> {
+  if ((await requirePin(userId, input.pin)) === 'duress') {
+    try {
+      await triggerEmergencySos(
+        userId,
+        { sosId: input.sosId, triggeredBy: 'quiet', location: input.location },
+        { hidden: true },
+      );
+    } catch (err) {
+      // An error here would tell whoever is watching that this was not a normal cancel.
+      if (!(err instanceof AppError && err.code === 'NO_CONTACTS')) throw err;
+      logger.warn({ userId }, 'Silent SOS had nobody to alert');
+    }
+  }
+  return { cancelled: true };
 }

@@ -9,15 +9,13 @@ import { emitToTrip } from '../../realtime/socket.js';
 import { UserModel } from '../auth/auth.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
 import { LocationModel } from '../locations/locations.model.js';
-import { TripModel } from '../trips/trips.model.js';
+import { isShownOpen, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from './responderAck.model.js';
 import { type IShareLink, ShareLinkModel } from './share.model.js';
 
 const PIN_LOCK_MINUTES = 15;
 const MAX_PIN_ATTEMPTS = 5;
-
-const OPEN_STATUSES = ['active', 'checkin_due', 'alert', 'sos'];
 
 /**
  * The owner's live share links for an open trip, with each contact's URL.
@@ -33,7 +31,7 @@ export async function listTripShareLinks(userId: string, tripId: string) {
     throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
   }
 
-  if (!OPEN_STATUSES.includes(trip.status)) return [];
+  if (!isShownOpen(trip)) return [];
 
   const links = await ShareLinkModel.find({
     tripId: trip._id,
@@ -215,6 +213,7 @@ export async function getShareView(
       userName: user?.name ?? 'Your friend',
       status: trip.status,
       statusLabel: getStatusLabel(trip.status),
+      silent: Boolean(trip.duress),
       destination: trip.destination,
       expectedArrival: trip.expectedArrival.toISOString(),
       startedAt: trip.startedAt.toISOString(),
@@ -270,11 +269,14 @@ async function recordResponse(rawToken: string, pinHeader: string | undefined, k
     { upsert: true, new: true },
   );
 
-  emitToTrip(String(link.tripId), 'ack', {
-    contactName: ack.contactName,
-    kind: ack.kind,
-    at: ack.at.toISOString(),
-  });
+  const trip = await TripModel.findById(link.tripId).select('duress');
+  if (trip) {
+    emitToTrip(trip, 'ack', {
+      contactName: ack.contactName,
+      kind: ack.kind,
+      at: ack.at.toISOString(),
+    });
+  }
   eventBus.emit('share.acknowledged', {
     tripId: String(link.tripId),
     contactId: String(contact._id),
