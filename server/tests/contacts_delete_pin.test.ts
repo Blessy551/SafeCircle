@@ -108,7 +108,9 @@ describe('Removing a circle contact needs the safe PIN', () => {
     ).toBe(true);
     for (const user of [riya, mom]) {
       const list = await request(app).get('/notifications').set(auth(user.token));
-      expect(list.body.notifications).toEqual([
+      // Mom also has the invite she got when she was added to the circle.
+      const removed = list.body.notifications.filter((n: { kind: string }) => n.kind === 'contact_removed');
+      expect(removed).toEqual([
         expect.objectContaining({ kind: 'contact_removed', text, tripId: null, read: false }),
       ]);
     }
