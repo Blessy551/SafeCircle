@@ -30,6 +30,15 @@ class GpsState {
   }
 }
 
+/// When the fix was taken, not when we got it. A clock that runs ahead must not make a point look
+/// newer than the ones after it, so a time in the future becomes [now].
+String fixTime(Position pos, DateTime now) =>
+    (pos.timestamp.isAfter(now) ? now : pos.timestamp).toUtc().toIso8601String();
+
+/// Fixes rougher than this stay off the line on the map. They are still sent: the server decides
+/// what followers see, because only it knows for certain whether there is an SOS.
+const double maxAccuracyMeters = 100;
+
 class LocationBatchService {
   final OutboxService _outbox;
   final _uuid = const Uuid();
@@ -109,9 +118,9 @@ class LocationBatchService {
       'lat': pos.latitude,
       'lng': pos.longitude,
       'accuracy': pos.accuracy,
-      'ts': DateTime.now().toUtc().toIso8601String(),
+      'ts': fixTime(pos, DateTime.now()),
     });
-    final path = [..._state.path, pos];
+    final path = [..._state.path, if (pos.accuracy <= maxAccuracyMeters) pos];
     _emit(_state.copyWith(
       position: pos,
       path: path.length > 500 ? path.sublist(path.length - 500) : path,

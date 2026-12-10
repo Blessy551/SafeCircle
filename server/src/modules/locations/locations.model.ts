@@ -1,5 +1,8 @@
 import mongoose, { type Document, Schema, type Types } from 'mongoose';
 
+/** A fix rougher than this says little about where someone is. */
+export const MAX_ACCURACY_METERS = 100;
+
 export interface ILocationPoint extends Document {
   tripId: Types.ObjectId;
   pointId: string;

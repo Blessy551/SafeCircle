@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { io, type Socket } from 'socket.io-client';
 import {
+  Circle,
   CircleMarker,
   MapContainer,
   Polyline,
@@ -183,6 +184,9 @@ export function CircleView() {
       (loc: { lat: number; lng: number; accuracy: number; ts: string }) => {
         setScreen((prev) => {
           if (prev.kind !== 'ready') return prev;
+          // Never move the marker back to an older fix.
+          const shown = prev.data.lastLocation;
+          if (shown && Date.parse(loc.ts) <= Date.parse(shown.ts)) return prev;
           return {
             kind: 'ready',
             data: {
@@ -488,7 +492,7 @@ export function CircleView() {
                       style={{ width: '100%', height: '100%' }}
                     >
                       <TileLayer
-                        attribution="&copy; OpenStreetMap contributors"
+                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
                         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                       />
                       <FollowMap lat={centerLat} lng={centerLng} following={following} />
@@ -518,16 +522,17 @@ export function CircleView() {
                       </CircleMarker>
                       {screen.data.lastLocation && (
                         <>
-                          <CircleMarker
+                          {/* They are somewhere inside this circle: the radius is in metres. */}
+                          <Circle
                             center={[
                               screen.data.lastLocation.lat,
                               screen.data.lastLocation.lng,
                             ]}
-                            radius={14}
+                            radius={screen.data.lastLocation.accuracy}
                             pathOptions={{
                               color: '#1F3A5F',
                               fillColor: '#F5A341',
-                              fillOpacity: 0.5,
+                              fillOpacity: 0.25,
                               weight: 2,
                             }}
                           />

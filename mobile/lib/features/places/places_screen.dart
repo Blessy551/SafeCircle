@@ -12,6 +12,7 @@ import '../../core/config/app_config.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/map_credit.dart';
 import '../../services/location/position_within.dart';
 import 'nearby_places_cache.dart';
 
@@ -397,6 +398,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                                           ))
                                       .toList(),
                                 ),
+                                const MapCredit(),
                               ],
                             )
                           : LayoutBuilder(

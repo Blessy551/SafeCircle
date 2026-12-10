@@ -242,16 +242,24 @@ describe('ending a trip with the duress PIN', () => {
     })) as never);
     const { tripId, shareToken } = await startTrip();
     await vi.waitFor(() => expect(pushed.filter((p) => p.event === 'alert')).toHaveLength(2));
+    const sendPoint = () =>
+      post(`/trips/${tripId}/locations`, {
+        points: [{ pointId: newUuid(), ...HERE, accuracy: 10, ts: new Date().toISOString() }],
+      });
+    await sendPoint();
     pushed.length = 0;
     await post(`/trips/${tripId}/arrive`, { pin: DURESS });
     await expectSilentAlert(tripId);
     await request(app).post(`/share/${shareToken}/ack`).send({});
+    await sendPoint();
 
     const to = (who: string) => pushed.filter((p) => p.room === `trip:${tripId}:${who}`);
     expect(to('owner').map((p) => [p.event, p.data.state])).toEqual([['status', 'arrived']]);
     expect(JSON.stringify(to('owner'))).not.toMatch(/silent|sos/i);
     expect(to('watchers').find((p) => p.event === 'status')!.data).toMatchObject({ state: 'sos', silent: true });
     expect(to('watchers').some((p) => p.event === 'ack')).toBe(true);
+    // The newest position when the SOS went out, then the new point.
+    await vi.waitFor(() => expect(to('watchers').filter((p) => p.event === 'location')).toHaveLength(2));
   });
 
   it('alerts once when the call is repeated, and fails like the safe PIN does', async () => {

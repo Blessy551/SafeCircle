@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -9,6 +10,7 @@ import '../../core/config/app_config.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/circle_widgets.dart';
 import '../../services/api/api_client.dart';
 import '../../services/foreground/foreground_service.dart';
@@ -122,7 +124,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       final live = ref.read(locationBatchServiceProvider).state.position;
       final pos = live != null && DateTime.now().difference(live.timestamp).inMinutes < 2
           ? live
-          : await positionWithin(const Duration(seconds: 8));
+          : await _precisePosition();
       if (!mounted) return;
       setState(() => _origin = LatLng(pos.latitude, pos.longitude));
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -133,6 +135,17 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     } catch (_) {
       // No location permission or GPS; the map keeps its default centre and the
       // trip starts without an origin, which the server accepts.
+    }
+  }
+
+  /// A fresh high-accuracy fix, or a rougher one if that takes too long, as it can indoors.
+  Future<Position> _precisePosition() async {
+    const limit = Duration(seconds: 8);
+    try {
+      return await positionWithin(limit, accuracy: LocationAccuracy.high, maxAge: Duration.zero);
+    } on TimeoutException {
+      if (!mounted) rethrow;
+      return positionWithin(limit);
     }
   }
 
@@ -580,7 +593,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
               Align(
                 alignment: Alignment.bottomRight,
                 child: Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, MapCredit.clearance),
                   child: Material(
                     color: AppTokens.surface,
                     elevation: 2,
@@ -606,6 +619,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                   ),
                 ),
               ),
+            const MapCredit(),
           ],
         ),
       ),

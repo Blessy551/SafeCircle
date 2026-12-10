@@ -10,6 +10,7 @@ import '../../core/config/app_config.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../services/location/location_service.dart';
 import '../../services/trip_socket/trip_socket.dart';
@@ -378,12 +379,13 @@ class _TripMap extends StatelessWidget {
                         ),
                     ],
                   ),
+                  const MapCredit(),
                 ],
               ),
             ),
             Positioned(
               right: 12,
-              bottom: 12,
+              bottom: MapCredit.clearance,
               child: _MapControls(
                 following: following,
                 onZoomIn: onZoomIn,

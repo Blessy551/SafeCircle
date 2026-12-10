@@ -7,9 +7,9 @@ import { UserModel } from '../auth/auth.model.js';
 import { CheckinModel } from '../checkins/checkins.model.js';
 import { CircleModel } from '../circles/circles.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
-import { LocationModel } from '../locations/locations.model.js';
+import { newestPoint, recentRoute } from '../locations/positions.service.js';
 import { SosEventModel } from '../sos/sosEvents.model.js';
-import { OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
+import { type ITrip, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from '../share/responderAck.model.js';
 import { FamilyGroupModel, NotificationModel, type NotificationKind, type TripNotificationKind } from './family.model.js';
@@ -163,10 +163,10 @@ interface KnownLocation {
  * that is newer (or if tracking has not produced a point yet). Without this, a viewer of an SOS
  * saw "waiting for the first location" even though the SOS itself carried coordinates.
  */
-async function lastKnownLocation(tripId: unknown): Promise<KnownLocation | null> {
+async function lastKnownLocation(trip: ITrip): Promise<KnownLocation | null> {
   const [point, sos] = await Promise.all([
-    LocationModel.findOne({ tripId }).sort({ ts: -1 }),
-    SosEventModel.findOne({ tripId, location: { $ne: null } }).sort({ ts: -1 }),
+    newestPoint(trip),
+    SosEventModel.findOne({ tripId: trip._id, location: { $ne: null } }).sort({ ts: -1 }),
   ]);
   const fromPoint = point ? { lat: point.lat, lng: point.lng, ts: point.ts } : null;
   const fromSos = sos?.location ? { lat: sos.location.lat, lng: sos.location.lng, ts: sos.ts } : null;
@@ -196,7 +196,7 @@ export async function familyStatus(userId: string) {
   const result = await Promise.all(
     users.map(async (u) => {
       const trip = await currentTripFor(String(u._id));
-      const last = trip ? await lastKnownLocation(trip._id) : null;
+      const last = trip ? await lastKnownLocation(trip) : null;
       return {
         userId: String(u._id),
         name: u.name,
@@ -219,8 +219,8 @@ export async function personTrip(viewerId: string, personId: string) {
   const trip = await currentTripFor(personId);
   if (!user || !trip) return { name: user?.name ?? 'Member', phone: user?.phone ?? null, trip: null, path: [], responses: [] };
   const [points, last, acks] = await Promise.all([
-    LocationModel.find({ tripId: trip._id }).sort({ ts: 1 }).limit(500),
-    lastKnownLocation(trip._id),
+    recentRoute(trip),
+    lastKnownLocation(trip),
     ResponderAckModel.find({ tripId: trip._id }).sort({ at: -1 }),
   ]);
   return {
@@ -521,7 +521,7 @@ export async function activityFeed(userId: string) {
         events.push({ type: trip.status, at: trip.endedAt, text: ended });
       }
       events.sort((a, b) => b.at.getTime() - a.at.getTime());
-      const last = await lastKnownLocation(trip._id);
+      const last = await lastKnownLocation(trip);
       return {
         person: { userId: String(trip.userId), name: who, via: [...(people.get(String(trip.userId)) ?? [])] },
         trip: tripSummary(trip, last),
