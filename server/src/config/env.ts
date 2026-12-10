@@ -30,9 +30,12 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   GEMINI_API_KEY: z.string().default(''),
-  // Demo personas and test scenarios (/demo). On by default in development; in production
-  // only when DEMO_ENABLED=true is set. Alerts for demo trips are never really sent.
-  DEMO_ENABLED: z.enum(['true', 'false']).optional(),
+  // Demo personas and test scenarios (/demo), for local development and tests only. Off unless
+  // set to exactly "true", and always off in production (see loadEnv).
+  DEMO_ENABLED: z
+    .string()
+    .default('false')
+    .transform((v) => v === 'true'),
   OVERPASS_URL: z.string().url().default('https://overpass-api.de/api/interpreter'),
 });
 
@@ -60,7 +63,7 @@ function loadEnv() {
   }
   return {
     ...parsed,
-    DEMO_ENABLED: parsed.DEMO_ENABLED ? parsed.DEMO_ENABLED === 'true' : parsed.NODE_ENV !== 'production',
+    DEMO_ENABLED: parsed.DEMO_ENABLED && parsed.NODE_ENV !== 'production',
   };
 }
 

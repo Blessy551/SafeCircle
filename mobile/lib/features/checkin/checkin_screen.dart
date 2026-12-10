@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'checkin_panel.dart';
 
-/// Full-page check-in, opened from the demo screen. During a trip the same
+/// Full-page check-in. During a trip the same
 /// panel also appears as a modal over any screen (see TripRuntime).
 class CheckinScreen extends StatelessWidget {
   const CheckinScreen({super.key});

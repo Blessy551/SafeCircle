@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
-import { DEMO_DOMAIN } from '../../lib/demo.js';
+import { DEMO_DOMAIN, isDemoEmail } from '../../lib/demo.js';
 import { AppError } from '../../lib/errors.js';
 import { newUuid, sha256 } from '../../lib/ids.js';
 import { type IUser, UserModel } from './auth.model.js';
@@ -147,6 +147,10 @@ export async function refreshTokens(
   const user = await UserModel.findById(payload.sub);
   if (!user) {
     throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Account not found.');
+  }
+  // Sessions handed out while demo mode was on must not outlive it.
+  if (!env.DEMO_ENABLED && isDemoEmail(user.email)) {
+    throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Demo accounts are no longer available.');
   }
 
   const tokenHash = sha256(rawRefreshToken);

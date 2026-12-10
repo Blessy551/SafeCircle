@@ -21,7 +21,6 @@ SafeCircle runs as a **website** (Flutter web) with a lightweight **circle view*
 - **Live GPS tracking** with your path drawn on the map and the GPS status in words.
 - **Safe places nearby** (police, hospitals, pharmacies) from several OpenStreetMap servers at once, with the last saved list shown if they are all down.
 - **Learned routes** to flag deviations.
-- **Demo logins and test scenarios** for trying every flow without real contacts.
 
 SafeCircle is for personal safety between a student and the people they choose. It has no admin, warden or hostel features, by design.
 
@@ -34,19 +33,6 @@ Open **https://safecircle-app.duckdns.org/** in a browser. It works on a phone o
 | https://safecircle-app.duckdns.org/ | The student app |
 | `https://safecircle-app.duckdns.org/circle/t/<token>` | The circle view. Watchers get this link in an alert, so there is nothing to open by hand |
 | https://safecircle-app.duckdns.org/api/health | API health check |
-
-### Demo logins
-
-The login screen has a **Try a demo** card with four people, signed in with one tap:
-
-| Person | Role |
-| --- | --- |
-| Ananya Rao | Student. Starts trips and presses SOS |
-| Meera Rao | Parent. Follows Ananya through her circle |
-| Rohan Rao | Brother. In the "Rao family" group (invite code `RAOFAM`) |
-| Kiran Shah | Friend. Watches through a share link only, no account |
-
-Open **Test scenarios** on the home screen to run a situation on Ananya's trip: normal trip, check-in due, missed check-in, off route, SOS, duress PIN, arrived safe, or reset. The demo accounts are shared by every visitor, so their alerts are only logged and never really sent.
 
 ### Trying it with your own account
 
@@ -161,9 +147,9 @@ npm run dev
 
 It runs at http://localhost:5173. Alert links look like `WEB_BASE_URL/t/<token>`, and in local development you can copy them from the server terminal.
 
-#### Demo logins and a fake location
+#### Test scenarios and a fake location
 
-The same **Try a demo** card and **Test scenarios** work locally. Demo logins are on by default in development (`DEMO_ENABLED=true`), and alerts print in the server terminal. Geolocation works on `localhost`. Anywhere else it needs HTTPS. Share links are printed in the server terminal, so you can open them to watch a trip in the circle view.
+The app has no demo logins. For local development and tests, starting the server with `DEMO_ENABLED=true` adds the `/demo` API, which signs in sample people and runs situations such as a missed check-in or SOS. Alerts print in the server terminal. Geolocation works on `localhost`. Anywhere else it needs HTTPS. Share links are printed in the server terminal, so you can open them to watch a trip in the circle view.
 
 ### Tests
 
@@ -191,7 +177,7 @@ All server settings are environment variables. See `.env.example`.
 | `AWS_REGION`, `SES_FROM`, `SNS_SENDER_ID` | Used when `ALERT_PROVIDER=aws` |
 | `LLM_ENABLED`, `GEMINI_API_KEY` | Optional message wording. Off by default |
 | `OVERPASS_URL` | OpenStreetMap Overpass endpoint for nearby safe places. Backup servers are tried at the same time |
-| `DEMO_ENABLED` | Turns on demo logins and test scenarios. Defaults to `true` in development and `false` when `NODE_ENV=production`, unless set |
+| `DEMO_ENABLED` | Set to `true` to add the `/demo` API for local development and tests. Off when missing, and always off when `NODE_ENV=production` |
 
 In development, any `http://localhost:<port>` or `http://127.0.0.1:<port>` origin is allowed by CORS. In production only `WEB_BASE_URL` and `CORS_ORIGINS` are.
 

@@ -59,8 +59,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   /// GPS follows the active trip: on while a trip is open, off when it ends.
   void _syncTracking(Map<String, dynamic>? trip) {
     final svc = ref.read(locationBatchServiceProvider);
-    // Test-scenario trips are moved by the server; never use this device's GPS for them.
-    final id = trip?['isDemo'] == true ? null : trip?['_id'] as String?;
+    final id = trip?['_id'] as String?;
     if (id == null) {
       if (svc.activeTripId != null) svc.stopTracking();
     } else if (svc.activeTripId != id) {

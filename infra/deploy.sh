@@ -93,8 +93,6 @@ APP_BASE_URL=https://${DOMAIN}/api
 WEB_BASE_URL=https://${DOMAIN}/circle
 CORS_ORIGINS=https://${DOMAIN}
 
-# Demo logins and test scenarios. Alerts for demo trips are only logged, never sent.
-DEMO_ENABLED=true
 ALERT_PROVIDER=console
 
 # Fill these after Terraform outputs, then set ALERT_PROVIDER=aws:
@@ -116,7 +114,7 @@ else
   grep -q '^JWT_REFRESH_SECRET=' .env || echo \"JWT_REFRESH_SECRET=\$(openssl rand -hex 32)\" >> .env
   grep -q '^APP_BASE_URL=' .env || echo 'APP_BASE_URL=https://${DOMAIN}/api' >> .env
   grep -q '^WEB_BASE_URL=' .env || echo 'WEB_BASE_URL=https://${DOMAIN}/circle' >> .env
-  grep -q '^DEMO_ENABLED=' .env || echo 'DEMO_ENABLED=true' >> .env
+  sed -i '/^DEMO_ENABLED=/d' .env
 fi
 chmod 600 .env"
 

@@ -137,7 +137,7 @@ void main() {
 
   testWidgets('no overflow on the other screens at 375px', (tester) async {
     await _openApp(tester, _phone);
-    for (final page in ['/family', '/notifications', '/checkin', '/demo', '/fake-call']) {
+    for (final page in ['/family', '/notifications', '/checkin', '/fake-call']) {
       await _visit(tester, page);
       _expectNoOverflow(tester, page);
     }
