@@ -91,7 +91,7 @@ it('previews, then deletes demo data and leaves real data alone', async () => {
     .post('/trips')
     .set(auth(riya))
     .send({
-      circleId: String(circle._id),
+      circleIds: [String(circle._id)],
       destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     });

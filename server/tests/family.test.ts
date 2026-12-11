@@ -61,7 +61,7 @@ describe('Family status and notifications', () => {
     expect((await request(app).post('/circles/join').set(auth(bhai)).send({ code: 'NOPE99' })).status).toBe(404);
 
     const trip = await request(app).post('/trips').set(auth(riya)).send({
-      circleId,
+      circleIds: [circleId],
       destination: { lat: 12.97, lng: 77.59, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     });
@@ -168,7 +168,7 @@ describe('SOS response, family alerts and trip activity', () => {
     // Bhai is only in another of Riya's circles, not the one the trip is shared with.
     await circleWith(riya, 'Home', bhai);
     const trip = await request(app).post('/trips').set(auth(riya)).send({
-      circleId,
+      circleIds: [circleId],
       destination: { lat: 12.97, lng: 77.59, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     });

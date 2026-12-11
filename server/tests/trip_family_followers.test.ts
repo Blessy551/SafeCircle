@@ -77,13 +77,13 @@ describe('a trip needs a circle with someone else in it', () => {
     expect(res.body.error.code).toBe('CIRCLE_NOT_FOUND');
   });
 
-  it('accepts the single circleId older apps send', async () => {
+  it('tells an older app that sends one circleId to refresh, instead of dropping its buddy', async () => {
     const parent = await userWithPin('Akhila');
     const student = await userWithPin('Riya');
     const circleId = await sharedCircle(parent, student);
     const res = await request(app).post('/trips').set(auth(student)).send({ ...tripBody, circleId });
-    expect(res.status).toBe(201);
-    expect(res.body.trip.circleIds).toEqual([circleId]);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('UPDATE_REQUIRED');
   });
 
   it('takes a buddy only from the chosen circles', async () => {

@@ -73,7 +73,7 @@ async function setupTripFixture(withBuddy = true) {
     .post('/trips')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      circleId,
+      circleIds: [circleId],
       buddyUserId: withBuddy ? c1.body.contact._id : undefined,
       origin: { lat: 12.95, lng: 77.58 },
       destination: { lat: 12.97, lng: 77.60, label: 'Campus' },

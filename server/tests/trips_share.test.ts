@@ -55,7 +55,7 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
   it('stores an optional trip note and rejects one over 280 characters', async () => {
     const { token, circleId } = await setupUserAndCircle();
     const base = {
-      circleId,
+      circleIds: [circleId],
       destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     };
@@ -81,7 +81,7 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
       .post('/trips')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        circleId,
+        circleIds: [circleId],
         destination: { lat: 12.9716, lng: 77.5946, label: 'Hostel' },
         expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       });
@@ -146,7 +146,7 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
       .post('/trips')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        circleId,
+        circleIds: [circleId],
         destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
         expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         pin: '4321',

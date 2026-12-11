@@ -40,7 +40,7 @@ beforeEach(async () => {
     .post('/trips')
     .set(auth)
     .send({
-      circleId,
+      circleIds: [circleId],
       destination: { lat: 12.97, lng: 77.59, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60_000).toISOString(),
     });

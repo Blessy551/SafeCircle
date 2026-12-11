@@ -8,8 +8,12 @@ export const endTripSchema = cancelSosSchema.pick({ pin: true, location: true })
 export const createTripSchema = z.object({
   // The service answers an empty list with NO_FOLLOWERS, which the app shows as is.
   circleIds: z.array(z.string().min(1)).max(20, 'Pick at most 20 circles.').optional(),
-  /** Older apps send one circle. Read as circleIds: [circleId] until every phone is updated. */
+  /**
+   * Sent only by apps from before trips could have several circles. Such a request is refused
+   * with UPDATE_REQUIRED (its buddy would be lost), so these are read only to recognise it.
+   */
   circleId: z.string().min(1).optional().nullable(),
+  buddyContactId: z.string().min(1).optional().nullable(),
   buddyUserId: z.string().min(1).optional().nullable(),
   origin: z
     .object({

@@ -51,7 +51,7 @@ async function startTrip() {
     .post('/trips')
     .set(auth(token))
     .send({
-      circleId,
+      circleIds: [circleId],
       destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       pin: '4321',

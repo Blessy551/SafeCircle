@@ -65,6 +65,7 @@ export async function startTrip(
     circleIds?: string[];
     /** Sent by apps from before trips could be shared with several circles. */
     circleId?: string | null;
+    buddyContactId?: string | null;
     buddyUserId?: string | null;
     origin?: { lat: number; lng: number };
     destination: { lat: number; lng: number; label: string };
@@ -75,6 +76,10 @@ export async function startTrip(
   },
   opts: { emergencySosId?: string; duress?: TripDuress } = {},
 ): Promise<{ trip: ITrip; shareLinks: CreatedShareLinkInfo[] }> {
+  // An old app would lose its buddy here, so it is told to reload instead of starting a half trip.
+  if (input.circleIds === undefined && (input.circleId !== undefined || input.buddyContactId !== undefined)) {
+    throw new AppError(409, 'UPDATE_REQUIRED', 'Refresh the page to start a trip.');
+  }
   // SOS must always work, so only a normal trip needs a safe PIN.
   // Demo accounts are exempt only while demo mode is on, which it never is in production.
   if (!opts.emergencySosId) {
@@ -84,7 +89,7 @@ export async function startTrip(
     }
   }
 
-  const requested = [...new Set(input.circleIds ?? (input.circleId ? [input.circleId] : []))];
+  const requested = [...new Set(input.circleIds ?? [])];
   for (const id of requested) assertObjectId(id, 'circle');
   // Every circle must have the traveller in it.
   const circles = requested.length

@@ -74,7 +74,7 @@ async function startTripFixture(opts: { pin?: string } = {}) {
     .post('/trips')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      circleId,
+      circleIds: [circleId],
       origin: { lat: 12.95, lng: 77.58 },
       destination: { lat: 12.97, lng: 77.6, label: 'Campus' },
       expectedArrival: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
@@ -359,7 +359,7 @@ describe('Reliability fixes', () => {
         .post('/trips')
         .set('Authorization', `Bearer ${token}`)
         .send({
-          circleId,
+          circleIds: [circleId],
           destination: { lat: 12.97, lng: 77.6, label: 'Campus' },
           expectedArrival: new Date(Date.now() + offsetMs).toISOString(),
         });

@@ -107,7 +107,7 @@ describe('join_trip ack', () => {
       .post('/trips')
       .set('Authorization', `Bearer ${accessToken}`)
       .send({
-        circleId,
+        circleIds: [circleId],
         destination: { lat: 12.97, lng: 77.59, label: 'Hostel' },
         expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       });

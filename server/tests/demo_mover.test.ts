@@ -130,7 +130,7 @@ describe('demo trip mover', () => {
       .post('/trips')
       .set(auth(token))
       .send({
-        circleId: circle.body.circle.id,
+        circleIds: [circle.body.circle.id],
         origin: { lat: 12.9352, lng: 77.6245 },
         destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
         expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),

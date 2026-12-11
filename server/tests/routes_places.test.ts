@@ -76,7 +76,7 @@ describe('Route Profiles and Nearby Places', () => {
         .post('/trips')
         .set('Authorization', `Bearer ${token}`)
         .send({
-          circleId,
+          circleIds: [circleId],
           origin,
           destination,
           expectedArrival: new Date(dayTime.getTime() + 30 * 60 * 1000).toISOString(),
@@ -119,7 +119,7 @@ describe('Route Profiles and Nearby Places', () => {
       .post('/trips')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        circleId,
+        circleIds: [circleId],
         origin,
         destination,
         expectedArrival: new Date(nightTime.getTime() + 30 * 60 * 1000).toISOString(),

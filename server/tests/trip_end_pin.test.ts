@@ -39,7 +39,7 @@ async function startTrip() {
     .post('/trips')
     .set(auth(riya.token))
     .send({
-      circleId,
+      circleIds: [circleId],
       origin: { lat: 12.95, lng: 77.58 },
       destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
