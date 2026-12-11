@@ -9,8 +9,11 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../services/haptics/haptics.dart';
 import '../../services/sos/sos_sender.dart';
+import 'fake_call_scheduler.dart';
 
-enum _Phase { setup, waiting, ringing, inCall }
+/// Waiting for a scheduled call is not a phase here: the scheduler owns it, so it survives
+/// leaving this screen.
+enum _Phase { setup, ringing, inCall }
 
 /// What the caller says once answered. Gaps let the user "reply" out loud.
 const _script = [
@@ -33,8 +36,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
   final _callerCtrl = TextEditingController(text: 'Mom');
   final _ring = AudioPlayer();
   final _tts = FlutterTts();
-  int _delaySeconds = 0;
-  int _countdown = 0;
+  Duration _delay = Duration.zero;
   _Phase _phase = _Phase.setup;
   Duration _talkTime = Duration.zero;
   bool _muted = false;
@@ -42,6 +44,9 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
   String? _quietStatus;
   Timer? _tick;
   Timer? _vibrate;
+
+  /// Redraws the "rings in" countdown while a call is scheduled.
+  Timer? _countdownTick;
   int _callId = 0;
 
   String get _caller => _callerCtrl.text.trim().isEmpty ? 'Unknown' : _callerCtrl.text.trim();
@@ -58,28 +63,32 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
     _tts.awaitSpeakCompletion(true);
     _tts.setSpeechRate(0.45);
     _tts.setPitch(1.0);
+    _countdownTick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && ref.read(fakeCallProvider).dueAt != null) setState(() {});
+    });
+    // Opened because a scheduled call came due: ring straight away.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeRing());
+  }
+
+  void _takeRing() {
+    if (!mounted) return;
+    final caller = ref.read(fakeCallProvider.notifier).takeRing();
+    if (caller == null) return;
+    _stopAll();
+    _callerCtrl.text = caller;
+    _ringNow();
   }
 
   void _start() {
     _stopAll();
-    if (_delaySeconds == 0) {
+    if (_delay == Duration.zero) {
       _ringNow();
       return;
     }
-    setState(() {
-      _phase = _Phase.waiting;
-      _countdown = _delaySeconds;
-    });
-    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return;
-      if (_countdown <= 1) {
-        t.cancel();
-        _ringNow();
-      } else {
-        setState(() => _countdown--);
-      }
-    });
+    ref.read(fakeCallProvider.notifier).schedule(_delay, _callerCtrl.text.trim());
   }
+
+  void _cancelScheduled() => ref.read(fakeCallProvider.notifier).cancel();
 
   Future<void> _ringNow() async {
     if (!mounted) return;
@@ -141,6 +150,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
   @override
   void dispose() {
     _stopAll();
+    _countdownTick?.cancel();
     _ring.dispose();
     _callerCtrl.dispose();
     super.dispose();
@@ -296,9 +306,14 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<FakeCallState>(fakeCallProvider, (prev, next) {
+      if (next.ringPending && next.ringCount != prev?.ringCount) _takeRing();
+    });
     if (_phase == _Phase.ringing || _phase == _Phase.inCall) return _callScreen();
     final s = ref.watch(stringsProvider);
-    final waiting = _phase == _Phase.waiting;
+    final dueAt = ref.watch(fakeCallProvider).dueAt;
+    final waiting = dueAt != null;
+    final tripRunning = ref.watch(activeTripProvider) != null;
 
     return Scaffold(
       appBar: AppBar(title: Text(s.fakeCall), leading: const BackHomeButton()),
@@ -318,26 +333,33 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final opt in const [(0, 'Now'), (10, '10 seconds'), (30, '30 seconds'), (60, '1 minute')])
+                for (final (delay, label) in fakeCallDelays)
                   ChoiceChip(
-                    label: Text(opt.$2),
-                    selected: _delaySeconds == opt.$1,
+                    label: Text(label),
+                    selected: _delay == delay,
                     selectedColor: AppTokens.mintDeep,
-                    onSelected: waiting ? null : (_) => setState(() => _delaySeconds = opt.$1),
+                    onSelected: waiting ? null : (_) => setState(() => _delay = delay),
                   ),
               ],
             ),
+            if (_delay > Duration.zero && !tripRunning) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Keep SafeCircle open, or start a trip, so the call can ring.',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTokens.ink),
+              ),
+            ],
             const SizedBox(height: 24),
             if (waiting) ...[
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  'Your phone will ring in $_countdown seconds.',
+                  'Your phone will ring in ${fakeCallCountdownText(dueAt.difference(DateTime.now()))}.',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               const SizedBox(height: 12),
-              OutlinedButton(onPressed: _hangUp, child: const Text('Cancel call')),
+              OutlinedButton(onPressed: _cancelScheduled, child: const Text('Cancel call')),
             ] else
               ElevatedButton.icon(
                 onPressed: _start,

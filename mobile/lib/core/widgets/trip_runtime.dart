@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../features/checkin/checkin_panel.dart';
+import '../../features/fakecall/fake_call_scheduler.dart';
 import '../../features/trip/trip_actions.dart';
 import '../../services/foreground/foreground_service.dart';
 import '../../services/haptics/haptics.dart';
@@ -303,6 +304,17 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
         Haptics.vibrate(800);
       }
       setState(() => _notice = urgent);
+    });
+    ref.listen<FakeCallState>(fakeCallProvider, (prev, next) {
+      // A scheduled fake call came due somewhere else in the app: open the ringing screen.
+      // On /fake-call the screen picks the ring up itself. It never interrupts an SOS
+      // countdown or a check-in; there the call is dropped.
+      if (!next.ringPending || next.ringCount == prev?.ringCount || _path == '/fake-call') return;
+      if (_path == '/sos-countdown' || _path == '/checkin' || ref.read(checkinDueProvider)) {
+        ref.read(fakeCallProvider.notifier).takeRing();
+        return;
+      }
+      widget.router.go('/fake-call');
     });
     ref.listen(motionPermissionProvider, (_, __) => _syncShake());
     ref.listen(shakeSensitivityProvider, (_, __) => _syncShake());
