@@ -76,7 +76,7 @@ class _LandingScreenState extends ConsumerState<LandingScreen> {
 
   void _startTrip() {
     if (_signedIn) {
-      context.push(ref.read(activeTripProvider) != null ? '/live-trip' : '/start-trip');
+      context.go(ref.read(activeTripProvider) != null ? '/live-trip' : '/start-trip');
     } else {
       context.go('/login');
     }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../core/navigation/go_home.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -98,7 +99,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
     final silent = trip?['silent'] == true;
 
     return Scaffold(
-      appBar: AppBar(title: Text(name)),
+      appBar: AppBar(title: Text(name), leading: const BackHomeButton()),
       body: SafeArea(
         child: data == null
             ? Center(

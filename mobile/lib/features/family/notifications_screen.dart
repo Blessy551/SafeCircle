@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/navigation/go_home.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -33,6 +34,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const BackHomeButton(),
         title: const Text('Notifications'),
         actions: [
           TextButton.icon(

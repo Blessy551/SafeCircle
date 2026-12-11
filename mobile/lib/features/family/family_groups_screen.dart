@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/navigation/go_home.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -83,7 +84,7 @@ class _FamilyGroupsScreenState extends ConsumerState<FamilyGroupsScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Family')),
+      appBar: AppBar(title: const Text('Family'), leading: const BackHomeButton()),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),

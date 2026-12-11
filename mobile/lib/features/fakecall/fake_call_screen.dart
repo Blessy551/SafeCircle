@@ -1,9 +1,9 @@
 import 'dart:async';
+import '../../core/navigation/go_home.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -301,7 +301,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
     final waiting = _phase == _Phase.waiting;
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.fakeCall)),
+      appBar: AppBar(title: Text(s.fakeCall), leading: const BackHomeButton()),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -352,7 +352,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
             ),
             const SizedBox(height: 24),
             TextButton(
-              onPressed: () => context.canPop() ? context.pop() : context.go('/home'),
+              onPressed: () => goHome(context),
               child: const Text('Close'),
             ),
           ],
