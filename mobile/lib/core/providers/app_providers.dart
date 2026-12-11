@@ -125,7 +125,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   /// Creates the account. The server emails a code; [verifyEmail] then signs in.
-  Future<void> register(String name, String email, String phone, String password) async {
+  /// [ageConfirmed] is the "I am 18 or older" checkbox; the server refuses an account without it.
+  Future<void> register(String name, String email, String phone, String password, {required bool ageConfirmed}) async {
     await _api.request(
       'POST',
       '/auth/register',
@@ -134,6 +135,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         'email': email,
         'phone': phone,
         'password': password,
+        'ageConfirmed': ageConfirmed,
       },
       auth: false,
     );

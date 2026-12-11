@@ -67,7 +67,12 @@ export async function register(input: {
   email: string;
   phone: string;
   password: string;
+  ageConfirmed?: boolean;
 }): Promise<{ email: string }> {
+  // SafeCircle is for adults only.
+  if (input.ageConfirmed !== true) {
+    throw new AppError(400, 'AGE_NOT_CONFIRMED', 'You must be 18 or older to use SafeCircle.');
+  }
   if (input.email.toLowerCase().endsWith(`@${DEMO_DOMAIN}`)) {
     // Reserved for the built-in demo people, which run test scenarios.
     throw new AppError(400, 'EMAIL_RESERVED', 'Use your own email address to create an account.');

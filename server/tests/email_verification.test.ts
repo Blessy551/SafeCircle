@@ -11,7 +11,13 @@ import { registerUser, setupTestDb } from './setup.js';
 setupTestDb();
 
 const app = createApp();
-const riya = { name: 'Riya Sharma', email: 'riya@example.com', phone: '+919876543210', password: 'password123' };
+const riya = {
+  name: 'Riya Sharma',
+  email: 'riya@example.com',
+  phone: '+919876543210',
+  password: 'password123',
+  ageConfirmed: true,
+};
 const creds = { email: riya.email, password: riya.password };
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;

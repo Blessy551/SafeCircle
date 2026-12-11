@@ -5,6 +5,8 @@ export const registerSchema = z.object({
   email: z.string().trim().email('Valid email is required'),
   phone: z.string().trim().min(6, 'Valid phone number is required').max(20),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  // The "I am 18 or older" checkbox. register() refuses anything but true.
+  ageConfirmed: z.boolean().optional(),
 });
 
 export const loginSchema = z.object({

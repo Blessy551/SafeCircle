@@ -126,6 +126,7 @@ describe('demo personas and scenarios', () => {
       email: 'someone@demo.safecircle.local',
       phone: '+919876543210',
       password: 'password123',
+      ageConfirmed: true,
     });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('EMAIL_RESERVED');
