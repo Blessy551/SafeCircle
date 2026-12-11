@@ -17,10 +17,13 @@ if (hasReleaseKey) {
 
 android {
     namespace = "dev.slipstream.safecircle"
-    compileSdk = 36
+    // 37 only to compile: flutter_local_notifications needs androidx.core 1.19. targetSdk stays 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications uses java.time APIs that need desugaring below API 26.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -66,4 +69,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

@@ -103,6 +103,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
   }
 
   Future<void> _answer() async {
+    ref.read(fakeCallProvider.notifier).clearNotification();
     _vibrate?.cancel();
     await _ring.stop();
     final id = ++_callId;
@@ -130,6 +131,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
   }
 
   void _hangUp() {
+    ref.read(fakeCallProvider.notifier).clearNotification();
     _stopAll();
     setState(() => _phase = _Phase.setup);
   }
