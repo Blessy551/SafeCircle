@@ -151,6 +151,14 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   /// Kept so dispose can stop shake detection without touching ref.
   late final ShakeService _shake;
 
+  /// Checks once a day, when the app comes back to the front, that the SOS phones are current.
+  AppLifecycleListener? _lifecycle;
+
+  void _syncSosRecipients() {
+    if (!ref.read(authProvider).authenticated) return;
+    unawaited(ref.read(sosRecipientsCacheProvider).refreshIfStale());
+  }
+
   @override
   void initState() {
     super.initState();
@@ -159,8 +167,10 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     if (kIsWeb) {
       WebBridge.onPageVisible(_onPageVisible);
     }
+    _lifecycle = AppLifecycleListener(onResume: _syncSosRecipients);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _syncSosRecipients();
       _syncTracking(ref.read(activeTripProvider));
       _syncSocket();
       unawaited(_restoreActiveTrip());
@@ -183,10 +193,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     unawaited(f.catchError((_) {}));
   }
 
+  /// Web: shake works whenever the page is open. Android: only while a trip runs, when the
+  /// foreground service and its wake lock keep the sensor events coming with the screen off.
   void _syncShake() {
-    if (!kIsWeb) return;
     final user = ref.read(authProvider).user;
-    final enabled = (user?['shakeEnabled'] as bool?) ?? true;
+    final tripOpen = kIsWeb || ref.read(activeTripProvider) != null;
+    final enabled = ((user?['shakeEnabled'] as bool?) ?? true) && tripOpen;
     final allowed = ref.read(motionPermissionProvider);
     final threshold = ref.read(shakeSensitivityProvider);
     final shake = _shake;
@@ -237,6 +249,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   @override
   void dispose() {
     widget.router.routerDelegate.removeListener(_onRouteChanged);
+    _lifecycle?.dispose();
     _shake.stop();
     _ackTimer?.cancel();
     super.dispose();
@@ -248,6 +261,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       if ((prev != null) != (next != null)) _syncWakelock(next != null);
       _syncTracking(next);
       _syncSocket();
+      if ((prev != null) != (next != null)) _syncShake();
       if (next == null) ref.read(checkinDueProvider.notifier).state = false;
     });
     ref.listen<TripSocketState>(tripSocketProvider, (prev, next) {
@@ -264,8 +278,14 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     ref.listen<AuthState>(authProvider, (prev, next) {
       _syncShake();
       _syncSocket();
-      if (next.authenticated && prev?.authenticated != true) unawaited(_restoreActiveTrip());
-      if (!next.authenticated) ref.read(activeTripProvider.notifier).state = null;
+      if (next.authenticated && prev?.authenticated != true) {
+        unawaited(_restoreActiveTrip());
+        unawaited(ref.read(sosRecipientsCacheProvider).refresh());
+      }
+      if (!next.authenticated) {
+        ref.read(activeTripProvider.notifier).state = null;
+        if (prev?.authenticated == true) unawaited(ref.read(sosRecipientsCacheProvider).clear());
+      }
     });
     ref.listen<NotificationsState>(notificationsProvider, (_, next) {
       // "On the way" notices are about the user's own trip: show the toast, not the circle banner.

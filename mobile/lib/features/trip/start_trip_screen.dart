@@ -308,13 +308,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
 
   /// Phones for the SMS the SOS screen offers when there is no internet: everyone an SOS reaches.
   Future<List<Map<String, dynamic>>> _sosPhones() async {
-    try {
-      final res = await ref.read(apiClientProvider).request('GET', '/me/sos-recipients');
-      return [for (final p in (res['phones'] as List).cast<String>()) {'phone': p}];
-    } catch (e) {
-      debugPrint('Could not load SOS phones: $e');
-      return [];
-    }
+    final phones = await ref.read(sosRecipientsCacheProvider).refresh();
+    return [for (final p in phones) {'phone': p}];
   }
 
   Future<void> _pickTime() async {

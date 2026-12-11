@@ -9,6 +9,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/pin_gate_dialog.dart';
 import '../../services/haptics/haptics.dart';
+import '../../services/sos/sms_fallback.dart';
 import '../../services/sos/sos_sender.dart';
 
 class SosCountdownScreen extends ConsumerStatefulWidget {
@@ -53,11 +54,21 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     });
   }
 
+  /// Set once a PIN was entered to cancel. If the SOS still goes out (the cancel could not reach
+  /// the server in time), it might be the duress PIN with someone watching: no SMS app opens.
+  bool _cancelAttempted = false;
+
   Future<void> _dispatchSos() async {
     if (mounted) setState(() => _sending = true);
     final result = await sendSos(ref, triggeredBy: 'button');
-    if (result.outcome == SosOutcome.queued) {
-      await _openSmsFallback(ref.read(activeTripProvider), result.location);
+    switch (result.outcome) {
+      case SosOutcome.delivered:
+        Haptics.pattern(Haptics.sosConfirmed);
+      case SosOutcome.queued:
+        Haptics.pattern(Haptics.sosQueued);
+        await _openSmsFallback(result.location);
+      case SosOutcome.noContacts:
+        break;
     }
     if (mounted) {
       setState(() {
@@ -68,18 +79,21 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     }
   }
 
-  Future<void> _openSmsFallback(Map<String, dynamic>? trip, Map<String, dynamic>? loc) async {
-    final contacts = List<Map<String, dynamic>>.from((trip?['contacts'] as List?) ?? []);
-    final phones = contacts.map((c) => c['phone'] as String).where((p) => p.isNotEmpty).join(',');
-    if (phones.isEmpty) return;
-
-    final coordText = loc != null
-        ? 'https://www.openstreetmap.org/?mlat=${loc['lat']}&mlon=${loc['lng']}'
-        : 'location unavailable';
-    final body = Uri.encodeComponent('SafeCircle SOS: I need help. My location: $coordText');
-    final uri = Uri.parse('sms:$phones?body=$body');
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri);
+  /// No signal: open the SMS app with the message and numbers filled in; the user taps send.
+  Future<void> _openSmsFallback(Map<String, dynamic>? loc) async {
+    final phones = ref.read(sosRecipientsCacheProvider).phones;
+    final uri = smsFallbackUri(
+      outcome: SosOutcome.queued,
+      silent: _cancelAttempted,
+      phones: phones,
+      name: ref.read(authProvider).user?['name'] as String? ?? '',
+      location: loc,
+    );
+    if (uri == null) return;
+    try {
+      if (await canLaunchUrl(uri)) await launchUrl(uri);
+    } catch (e) {
+      debugPrint('Could not open the SMS app: $e');
     }
   }
 
@@ -115,6 +129,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
       confirmLabel: 'Cancel SOS',
       backLabel: 'Keep SOS',
       submit: (pin) async {
+        _cancelAttempted = true;
         final loc = await location;
         await api.request('POST', '/me/sos/cancel', body: {
           'sosId': _cancelId,

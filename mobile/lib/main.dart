@@ -32,6 +32,11 @@ Future<void> main() async {
 
   final container = ProviderContainer();
   await container.read(outboxServiceProvider).init();
+  try {
+    await container.read(sosRecipientsCacheProvider).init();
+  } catch (e) {
+    debugPrint('Could not open the SOS phone cache: $e');
+  }
   await container.read(authProvider.notifier).init();
   await _prewarmFonts();
 
