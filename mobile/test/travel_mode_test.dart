@@ -8,6 +8,7 @@ import 'package:safecircle/core/theme/app_theme.dart';
 import 'package:safecircle/features/trip/start_trip_screen.dart';
 import 'package:safecircle/features/trip/travel_mode.dart';
 import 'package:safecircle/services/api/api_client.dart';
+import 'package:safecircle/services/permissions/trip_permissions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeGps extends GeolocatorPlatform {
@@ -87,6 +88,8 @@ Future<void> _open(WidgetTester tester, _FakeApi api, {String userId = 'u1'}) as
       overrides: [
         apiClientProvider.overrideWithValue(api),
         authProvider.overrideWith((ref) => _SignedIn(api, userId)),
+        // The Android permission flow has its own tests (trip_permissions_test.dart).
+        permissionGatewayProvider.overrideWithValue(null),
       ],
       child: MaterialApp(theme: AppTheme.light(), home: const Scaffold(body: StartTripScreen())),
     ),

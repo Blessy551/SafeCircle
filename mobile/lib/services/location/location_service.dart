@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:uuid/uuid.dart';
 import '../outbox/outbox_service.dart';
@@ -38,6 +39,20 @@ String fixTime(Position pos, DateTime now) =>
 /// Fixes rougher than this stay off the line on the map. They are still sent: the server decides
 /// what followers see, because only it knows for certain whether there is an SOS.
 const double maxAccuracyMeters = 100;
+
+/// On Android: high accuracy, 15 m filter, a fix every 10 s. No foregroundNotificationConfig: the
+/// trip's own foreground service already keeps the process alive, and a second one would mean a
+/// second notification. The browser keeps its 5 m filter.
+LocationSettings tripLocationSettings() {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    return AndroidSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 15,
+      intervalDuration: const Duration(seconds: 10),
+    );
+  }
+  return const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 5);
+}
 
 class LocationBatchService {
   final OutboxService _outbox;
@@ -98,12 +113,8 @@ class LocationBatchService {
       // No fix yet; the stream below keeps trying.
     }
 
-    _posSub = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 5,
-      ),
-    ).listen(_record, onError: (_) {});
+    _posSub = Geolocator.getPositionStream(locationSettings: tripLocationSettings())
+        .listen(_record, onError: (Object e) => debugPrint('Location stream error: $e'));
 
     _flushTimer = Timer.periodic(interval, (_) {
       unawaited(flushBatch());
