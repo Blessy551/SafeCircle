@@ -76,7 +76,7 @@ Full description draft:
 Before publishing, check each claim against the build you upload. If A3 (push) is not done, do not promise instant notifications.
 
 Assets:
-- App icon 512 x 512 PNG. TODO: the launcher icon is still the Flutter default (a custom icon needs your OK on `flutter_launcher_icons`, or drawn by hand).
+- App icon 512 x 512 PNG. TODO: the launcher icon is a placeholder (navy square, white "S"). Put the real 1024 x 1024 PNG at `mobile/assets/icon/icon.png`, run `dart run flutter_launcher_icons` in mobile/, and export the Play icon from the same file.
 - Feature graphic 1024 x 500 PNG or JPG.
 - Phone screenshots: at least 2, up to 8, 9:16 or 16:9. Suggested: Home, Start trip with circles, Live trip, SOS countdown, Circles, Fake call.
 - Privacy policy URL: `https://safecircle-app.duckdns.org/privacy`.
