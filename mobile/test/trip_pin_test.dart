@@ -9,6 +9,7 @@ import 'package:safecircle/core/providers/app_providers.dart';
 import 'package:safecircle/features/settings/pin_setup_screen.dart';
 import 'package:safecircle/main.dart';
 import 'package:safecircle/services/api/api_client.dart';
+import 'package:safecircle/services/permissions/trip_permissions.dart';
 
 /// Server with a wrong-PIN rule: only 1357 (safe) and 2468 (duress) end a trip, with one answer.
 class _FakeApi extends ApiClient {
@@ -95,6 +96,8 @@ Future<ProviderContainer> _open(WidgetTester tester, _FakeApi api, {bool hasPin 
       overrides: [
         apiClientProvider.overrideWithValue(api),
         authProvider.overrideWith((ref) => _SignedIn(api, hasPin: hasPin)),
+        // The Android permission flow has its own tests (trip_permissions_test.dart).
+        permissionGatewayProvider.overrideWithValue(null),
         if (withTrip) activeTripProvider.overrideWith((ref) => _trip),
       ],
       child: const SafeCircleApp(),

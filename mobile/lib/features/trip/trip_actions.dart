@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/widgets/pin_gate_dialog.dart';
-import '../../services/foreground/foreground_service.dart';
 import '../../services/sos/sos_sender.dart';
 import '../settings/pin_setup_screen.dart';
 
@@ -41,8 +40,8 @@ Future<bool> markTripArrived(BuildContext context, WidgetRef ref) async {
   );
   if (result == null) return false;
 
+  // Clearing the trip stops GPS and the Android foreground service in TripRuntime.
   tracking.stopTracking();
-  await ForegroundTripService.stop();
   active.state = null;
   return true;
 }

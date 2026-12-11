@@ -14,11 +14,12 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/circle_widgets.dart';
 import '../../services/api/api_client.dart';
-import '../../services/foreground/foreground_service.dart';
+import '../../services/permissions/trip_permissions.dart';
 import '../settings/pin_setup_screen.dart';
 import '../../services/location/position_within.dart';
 import 'travel_mode.dart';
 import 'trip_circle_picker.dart';
+import 'trip_permission_flow.dart';
 
 const _etaPresets = [15, 30, 45, 60];
 
@@ -345,6 +346,23 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     final hasPin = (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
     if (!hasPin) return _setUpPins();
 
+    // Android: location (and, the first time, notifications and battery) before the trip exists.
+    final gateway = ref.read(permissionGatewayProvider);
+    if (gateway != null) {
+      bool allowed;
+      try {
+        allowed = await runTripPermissionFlow(context, gateway);
+      } catch (e) {
+        debugPrint('Trip permission check failed: $e');
+        allowed = false;
+      }
+      if (!allowed) {
+        if (mounted) setState(() => _error = 'A trip needs your location. Allow it, then start the trip again.');
+        return;
+      }
+    }
+    if (!mounted) return;
+
     setState(() => _starting = true);
     try {
       try {
@@ -392,8 +410,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       'contacts': await _sosPhones(),
     };
 
-    // GPS tracking starts in TripRuntime as soon as the trip is active.
-    await ForegroundTripService.start(label);
+    // GPS tracking and the Android foreground service start in TripRuntime once the trip is active.
     if (mounted) context.go('/live-trip');
   }
 

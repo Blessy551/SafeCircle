@@ -7,7 +7,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../features/checkin/checkin_panel.dart';
 import '../../features/trip/trip_actions.dart';
+import '../../services/foreground/foreground_service.dart';
 import '../../services/haptics/haptics.dart';
+import '../../services/location/location_service.dart';
 import '../../services/shake/shake_service.dart';
 import '../../services/trip_socket/trip_socket.dart';
 import '../../services/web/web_bridge.dart';
@@ -58,15 +60,33 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     });
   }
 
-  /// GPS follows the active trip: on while a trip is open, off when it ends.
+  /// GPS and the Android foreground service follow the active trip: on while a trip is open
+  /// (also one restored at app start), off when it ends, is cancelled, expires or the user signs out.
   void _syncTracking(Map<String, dynamic>? trip) {
     final svc = ref.read(locationBatchServiceProvider);
     final id = trip?['_id'] as String?;
     if (id == null) {
       if (svc.activeTripId != null) svc.stopTracking();
+      unawaited(ForegroundTripService.stop());
     } else if (svc.activeTripId != id) {
-      unawaited(svc.startTracking(id));
+      final destination = (trip?['destination'] as Map?)?['label'] as String? ?? '';
+      unawaited(() async {
+        final status = await svc.startTracking(id);
+        // Android 14+ refuses a location foreground service without location access.
+        if (status == GpsStatus.on && ref.read(activeTripProvider)?['_id'] == id) {
+          await ForegroundTripService.start(destination);
+        }
+      }());
     }
+  }
+
+  /// The server ended the trip (expired, stale, or ended on another device). Under duress the
+  /// traveller only ever gets the status they are meant to see, so this matches their screen.
+  void _onServerStatus(String? status) {
+    final trip = ref.read(activeTripProvider);
+    if (status == null || trip == null || _openStatuses.contains(status)) return;
+    if (ref.read(tripSocketProvider).tripId != trip['_id']) return;
+    ref.read(activeTripProvider.notifier).state = null;
   }
 
   /// One trip socket while a trip is open and the user is signed in, on every screen.
@@ -231,6 +251,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       if (next == null) ref.read(checkinDueProvider.notifier).state = false;
     });
     ref.listen<TripSocketState>(tripSocketProvider, (prev, next) {
+      if (next.status != prev?.status) _onServerStatus(next.status);
       final ack = next.latestAck;
       if (ack != null && !identical(ack, prev?.latestAck)) _showAckToast('${ack.contactName} is on the way.');
     });
