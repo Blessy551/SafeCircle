@@ -22,6 +22,13 @@ const MAX_PIN_ATTEMPTS = 5;
  * Revoked and expired links are left out, and an ended trip returns none, so tokens
  * are never handed out for a trip that is over.
  */
+/** Links made before circles were merged name a legacy Contact. */
+async function legacyContacts(ids: unknown[]) {
+  if (ids.length === 0) return new Map<string, { name: string; role: string }>();
+  const contacts = await ContactModel.find({ _id: { $in: ids } });
+  return new Map(contacts.map((c) => [String(c._id), { name: c.name, role: c.role }]));
+}
+
 export async function listTripShareLinks(userId: string, tripId: string) {
   if (!mongoose.Types.ObjectId.isValid(tripId)) {
     throw new AppError(400, 'INVALID_ID', 'Invalid trip id.');
@@ -38,20 +45,18 @@ export async function listTripShareLinks(userId: string, tripId: string) {
     revokedAt: null,
     expiresAt: { $gt: new Date() },
   });
-  const contactIds = links.map((l) => l.contactId);
-  const contacts = await ContactModel.find({ _id: { $in: contactIds } });
-  const contactMap = new Map(contacts.map((c) => [String(c._id), c]));
+  const legacy = await legacyContacts(links.filter((l) => !l.recipientName).map((l) => l.contactId));
 
   return links.flatMap((l) => {
     // Links made before tokens were stored encrypted cannot be rebuilt; skip them.
     const token = l.tokenEnc ? decryptToken(l.tokenEnc) : null;
     if (!token) return [];
-    const contact = contactMap.get(String(l.contactId));
+    const contact = legacy.get(String(l.contactId));
     const lastView = l.views.length > 0 ? l.views[l.views.length - 1].at : null;
     return [
       {
         contactId: String(l.contactId),
-        contactName: contact?.name ?? 'Contact',
+        contactName: l.recipientName ?? contact?.name ?? 'Contact',
         role: contact?.role ?? 'watcher',
         url: `${env.WEB_BASE_URL}/t/${token}`,
         status: 'active' as const,
@@ -192,7 +197,7 @@ export async function getShareView(
 
   const [user, contact, points, last, acks] = await Promise.all([
     UserModel.findById(trip.userId).select('name'),
-    ContactModel.findById(link.contactId),
+    link.recipientName ? null : ContactModel.findById(link.contactId),
     recentRoute(trip),
     newestPoint(trip),
     ResponderAckModel.find({ tripId: trip._id }).sort({ at: -1 }),
@@ -228,7 +233,7 @@ export async function getShareView(
       at: a.at.toISOString(),
     })),
     role: contact?.role ?? 'watcher',
-    contactName: contact?.name ?? 'Circle member',
+    contactName: link.recipientName ?? contact?.name ?? 'Circle member',
     lastOpenedAt: now.toISOString(),
   };
 }
@@ -252,16 +257,16 @@ export async function respondToShare(
  */
 async function recordResponse(rawToken: string, pinHeader: string | undefined, kind: ResponseKind) {
   const link = await resolveAndValidateShareLink(rawToken, pinHeader);
-  const contact = await ContactModel.findById(link.contactId);
   // Watchers and responders alike may say they are on the way.
-  if (!contact) {
+  const name = link.recipientName ?? (await ContactModel.findById(link.contactId))?.name;
+  if (!name) {
     throw new AppError(404, 'CONTACT_NOT_FOUND', 'This contact is no longer in the circle.');
   }
 
   const now = new Date();
   const ack = await ResponderAckModel.findOneAndUpdate(
-    { tripId: link.tripId, contactId: contact._id },
-    { $set: { contactName: contact.name, kind, at: now } },
+    { tripId: link.tripId, contactId: link.contactId },
+    { $set: { contactName: name, kind, at: now } },
     { upsert: true, new: true },
   );
 
@@ -275,8 +280,8 @@ async function recordResponse(rawToken: string, pinHeader: string | undefined, k
   }
   eventBus.emit('share.acknowledged', {
     tripId: String(link.tripId),
-    contactId: String(contact._id),
-    contactName: contact.name,
+    contactId: String(link.contactId),
+    contactName: name,
     kind,
   });
 

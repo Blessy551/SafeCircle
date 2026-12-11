@@ -13,11 +13,11 @@ import { SosEventModel } from '../src/modules/sos/sosEvents.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
 import { TimerModel } from '../src/timers/timers.model.js';
 import { processDueTimers, recoverStaleTimers } from '../src/timers/worker.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 
 async function waitFor(fn: () => Promise<boolean>, timeoutMs = 2000): Promise<void> {
   const start = Date.now();
@@ -42,7 +42,7 @@ async function setupTripFixture(withBuddy = true) {
     .post('/circles')
     .set('Authorization', `Bearer ${token}`)
     .send({ name: 'Circle' });
-  const circleId = circleRes.body.circle._id as string;
+  const circleId = circleRes.body.circle.id as string;
 
   const c1 = await request(app)
     .post(`/circles/${circleId}/contacts`)

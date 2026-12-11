@@ -2,11 +2,11 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 let auth: { Authorization: string };
 
 beforeEach(async () => {
@@ -24,7 +24,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('travel mode', () => {
   it('stores the mode on the trip and shows it in the circle view', async () => {
     await request(app).put('/me').set(auth).send({ safePin: '1357' });
-    const circleId = (await request(app).post('/circles').set(auth).send({ name: 'Family' })).body.circle._id;
+    const circleId = (await request(app).post('/circles').set(auth).send({ name: 'Family' })).body.circle.id;
     await request(app)
       .post(`/circles/${circleId}/contacts`)
       .set(auth)

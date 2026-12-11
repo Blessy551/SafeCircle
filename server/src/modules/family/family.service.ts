@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
@@ -6,127 +5,26 @@ import { emitToTrip } from '../../realtime/socket.js';
 import { UserModel } from '../auth/auth.model.js';
 import { CheckinModel } from '../checkins/checkins.model.js';
 import { CircleModel } from '../circles/circles.model.js';
-import { ContactModel } from '../contacts/contacts.model.js';
+import { coMemberIds, memberIds } from '../circles/circles.service.js';
 import { type KnownLocation, lastKnownLocation, recentRoute } from '../locations/positions.service.js';
 import { SosEventModel } from '../sos/sosEvents.model.js';
 import { type ITrip, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from '../share/responderAck.model.js';
-import { FamilyGroupModel, NotificationModel, type NotificationKind, type TripNotificationKind } from './family.model.js';
+import { NotificationModel, type NotificationKind, type TripNotificationKind } from './family.model.js';
 
 const RECENT_MS = 12 * 60 * 60 * 1000;
-// No 0/O or 1/I, so codes are easy to read out loud.
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-type Via = 'circle' | 'family';
+type Via = 'circle';
 
-function newCode(): string {
-  const bytes = crypto.randomBytes(6);
-  return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
-}
-
-async function groupsFor(userId: string) {
-  return FamilyGroupModel.find({ memberIds: userId });
-}
-
-export async function listGroups(userId: string) {
-  const groups = await groupsFor(userId);
-  const ids = [...new Set(groups.flatMap((g) => g.memberIds.map(String)))];
-  const users = await UserModel.find({ _id: { $in: ids } }).select('name');
-  const names = new Map(users.map((u) => [String(u._id), u.name]));
-  return groups.map((g) => ({
-    id: String(g._id),
-    name: g.name,
-    code: g.code,
-    members: g.memberIds.map((m) => ({
-      userId: String(m),
-      name: names.get(String(m)) ?? 'Member',
-      isYou: String(m) === userId,
-    })),
-  }));
-}
-
-export async function createGroup(userId: string, name: string) {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const group = await FamilyGroupModel.create({ name, code: newCode(), memberIds: [userId] });
-      return (await listGroups(userId)).find((g) => g.id === String(group._id))!;
-    } catch (err) {
-      if ((err as { code?: number })?.code !== 11000) throw err;
-    }
-  }
-  throw new AppError(500, 'CODE_FAILED', 'Could not create a family code. Please try again.');
-}
-
-export async function joinGroup(userId: string, code: string) {
-  const group = await FamilyGroupModel.findOneAndUpdate(
-    { code: code.trim().toUpperCase() },
-    { $addToSet: { memberIds: userId } },
-    { new: true },
-  );
-  if (!group) throw new AppError(404, 'FAMILY_NOT_FOUND', 'No family matches that code. Check it and try again.');
-  return (await listGroups(userId)).find((g) => g.id === String(group._id))!;
-}
-
-export async function leaveGroup(userId: string, groupId: string): Promise<void> {
-  if (!mongoose.Types.ObjectId.isValid(groupId)) throw new AppError(400, 'INVALID_ID', 'Invalid family id.');
-  const group = await FamilyGroupModel.findOneAndUpdate(
-    { _id: groupId, memberIds: userId },
-    { $pull: { memberIds: userId } },
-    { new: true },
-  );
-  if (!group) throw new AppError(404, 'FAMILY_NOT_FOUND', 'Family not found.');
-  if (group.memberIds.length === 0) await group.deleteOne();
-}
-
-/** Users who may follow `userId`: people whose email is in one of their circles, plus family group members. */
-/** Accounts whose email matches a contact in any of `userId`'s circles. */
-async function circleContactUserIds(userId: string): Promise<string[]> {
-  const circles = await CircleModel.find({ ownerId: userId }).select('_id');
-  const contacts = await ContactModel.find({ circleId: { $in: circles.map((c) => c._id) } }).select('email');
-  const byEmail = await UserModel.find({ email: { $in: contacts.map((c) => c.email) } }).select('_id');
-  return byEmail.map((u) => String(u._id));
-}
-
-/**
- * People who share a circle with `userId` after accepting its invite: the owner and the other
- * members of every circle the user belongs to, and the members of every circle they own.
- * Unlike a one-way contact link, this goes both ways, like a family group.
- */
-async function circleMateIds(userId: string): Promise<string[]> {
-  const circles = await CircleModel.find({ $or: [{ ownerId: userId }, { memberIds: userId }] }).select('ownerId memberIds');
-  return circles.flatMap((c) => [String(c.ownerId), ...c.memberIds.map(String)]).filter((id) => id !== userId);
-}
-
+/** Users who may follow `userId`: everyone who shares a circle with them. */
 export async function followersOf(userId: string): Promise<string[]> {
-  const groups = await groupsFor(userId);
-  const ids = new Set([
-    ...(await circleContactUserIds(userId)),
-    ...(await circleMateIds(userId)),
-    ...groups.flatMap((g) => g.memberIds.map(String)),
-  ]);
-  ids.delete(userId);
-  return [...ids];
+  return coMemberIds(userId);
 }
 
 /** People `userId` may follow, with how they are linked. The inverse of followersOf. */
 export async function followedBy(userId: string): Promise<Map<string, Set<Via>>> {
-  const out = new Map<string, Set<Via>>();
-  const add = (id: string, via: Via) => {
-    if (id === userId) return;
-    if (!out.has(id)) out.set(id, new Set());
-    out.get(id)!.add(via);
-  };
-
-  const me = await UserModel.findById(userId).select('email');
-  if (me) {
-    const contacts = await ContactModel.find({ email: me.email }).select('circleId');
-    const circles = await CircleModel.find({ _id: { $in: contacts.map((c) => c.circleId) } }).select('ownerId');
-    circles.forEach((c) => add(String(c.ownerId), 'circle'));
-  }
-  (await circleMateIds(userId)).forEach((id) => add(id, 'circle'));
-  (await groupsFor(userId)).forEach((g) => g.memberIds.forEach((m) => add(String(m), 'family')));
-  return out;
+  return new Map((await coMemberIds(userId)).map((id) => [id, new Set<Via>(['circle'])]));
 }
 
 async function assertCanFollow(viewerId: string, personId: string): Promise<void> {
@@ -255,27 +153,24 @@ export async function notifyFollowers(tripId: string, kind: TripNotificationKind
   );
 }
 
-/**
- * Tells the owner and the people still in the owner's circles that a contact was removed.
- * In-app only: alerts (email/SMS) are tied to a trip, so there is no trip-less alert path.
- */
-export async function notifyContactRemoved(ownerId: string, contactName: string): Promise<void> {
-  const owner = await UserModel.findById(ownerId).select('name');
-  if (!owner) return;
-  const recipients = new Set([ownerId, ...(await circleContactUserIds(ownerId))]);
-  const text = `${contactName} was removed from ${owner.name}'s circle.`;
+/** Tells the removed person, and the people still in the circle, that someone was removed. */
+export async function notifyMemberRemoved(circleId: string, userId: string): Promise<void> {
+  const [circle, user] = await Promise.all([CircleModel.findById(circleId), UserModel.findById(userId).select('name')]);
+  if (!circle || !user) return;
   const createdAt = new Date();
-  await NotificationModel.insertMany(
-    [...recipients].map((id) => ({
-      userId: new mongoose.Types.ObjectId(id),
-      kind: 'contact_removed' as const,
-      fromUserId: owner._id,
-      tripId: null,
-      text,
-      readAt: null,
-      createdAt,
-    })),
-  );
+  const notice = (to: string, text: string) => ({
+    userId: new mongoose.Types.ObjectId(to),
+    kind: 'circle_member_removed' as const,
+    fromUserId: circle.ownerId,
+    tripId: null,
+    text,
+    readAt: null,
+    createdAt,
+  });
+  await NotificationModel.insertMany([
+    notice(userId, `You were removed from "${circle.name}".`),
+    ...memberIds(circle).map((id) => notice(id, `${user.name} was removed from "${circle.name}".`)),
+  ]);
 }
 
 const RESPONSE_NOTICE: Record<ResponseKind, { kind: NotificationKind; text: (name: string) => string }> = {
@@ -344,10 +239,7 @@ export async function followerAlertRecipients(
   ownerId: string,
   alreadyReachedEmails: Set<string>,
 ): Promise<Array<{ userId: string; name: string; email: string; phone: string }>> {
-  const groups = await groupsFor(ownerId);
-  const ids = [
-    ...new Set([...groups.flatMap((g) => g.memberIds.map(String)), ...(await circleMateIds(ownerId))]),
-  ].filter((id) => id !== ownerId);
+  const ids = await coMemberIds(ownerId);
   if (ids.length === 0) return [];
   const users = await UserModel.find({ _id: { $in: ids } }).select('name email phone');
   return users
@@ -525,7 +417,7 @@ export async function notifyCircleInvite(circleId: string, inviteeId: string, in
     kind: 'circle_invite',
     fromUserId: inviter._id,
     tripId: null,
-    text: `${inviter.name} added you to their circle "${circle.name}". Accept to see each other's trips.`,
+    text: `${inviter.name} invited you to "${circle.name}". Accept to see the trips shared with it.`,
     readAt: null,
     createdAt: new Date(),
   });
@@ -535,7 +427,7 @@ export async function notifyCircleInvite(circleId: string, inviteeId: string, in
 export async function notifyCircleChange(circleId: string, userId: string, change: 'joined' | 'left'): Promise<void> {
   const [circle, user] = await Promise.all([CircleModel.findById(circleId), UserModel.findById(userId).select('name')]);
   if (!circle || !user) return;
-  const recipients = [String(circle.ownerId), ...circle.memberIds.map(String)].filter((id) => id !== userId);
+  const recipients = memberIds(circle).filter((id) => id !== userId);
   if (recipients.length === 0) return;
   const text = change === 'joined' ? `${user.name} joined "${circle.name}".` : `${user.name} left "${circle.name}".`;
   const createdAt = new Date();

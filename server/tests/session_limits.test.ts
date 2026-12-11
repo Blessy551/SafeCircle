@@ -6,11 +6,11 @@ import { env } from '../src/config/env.js';
 import { newUuid } from '../src/lib/ids.js';
 import { isSafetyRoute, limiterKey } from '../src/lib/rateLimitRules.js';
 import { joinTrip } from '../src/realtime/socket.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 
 async function signIn() {
   const login = await registerUser(app, {
@@ -98,7 +98,7 @@ describe('join_trip ack', () => {
     const { accessToken, user } = await signIn();
     await request(app).put('/me').set('Authorization', `Bearer ${accessToken}`).send({ safePin: '1357' });
     const circle = await request(app).post('/circles').set('Authorization', `Bearer ${accessToken}`).send({ name: 'Family' });
-    const circleId = circle.body.circle._id as string;
+    const circleId = circle.body.circle.id as string;
     await request(app)
       .post(`/circles/${circleId}/contacts`)
       .set('Authorization', `Bearer ${accessToken}`)

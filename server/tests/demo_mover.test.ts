@@ -11,7 +11,7 @@ import {
 } from '../src/modules/demo/demo.mover.js';
 import { LocationModel } from '../src/modules/locations/locations.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 // Demo mode is off by default, so this file turns it on before the app is imported.
 vi.hoisted(() => {
@@ -20,7 +20,7 @@ vi.hoisted(() => {
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 const original = { ...DEMO_MOVER_CONFIG };
 
@@ -119,7 +119,7 @@ describe('demo trip mover', () => {
     const token = reg.body.accessToken as string;
     await request(app).put('/me').set(auth(token)).send({ safePin: '1357' });
     const circle = await request(app).post('/circles').set(auth(token)).send({ name: 'Family' });
-    await request(app).post(`/circles/${circle.body.circle._id}/contacts`).set(auth(token)).send({
+    await request(app).post(`/circles/${circle.body.circle.id}/contacts`).set(auth(token)).send({
       name: 'Mom',
       relationship: 'Mother',
       email: 'mom@example.com',
@@ -130,7 +130,7 @@ describe('demo trip mover', () => {
       .post('/trips')
       .set(auth(token))
       .send({
-        circleId: circle.body.circle._id,
+        circleId: circle.body.circle.id,
         origin: { lat: 12.9352, lng: 77.6245 },
         destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
         expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),

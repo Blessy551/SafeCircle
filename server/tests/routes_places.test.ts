@@ -7,11 +7,11 @@ import { createApp } from '../src/app.js';
 import { newUuid } from '../src/lib/ids.js';
 import { UNUSUAL_HOUR_CHECKIN_MS } from '../src/modules/routes/routes.service.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 
 async function setupUserWithCircle() {
   const reg = await registerUser(app, {
@@ -28,7 +28,7 @@ async function setupUserWithCircle() {
     .post('/circles')
     .set('Authorization', `Bearer ${token}`)
     .send({ name: 'Friends' });
-  const circleId = circleRes.body.circle._id as string;
+  const circleId = circleRes.body.circle.id as string;
 
   await request(app)
     .post(`/circles/${circleId}/contacts`)

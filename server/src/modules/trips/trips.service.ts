@@ -14,7 +14,7 @@ import { UserModel } from '../auth/auth.model.js';
 import { CheckinModel } from '../checkins/checkins.model.js';
 import { RiskEventModel } from '../checkins/riskEvents.model.js';
 import { CircleModel } from '../circles/circles.model.js';
-import { ContactModel, type IContact } from '../contacts/contacts.model.js';
+import { type CircleRecipient, circleRecipients } from '../circles/circles.service.js';
 import { followersOf } from '../family/family.service.js';
 import { LocationModel } from '../locations/locations.model.js';
 import { isUnusualHourForRoute, UNUSUAL_HOUR_CHECKIN_MS } from '../routes/routes.service.js';
@@ -90,29 +90,31 @@ export async function startTrip(
     }
   }
   let circleId: mongoose.Types.ObjectId | null = null;
-  let contacts: IContact[] = [];
+  // Everyone who gets a personal link: the circle's other members, and its email-only people
+  // when the traveller owns it.
+  let contacts: CircleRecipient[] = [];
   if (input.circleId) {
     assertObjectId(input.circleId, 'circle');
-    const circle = await CircleModel.findOne({ _id: input.circleId, ownerId: userId });
+    const circle = await CircleModel.findOne({ _id: input.circleId, 'members.userId': userId });
     if (!circle) {
       throw new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');
     }
-    circleId = circle._id;
-    contacts = await ContactModel.find({ circleId: circle._id });
+    circleId = circle._id as mongoose.Types.ObjectId;
+    contacts = await circleRecipients(circle, userId);
   }
 
-  // Family members and circle mates follow every trip, so they count even without circle contacts.
+  // Everyone in the traveller's circles follows every trip, so they count too.
   if (contacts.length === 0 && (await followersOf(userId)).length === 0) {
     throw new AppError(
       400,
       'NO_CONTACTS',
-      'Add someone to your circle, or join a family, before starting a trip.',
+      'Add someone to your circle before starting a trip.',
     );
   }
 
   if (input.buddyContactId) {
     assertObjectId(input.buddyContactId, 'buddy contact');
-    const isMember = contacts.some((c) => String(c._id) === input.buddyContactId);
+    const isMember = contacts.some((c) => c.id === input.buddyContactId);
     if (!isMember) {
       throw new AppError(400, 'INVALID_BUDDY', 'Buddy must belong to the selected circle.');
     }
@@ -157,7 +159,7 @@ export async function startTrip(
     const token = randomToken(24);
     const url = `${env.WEB_BASE_URL}/t/${token}`;
     shareLinks.push({
-      contactId: String(contact._id),
+      contactId: contact.id,
       contactName: contact.name,
       role: contact.role,
       token,
@@ -165,7 +167,8 @@ export async function startTrip(
     });
     return {
       tripId: trip._id,
-      contactId: contact._id,
+      contactId: new mongoose.Types.ObjectId(contact.id),
+      recipientName: contact.name,
       tokenHash: sha256(token),
       tokenEnc: encryptToken(token),
       pinHash,

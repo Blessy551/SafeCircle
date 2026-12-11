@@ -9,8 +9,7 @@ import { processDueTimers } from '../../timers/worker.js';
 import { UserModel } from '../auth/auth.model.js';
 import { issueSession } from '../auth/auth.service.js';
 import { CircleModel } from '../circles/circles.model.js';
-import { ContactModel } from '../contacts/contacts.model.js';
-import { FamilyGroupModel } from '../family/family.model.js';
+import { newCode } from '../circles/circles.service.js';
 import { recordLocations } from '../locations/locations.service.js';
 import { startDemoMover, stopDemoMover } from './demo.mover.js';
 import { ShareLinkModel } from '../share/share.model.js';
@@ -123,47 +122,44 @@ async function ensureDemoData(): Promise<{ userId: string; circleId: string; ids
   for (const [key, info] of Object.entries(APP_USERS)) ids[key] = await ensureUser(info);
   const userId = ids.student;
 
-  // Ananya and Rohan share a family group. Meera follows Ananya through Ananya's circle.
-  const group = await FamilyGroupModel.findOne({ code: DEMO_FAMILY_CODE, memberIds: { $all: [userId, ids.brother] } });
-  if (!group) {
-    await FamilyGroupModel.updateOne(
-      { code: DEMO_FAMILY_CODE },
-      { $set: { name: FAMILY_NAME }, $addToSet: { memberIds: { $each: [userId, ids.brother] } } },
-      { upsert: true },
-    );
+  // Ananya and Rohan share the family circle. Meera follows Ananya through Ananya's own circle,
+  // where Kiran (no account) gets email alerts only.
+  const member = (id: string, via: 'owner' | 'code') => ({ userId: id, joinedAt: new Date(), via });
+  const family = await CircleModel.findOne({ code: DEMO_FAMILY_CODE });
+  if (!family) {
+    await CircleModel.create({
+      name: FAMILY_NAME,
+      ownerId: userId,
+      code: DEMO_FAMILY_CODE,
+      members: [member(userId, 'owner'), member(ids.brother, 'code')],
+    });
   }
 
   let circle = await CircleModel.findOne({ ownerId: userId, name: 'Family' });
-  if (!circle) circle = await CircleModel.create({ ownerId: userId, name: 'Family' });
-
-  for (const c of CONTACTS) {
-    await ContactModel.updateOne(
-      { circleId: circle._id, email: c.email },
-      {
-        $setOnInsert: {
-          circleId: circle._id,
-          name: c.name,
-          relationship: c.relationship,
-          email: c.email,
-          phone: c.phone,
-          role: c.role,
-        },
-      },
-      { upsert: true },
-    );
+  if (!circle) {
+    circle = await CircleModel.create({
+      name: 'Family',
+      ownerId: userId,
+      code: newCode(),
+      members: [member(userId, 'owner'), member(ids.parent, 'code')],
+      emailOnly: CONTACTS.filter((c) => c.persona === 'friend').map((c) => ({
+        name: c.name,
+        email: c.email,
+        phone: c.phone,
+        relationship: c.relationship,
+      })),
+    });
   }
   return { userId, circleId: String(circle._id), ids };
 }
 
 export async function linksForTrip(trip: ITrip) {
   const links = await ShareLinkModel.find({ tripId: trip._id, revokedAt: null });
-  const contacts = await ContactModel.find({ _id: { $in: links.map((l) => l.contactId) } });
   return links.flatMap((l) => {
-    const contact = contacts.find((c) => String(c._id) === String(l.contactId));
-    const persona = CONTACTS.find((c) => c.email === contact?.email)?.persona;
+    const persona = CONTACTS.find((c) => c.name === l.recipientName);
     const token = l.tokenEnc ? decryptToken(l.tokenEnc) : null;
-    if (!contact || !persona || !token) return [];
-    return [{ persona, name: contact.name, role: contact.role, url: `${env.WEB_BASE_URL}/t/${token}` }];
+    if (!persona || !token) return [];
+    return [{ persona: persona.persona, name: persona.name, role: persona.role, url: `${env.WEB_BASE_URL}/t/${token}` }];
   });
 }
 
@@ -180,7 +176,8 @@ async function deleteDemoTrips(userId: string, onlyOpen: boolean): Promise<void>
 
 async function freshTrip(userId: string, circleId: string): Promise<ITrip> {
   await deleteDemoTrips(userId, true);
-  const buddy = await ContactModel.findOne({ circleId, role: 'responder' });
+  const circle = await CircleModel.findById(circleId);
+  const buddy = circle?.emailOnly.find((e) => e.email === CONTACTS.find((c) => c.role === 'responder')?.email);
   const { trip } = await startTrip(userId, {
     circleId,
     buddyContactId: buddy ? String(buddy._id) : null,

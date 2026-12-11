@@ -7,7 +7,10 @@ export interface IShareLinkView {
 
 export interface IShareLink extends Document {
   tripId: Types.ObjectId;
+  /** The recipient: an account's user id or an email-only entry's id (a Contact id on old links). */
   contactId: Types.ObjectId;
+  /** The recipient's name when the link was made. Unset on links from before circles were merged. */
+  recipientName?: string | null;
   tokenHash: string;
   tokenEnc?: string | null;
   pinHash?: string | null;
@@ -31,7 +34,8 @@ const shareLinkViewSchema = new Schema<IShareLinkView>(
 const shareLinkSchema = new Schema<IShareLink>(
   {
     tripId: { type: Schema.Types.ObjectId, ref: 'Trip', required: true, index: true },
-    contactId: { type: Schema.Types.ObjectId, ref: 'Contact', required: true },
+    contactId: { type: Schema.Types.ObjectId, required: true },
+    recipientName: { type: String, default: null },
     tokenHash: { type: String, required: true, unique: true },
     tokenEnc: { type: String, default: null },
     pinHash: { type: String, default: null },

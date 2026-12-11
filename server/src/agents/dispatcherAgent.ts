@@ -8,7 +8,8 @@ import { formatIst } from '../lib/time.js';
 import { decryptToken } from '../lib/tokenCrypto.js';
 import { UserModel } from '../modules/auth/auth.model.js';
 import { followerAlertRecipients } from '../modules/family/family.service.js';
-import { ContactModel, type IContact } from '../modules/contacts/contacts.model.js';
+import { CircleModel } from '../modules/circles/circles.model.js';
+import { type CircleRecipient, circleRecipients } from '../modules/circles/circles.service.js';
 import { lastKnownLocation } from '../modules/locations/positions.service.js';
 import { ShareLinkModel } from '../modules/share/share.model.js';
 import { TripModel } from '../modules/trips/trips.model.js';
@@ -60,13 +61,10 @@ export async function handleAlertRequested(payload: {
   const user = await UserModel.findById(trip.userId).select('name phone');
   const userName = user?.name ?? 'Your friend';
 
-  let contacts: IContact[] = [];
-  if (payload.contactId) {
-    const c = await ContactModel.findById(payload.contactId);
-    if (c) contacts = [c];
-  } else {
-    contacts = await ContactModel.find({ circleId: trip.circleId });
-  }
+  // The trip's circle: its other members, and its email-only people if the traveller owns it.
+  const circle = trip.circleId ? await CircleModel.findById(trip.circleId) : null;
+  let contacts: CircleRecipient[] = circle ? await circleRecipients(circle, String(trip.userId)) : [];
+  if (payload.contactId) contacts = contacts.filter((c) => c.id === payload.contactId);
 
   // A family member who is also a circle contact already gets that contact's alert.
   const familyMembers =
@@ -113,7 +111,7 @@ export async function handleAlertRequested(payload: {
   }> = [];
 
   for (const contact of contacts) {
-    const link = shareUrls.get(String(contact._id)) ?? env.WEB_BASE_URL;
+    const link = shareUrls.get(contact.id) ?? appLink();
     const ctx = {
       name: userName,
       time: timeStr,
@@ -129,7 +127,7 @@ export async function handleAlertRequested(payload: {
     docs.push({
       tripId: trip._id,
       reason: payload.reason,
-      contactId: contact._id,
+      contactId: new mongoose.Types.ObjectId(contact.id),
       channel: 'email',
       to: contact.email,
       subject: email.subject,
@@ -138,21 +136,21 @@ export async function handleAlertRequested(payload: {
       status: 'pending',
       attempts: 0,
       nextAttemptAt: new Date(),
-      idempotencyKey: `${trip._id}:${payload.reason}:${contact._id}:${windowKey}:email`,
+      idempotencyKey: `${trip._id}:${payload.reason}:${contact.id}:${windowKey}:email`,
     });
 
     if (SMS_REASONS.has(payload.reason)) {
       docs.push({
         tripId: trip._id,
         reason: payload.reason,
-        contactId: contact._id,
+        contactId: new mongoose.Types.ObjectId(contact.id),
         channel: 'sms',
         to: contact.phone,
         body: renderSmsBody(payload.reason, ctx),
         status: 'pending',
         attempts: 0,
         nextAttemptAt: new Date(),
-        idempotencyKey: `${trip._id}:${payload.reason}:${contact._id}:${windowKey}:sms`,
+        idempotencyKey: `${trip._id}:${payload.reason}:${contact.id}:${windowKey}:sms`,
       });
     }
   }

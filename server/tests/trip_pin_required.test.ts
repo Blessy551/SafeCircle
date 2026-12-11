@@ -2,11 +2,11 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { newUuid } from '../src/lib/ids.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 async function userWithCircle(): Promise<{ token: string; circleId: string }> {
@@ -18,7 +18,7 @@ async function userWithCircle(): Promise<{ token: string; circleId: string }> {
   });
   const token = reg.body.accessToken as string;
   const circle = await request(app).post('/circles').set(auth(token)).send({ name: 'Family' });
-  const circleId = circle.body.circle._id as string;
+  const circleId = circle.body.circle.id as string;
   await request(app).post(`/circles/${circleId}/contacts`).set(auth(token)).send({
     name: 'Mom',
     relationship: 'Mother',

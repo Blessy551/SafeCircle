@@ -8,7 +8,7 @@ import { UserModel } from '../src/modules/auth/auth.model.js';
 import { CircleModel } from '../src/modules/circles/circles.model.js';
 import { ContactModel } from '../src/modules/contacts/contacts.model.js';
 import { stopAllDemoMovers } from '../src/modules/demo/demo.mover.js';
-import { FamilyGroupModel, NotificationModel } from '../src/modules/family/family.model.js';
+import { NotificationModel } from '../src/modules/family/family.model.js';
 import { RouteProfileModel } from '../src/modules/routes/routes.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
 import { registerUser, setupTestDb } from './setup.js';
@@ -52,7 +52,19 @@ it('previews, then deletes demo data and leaves real data alone', async () => {
   await vi.waitFor(async () => expect(await NotificationModel.countDocuments({ kind: 'sos' })).toBeGreaterThan(0), 3000);
   stopAllDemoMovers();
 
-  const circle = await CircleModel.create({ ownerId: riyaId, name: 'Friends', memberIds: [studentId] });
+  // Riya's own circle, which the demo student joined.
+  const circle = await CircleModel.create({
+    ownerId: riyaId,
+    name: 'Friends',
+    code: 'FRN234',
+    members: [
+      { userId: riyaId, joinedAt: new Date(), via: 'owner' },
+      { userId: studentId, joinedAt: new Date(), via: 'code' },
+    ],
+  });
+  // Riya also joined the demo family circle, whose code was published.
+  await CircleModel.updateOne({ code: 'RAOFAM' }, { $push: { members: { userId: riyaId, joinedAt: new Date(), via: 'code' } } });
+  // Legacy data from before circles were merged is still cleaned up.
   for (const email of ['mom@example.com', 'student@demo.safecircle.local']) {
     await ContactModel.create({
       circleId: circle._id,
@@ -63,10 +75,11 @@ it('previews, then deletes demo data and leaves real data alone', async () => {
       role: 'watcher',
     });
   }
-  const mixed = await FamilyGroupModel.create({ name: 'Mixed', code: 'MXD234', memberIds: [riyaId, studentId] });
-  await FamilyGroupModel.create({ name: 'Only demo', code: 'DMY234', memberIds: [studentId] });
-  await FamilyGroupModel.create({ name: 'Real', code: 'REA234', memberIds: [riyaId] });
-  await FamilyGroupModel.updateOne({ code: 'RAOFAM' }, { $addToSet: { memberIds: riyaId } });
+  const families = mongoose.connection.db!.collection('familygroups');
+  const id = (x: string) => new mongoose.Types.ObjectId(x);
+  const mixed = (await families.insertOne({ name: 'Mixed', code: 'MXD234', memberIds: [id(riyaId), id(studentId)] })).insertedId;
+  await families.insertOne({ name: 'Only demo', code: 'DMY234', memberIds: [id(studentId)] });
+  await families.insertOne({ name: 'Real', code: 'REA234', memberIds: [id(riyaId)] });
   for (const userId of [riyaId, studentId]) {
     await RouteProfileModel.collection.insertOne({
       userId: new mongoose.Types.ObjectId(userId),
@@ -102,11 +115,13 @@ it('previews, then deletes demo data and leaves real data alone', async () => {
 
   expect((await UserModel.find()).map((u) => u.email)).toEqual(['riya@example.com']);
   expect((await TripModel.find()).map((t) => String(t._id))).toEqual([tripId]);
-  expect((await CircleModel.find()).map((c) => [String(c._id), c.memberIds.length])).toEqual([[String(circle._id), 0]]);
+  expect((await CircleModel.find()).map((c) => [String(c._id), c.members.map((m) => String(m.userId))])).toEqual([
+    [String(circle._id), [riyaId]],
+  ]);
   expect(await ContactModel.countDocuments({ circleId: circle._id })).toBe(2);
   expect(await ContactModel.countDocuments({})).toBe(2);
-  expect((await FamilyGroupModel.find().sort({ code: 1 })).map((g) => g.code)).toEqual(['MXD234', 'REA234']);
-  expect((await FamilyGroupModel.findById(mixed._id))!.memberIds.map(String)).toEqual([riyaId]);
+  expect((await families.find().sort({ code: 1 }).toArray()).map((g) => g.code)).toEqual(['MXD234', 'REA234']);
+  expect((await families.findOne({ _id: mixed }))!.memberIds.map(String)).toEqual([riyaId]);
   expect(await RouteProfileModel.countDocuments({})).toBe(1);
   expect(await NotificationModel.countDocuments({ $or: [{ userId: studentId }, { fromUserId: studentId }] })).toBe(0);
 

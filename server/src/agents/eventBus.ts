@@ -85,10 +85,19 @@ export interface EventMap {
     responderName: string;
     kind: 'on_my_way' | 'checking' | 'reached';
   };
-  'contact.removed': {
-    ownerId: string;
-    contactId: string;
-    contactName: string;
+  'circle.member_removed': {
+    circleId: string;
+    userId: string;
+  };
+  'circle.email_only_removed': {
+    circleId: string;
+    entryId: string;
+  };
+  'circle.deleted': {
+    circleId: string;
+    /** Members other than the person who deleted it. */
+    memberIds: string[];
+    emailOnlyIds: string[];
   };
 }
 

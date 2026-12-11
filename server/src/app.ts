@@ -14,7 +14,7 @@ import { isSafetyRoute, limiterKey } from './lib/rateLimitRules.js';
 import { authRouter, meRouter } from './modules/auth/auth.routes.js';
 import { checkinsRouter } from './modules/checkins/checkins.routes.js';
 import { circlesRouter } from './modules/circles/circles.routes.js';
-import { circleContactsRouter, contactsRouter } from './modules/contacts/contacts.routes.js';
+import { contactsRouter } from './modules/contacts/contacts.routes.js';
 import { demoRouter } from './modules/demo/demo.routes.js';
 import { familyRouter, notificationsRouter } from './modules/family/family.routes.js';
 import { locationsRouter } from './modules/locations/locations.routes.js';
@@ -104,7 +104,8 @@ export function createApp(): express.Express {
     // a per-person limit would be while still slowing password guessing.
     app.use(['/auth/login', '/auth/register'], strict(50));
     app.use(['/auth/verify-email', '/auth/resend-code'], strict(30));
-    app.use('/family/groups/join', strict(10));
+    // Join codes join at once, so guessing them must stay slow.
+    app.use('/circles/join', strict(10));
     // Name search is a directory lookup, so cap how fast anyone can sweep it.
     app.use('/contacts/search', rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many searches. Wait a minute and try again.' } } }));
     app.use('/demo/login', strict(60));
@@ -116,7 +117,6 @@ export function createApp(): express.Express {
   app.use('/me/routes', routesRouter);
   app.use('/places', placesRouter);
   app.use('/circles', circlesRouter);
-  app.use('/circles/:id/contacts', circleContactsRouter);
   app.use('/contacts', contactsRouter);
   app.use('/trips', tripsRouter);
   app.use('/trips/:id/locations', locationsRouter);

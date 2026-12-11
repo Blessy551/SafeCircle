@@ -3,8 +3,7 @@ import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { cancelTimersForTrip } from '../../timers/timerService.js';
 import { requirePin } from '../auth/auth.service.js';
-import { CircleModel } from '../circles/circles.model.js';
-import { ContactModel } from '../contacts/contacts.model.js';
+import { circleRecipients, circlesOf } from '../circles/circles.service.js';
 import { followersOf } from '../family/family.service.js';
 import { isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
 import { emitStatus, isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
@@ -143,10 +142,9 @@ export async function triggerEmergencySos(
     (await TripModel.findOne({ userId, ...SHOWN_OPEN }).sort({ startedAt: -1 }));
 
   if (!trip) {
-    const circles = await CircleModel.find({ ownerId: userId }).sort({ createdAt: 1 });
     let circleId: string | null = null;
-    for (const c of circles) {
-      if (await ContactModel.exists({ circleId: c._id })) {
+    for (const c of await circlesOf(userId)) {
+      if ((await circleRecipients(c, userId)).length > 0) {
         circleId = String(c._id);
         break;
       }

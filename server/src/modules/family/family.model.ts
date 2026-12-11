@@ -1,29 +1,10 @@
 import mongoose, { type Document, Schema, type Types } from 'mongoose';
 
-/** A family group. Every member is equal: anyone can invite with the code, anyone can leave. */
-export interface IFamilyGroup extends Document {
-  name: string;
-  code: string;
-  memberIds: Types.ObjectId[];
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-const familyGroupSchema = new Schema<IFamilyGroup>(
-  {
-    name: { type: String, required: true, trim: true },
-    code: { type: String, required: true, unique: true, uppercase: true },
-    memberIds: { type: [Schema.Types.ObjectId], ref: 'User', default: [], index: true },
-  },
-  { timestamps: true },
-);
-
-export const FamilyGroupModel = mongoose.model<IFamilyGroup>('FamilyGroup', familyGroupSchema);
-
 export type TripNotificationKind = 'trip_started' | 'sos' | 'missed_checkin' | 'arrived';
 export type NotificationKind =
   | TripNotificationKind
   | 'contact_removed'
+  | 'circle_member_removed'
   | 'circle_invite'
   | 'circle_joined'
   | 'circle_left'
@@ -55,6 +36,7 @@ const notificationSchema = new Schema<INotification>(
         'missed_checkin',
         'arrived',
         'contact_removed',
+        'circle_member_removed',
         'circle_invite',
         'circle_joined',
         'circle_left',

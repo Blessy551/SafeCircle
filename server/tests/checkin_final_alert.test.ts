@@ -9,11 +9,11 @@ import { TripModel } from '../src/modules/trips/trips.model.js';
 import { scheduleTimer } from '../src/timers/timerService.js';
 import { TimerModel } from '../src/timers/timers.model.js';
 import { processDueTimers } from '../src/timers/worker.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 beforeAll(() => registerAgents());
@@ -39,7 +39,7 @@ async function alertTrip(): Promise<string> {
   // Starting a trip needs a safe PIN.
   await request(app).put('/me').set('Authorization', `Bearer ${token}`).send({ safePin: '1357' });
   const circle = await request(app).post('/circles').set(auth(token)).send({ name: 'Family' });
-  const circleId = circle.body.circle._id as string;
+  const circleId = circle.body.circle.id as string;
   for (const [name, email, role] of [
     ['Mom', 'mom@example.com', 'watcher'],
     ['Bhai', 'bhai@example.com', 'responder'],

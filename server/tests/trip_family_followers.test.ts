@@ -33,12 +33,12 @@ const tripBody = {
   expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
 };
 
-describe('family members follow a trip without a circle', () => {
-  it('starts a trip with no circle when the user is in a family', async () => {
+describe('circle members follow a trip that names no circle', () => {
+  it('starts a trip with no circle when the user shares a circle with someone', async () => {
     const parent = await userWithPin('Akhila');
     const student = await userWithPin('Riya');
-    const group = await request(app).post('/family/groups').set(auth(parent)).send({ name: 'Fam' });
-    await request(app).post('/family/groups/join').set(auth(student)).send({ code: group.body.group.code });
+    const circle = await request(app).post('/circles').set(auth(parent)).send({ name: 'Fam' });
+    await request(app).post('/circles/join').set(auth(student)).send({ code: circle.body.circle.code });
 
     const res = await request(app).post('/trips').set(auth(student)).send(tripBody);
     expect(res.status).toBe(201);
@@ -57,11 +57,11 @@ describe('family members follow a trip without a circle', () => {
     expect(res.body.error.code).toBe('NO_CONTACTS');
   });
 
-  it('sends SOS with no trip running to family when there is no circle', async () => {
+  it('sends SOS with no trip running to the people she shares a circle with', async () => {
     const parent = await userWithPin('Akhila');
     const student = await userWithPin('Riya');
-    const group = await request(app).post('/family/groups').set(auth(parent)).send({ name: 'Fam' });
-    await request(app).post('/family/groups/join').set(auth(student)).send({ code: group.body.group.code });
+    const circle = await request(app).post('/circles').set(auth(parent)).send({ name: 'Fam' });
+    await request(app).post('/circles/join').set(auth(student)).send({ code: circle.body.circle.code });
 
     const res = await request(app)
       .post('/me/sos')
@@ -69,10 +69,11 @@ describe('family members follow a trip without a circle', () => {
       .send({ sosId: newUuid(), triggeredBy: 'button', location: { lat: 12.96, lng: 77.59 } });
     expect(res.status).toBe(201);
     expect(res.body.trip.status).toBe('sos');
-    expect(res.body.trip.circleId).toBeNull();
+    // The emergency trip uses the circle she shares, so Akhila gets her own live link.
+    expect(res.body.trip.circleId).toBe(circle.body.circle.id);
 
     const tripId = res.body.trip._id as string;
-    const familyAlerts = { tripId, reason: 'sos', userId: { $ne: null } };
+    const familyAlerts = { tripId, reason: 'sos' };
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline && (await AlertModel.countDocuments(familyAlerts)) < 2) {
       await new Promise((r) => setTimeout(r, 50));

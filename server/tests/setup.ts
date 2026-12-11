@@ -3,7 +3,10 @@ import type { Express } from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll } from 'vitest';
+import jwt from 'jsonwebtoken';
+import { env } from '../src/config/env.js';
 import { UserModel } from '../src/modules/auth/auth.model.js';
+import { CircleModel } from '../src/modules/circles/circles.model.js';
 
 let mongoServer: MongoMemoryServer;
 
@@ -38,4 +41,39 @@ export function setupTestDb(): void {
       await mongoServer.stop();
     }
   });
+}
+
+/**
+ * Test fixture standing in for a migrated legacy contact: POST /circles/:id/contacts adds an
+ * email-only person to a circle the caller owns, or, when the email belongs to an account, adds
+ * that account as a member (as if they accepted an invite). The real API cannot do this any more.
+ */
+export function withEmailOnlyFixture(app: Express): Express {
+  app.post('/circles/:id/contacts', async (req, res) => {
+    const auth = req.headers.authorization?.slice(7) ?? '';
+    const { sub } = jwt.verify(auth, env.JWT_SECRET) as { sub: string };
+    const account = await UserModel.findOne({ email: String(req.body.email).toLowerCase() });
+    if (account) {
+      await CircleModel.updateOne(
+        { _id: req.params.id, ownerId: sub },
+        { $push: { members: { userId: account._id, joinedAt: new Date(), via: 'invite' } } },
+      );
+      res.status(201).json({ contact: { _id: String(account._id), name: account.name, email: account.email } });
+      return;
+    }
+    const entry = {
+      _id: new mongoose.Types.ObjectId(),
+      name: req.body.name,
+      email: String(req.body.email).toLowerCase(),
+      phone: req.body.phone ?? '',
+      relationship: req.body.relationship ?? '',
+    };
+    const done = await CircleModel.updateOne({ _id: req.params.id, ownerId: sub }, { $push: { emailOnly: entry } });
+    if (done.matchedCount === 0) {
+      res.status(404).json({ error: { code: 'CIRCLE_NOT_FOUND', message: 'Circle not found.' } });
+      return;
+    }
+    res.status(201).json({ contact: { ...entry, _id: String(entry._id) } });
+  });
+  return app;
 }

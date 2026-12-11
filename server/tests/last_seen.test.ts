@@ -4,7 +4,8 @@ import { registerAgents } from '../src/agents/index.js';
 import { createApp } from '../src/app.js';
 import { LocationModel } from '../src/modules/locations/locations.model.js';
 import { emitToTrip } from '../src/realtime/socket.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { CircleModel } from '../src/modules/circles/circles.model.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 vi.mock('../src/realtime/socket.js', async (original) => ({
   ...(await original<typeof import('../src/realtime/socket.js')>()),
@@ -13,7 +14,7 @@ vi.mock('../src/realtime/socket.js', async (original) => ({
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 const t0 = Date.now() - 60 * 60_000;
 let auth: { Authorization: string };
 let tripId: string;
@@ -30,7 +31,7 @@ beforeEach(async () => {
   });
   auth = { Authorization: `Bearer ${reg.body.accessToken}` };
   await request(app).put('/me').set(auth).send({ safePin: '1357' });
-  const circleId = (await request(app).post('/circles').set(auth).send({ name: 'Family' })).body.circle._id;
+  const circleId = (await request(app).post('/circles').set(auth).send({ name: 'Family' })).body.circle.id;
   await request(app)
     .post(`/circles/${circleId}/contacts`)
     .set(auth)
@@ -66,7 +67,7 @@ const view = async () => (await request(app).get(`/share/${shareToken}`)).body;
 const live = () =>
   vi.mocked(emitToTrip).mock.calls.filter(([, event]) => event === 'location').map(([, , data]) => (data as Point).ts);
 
-/** Mom as an app user, who follows Riya because she is a circle contact. */
+/** Mom as an app user, who follows Riya because she joined Riya's circle. */
 async function followerView() {
   const mom = await registerUser(app, {
     name: 'Mom',
@@ -74,6 +75,7 @@ async function followerView() {
     phone: '+919811112222',
     password: 'password123',
   });
+  await CircleModel.updateMany({}, { $push: { members: { userId: mom.body.user.id, joinedAt: new Date(), via: 'invite' } } });
   const me = await request(app).get('/me').set(auth);
   const userId = me.body.user.id ?? me.body.user._id;
   return (await request(app).get(`/family/people/${userId}/trip`).set({ Authorization: `Bearer ${mom.body.accessToken}` })).body;
