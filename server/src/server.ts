@@ -6,6 +6,7 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
 import { markExistingUsersVerified } from './modules/auth/emailCode.service.js';
+import { startRetentionJob } from './modules/trips/retention.service.js';
 import { initSocket } from './realtime/socket.js';
 import { startTimerWorker } from './timers/worker.js';
 
@@ -24,6 +25,7 @@ async function main(): Promise<void> {
   registerAgents();
   await startTimerWorker();
   startAlertWorker();
+  startRetentionJob();
 
   const app = createApp();
   const server = http.createServer(app);
