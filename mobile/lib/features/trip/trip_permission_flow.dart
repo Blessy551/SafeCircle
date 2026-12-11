@@ -8,7 +8,8 @@ import '../../services/permissions/trip_permissions.dart';
 /// notifications or the battery exemption is fine.
 Future<bool> runTripPermissionFlow(BuildContext context, PermissionGateway gateway) async {
   var snap = await gateway.snapshot();
-  while (context.mounted) {
+  while (true) {
+    if (!context.mounted) return false;
     switch (nextPermissionStep(snap)) {
       case PermissionStep.done:
         return true;
@@ -38,7 +39,6 @@ Future<bool> runTripPermissionFlow(BuildContext context, PermissionGateway gatew
         snap = snap.copyWith(batteryOffered: true);
     }
   }
-  return false;
 }
 
 Future<bool?> _show(BuildContext context, _Disclosure d) {
