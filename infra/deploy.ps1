@@ -38,7 +38,7 @@ if ($resp -eq "OK") { Write-Host "  OK" } else { Write-Error "  DuckDNS update f
 # ─── Step 2: Build Flutter web ───
 Write-Host "`n=== Step 2: Build Flutter web ===" -ForegroundColor Cyan
 Push-Location $FLUTTER_SRC
-flutter build web --release --dart-define="SAFECIRCLE_API_URL=https://$DOMAIN/api"
+flutter build web --release --pwa-strategy=none --dart-define="SAFECIRCLE_API_URL=https://$DOMAIN/api"
 Pop-Location
 
 # ─── Step 3: Build React circle-view (Vite) ───
@@ -138,7 +138,11 @@ fi
 chmod 600 .env
 "@
 
-Invoke-Expression "$SSH_CMD `"$envScript`""
+# Send the script base64-encoded so PowerShell never re-parses it locally
+# (re-parsing ran $(openssl ...) on Windows) and line endings stay LF.
+$envScript = $envScript.Replace("`r`n", "`n")
+$b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($envScript))
+Invoke-Expression "$SSH_CMD `"echo $b64 | base64 -d | bash`""
 
 # ─── Step 7: Start services ───
 Write-Host "`n=== Step 7: Start services ===" -ForegroundColor Cyan
@@ -155,7 +159,7 @@ Write-Host "  SSH:    ssh -i $SSH_KEY $SSH_USER@$SERVER_IP"
 Write-Host "  Logs:   ssh -i $SSH_KEY $SSH_USER@$SERVER_IP 'cd $REMOTE_DIR && docker compose logs -f'"
 Write-Host ""
 Write-Host "  IMPORTANT: First deploy -> SSH in and fill AWS keys in .env," -ForegroundColor Yellow
-Write-Host "  then run:  docker compose restart api" -ForegroundColor Yellow
+Write-Host "  then run:  docker compose up -d --force-recreate api" -ForegroundColor Yellow
 
 # Cleanup
 Remove-Item $BUNDLE -Recurse -Force -ErrorAction SilentlyContinue

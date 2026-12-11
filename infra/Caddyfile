@@ -21,6 +21,8 @@
 
 	# Flutter web app (default — everything else)
 	handle {
+		# Always revalidate so phones pick up new deploys instead of a cached build
+		header Cache-Control "no-cache"
 		root * /srv/app
 		file_server
 		try_files {path} /index.html

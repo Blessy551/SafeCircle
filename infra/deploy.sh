@@ -44,7 +44,7 @@ else
 fi
 
 echo "=== Step 2: Build Flutter web ==="
-(cd "${FLUTTER_SRC}" && flutter build web --release \
+(cd "${FLUTTER_SRC}" && flutter build web --release --pwa-strategy=none \
   --dart-define=SAFECIRCLE_API_URL=https://${DOMAIN}/api)
 
 echo "=== Step 3: Build React circle-view ==="
