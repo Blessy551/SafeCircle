@@ -48,6 +48,7 @@ Demo video (Play asks for a link, for example an unlisted YouTube video). Record
 | POST_NOTIFICATIONS | The trip notification and check-ins (Android 13+) |
 | VIBRATE | SOS countdown, check-ins and alerts |
 | WAKE_LOCK | Keep the CPU awake during a trip so locations and shake detection keep running |
+| ACCESS_NETWORK_STATE | Notice when the phone is back online, to send queued locations and SOS (connectivity_plus) |
 
 Not requested on purpose: ACCESS_BACKGROUND_LOCATION, SEND_SMS, USE_FULL_SCREEN_INTENT, SCHEDULE_EXACT_ALARM, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (the app opens the battery settings screen instead).
 
@@ -84,9 +85,7 @@ Assets:
 
 Content rating: answer the IARC questionnaire honestly. The app shares the user's location with other users, and users can see each other's names (circle members). No violence, gambling or user chat. Expect a low rating, but "shares location" will be listed.
 
-Target audience: TODO, your decision. The app is pitched at students.
-- If you allow 18+ only: say so in the listing and the policy, and add an age statement at sign-up. Simplest.
-- If under-18 users may sign up, Play's Families policy can apply: no precise location without a clear need (yours is the core feature, but expect review), an accurate privacy policy covering children, only Families-certified ad or analytics SDKs (none are used now), and a "Teacher Approved" style review is possible. Likely also India's DPDP Act rules on children's data (verifiable parental consent). Get advice before choosing this.
+Target audience: 18 and over only. In Play Console choose the 18+ age group, so the Families policy does not apply. Sign-up requires "I am 18 or older" (checked on the server, `server/src/modules/auth/auth.service.ts`), and the privacy policy states it.
 
 ## 5. Closed testing
 
