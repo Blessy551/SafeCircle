@@ -2,11 +2,11 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 async function register(name: string, email: string): Promise<string> {
@@ -24,7 +24,7 @@ async function register(name: string, email: string): Promise<string> {
 
 async function startTrip(token: string) {
   const circle = await request(app).post('/circles').set(auth(token)).send({ name: 'Family' });
-  const circleId = circle.body.circle._id as string;
+  const circleId = circle.body.circle.id as string;
   for (const [name, email, role] of [
     ['Mom', 'mom@example.com', 'watcher'],
     ['Bhai', 'bhai@example.com', 'responder'],
@@ -41,7 +41,7 @@ async function startTrip(token: string) {
     .post('/trips')
     .set(auth(token))
     .send({
-      circleId,
+      circleIds: [circleId],
       destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     });
@@ -83,7 +83,7 @@ describe('GET /trips/:id/share-links', () => {
   it('leaves out revoked links', async () => {
     const token = await register('Riya', 'riya@example.com');
     const { tripId, created } = await startTrip(token);
-    const revoked = created.find((l) => l.role === 'responder')!;
+    const revoked = created.find((l) => l.contactName === 'Bhai')!;
     await request(app).delete(`/trips/${tripId}/share-links/${revoked.contactId}`).set(auth(token));
     const res = await list(token, tripId);
     expect(res.body.shareLinks).toHaveLength(1);

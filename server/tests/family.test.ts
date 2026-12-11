@@ -35,53 +35,50 @@ async function waitFor(fn: () => Promise<boolean>, timeoutMs = 3000): Promise<vo
 
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
+/** Creates a circle as `owner` and lets each of `joiners` join it with the code. */
+async function circleWith(owner: string, name: string, ...joiners: string[]) {
+  const circle = (await request(app).post('/circles').set(auth(owner)).send({ name })).body.circle;
+  for (const t of joiners) {
+    expect((await request(app).post('/circles/join').set(auth(t)).send({ code: circle.code })).status).toBe(200);
+  }
+  return circle as { id: string; code: string };
+}
+
 describe('Family status and notifications', () => {
-  it('links people by circle email and by family code, and notifies all of them on trip start', async () => {
+  it('shows a trip only to the circles it was shared with, until an SOS shares it with all', async () => {
     const tag = newUuid().slice(0, 8);
     const riya = await register('Riya', `riya-${tag}@example.com`);
     const mom = await register('Mom', `mom-${tag}@example.com`);
     const bhai = await register('Bhai', `bhai-${tag}@example.com`);
     const stranger = await register('Stranger', `x-${tag}@example.com`);
 
-    // Mom is in Riya's circle by email.
-    const circle = await request(app).post('/circles').set(auth(riya)).send({ name: 'Family' });
-    const circleId = circle.body.circle._id as string;
-    await request(app).post(`/circles/${circleId}/contacts`).set(auth(riya)).send({
-      name: 'Mom',
-      relationship: 'Mother',
-      email: `mom-${tag}@example.com`,
-      phone: '+919800000001',
-      role: 'watcher',
-    });
-
-    // Bhai joins Riya's family group with the code.
-    const group = await request(app).post('/family/groups').set(auth(riya)).send({ name: 'Home' });
-    expect(group.status).toBe(201);
-    const join = await request(app).post('/family/groups/join').set(auth(bhai)).send({ code: group.body.group.code.toLowerCase() });
+    // Mom joins Riya's circle the trip is shared with; Bhai joins another of Riya's circles.
+    const { id: circleId } = await circleWith(riya, 'Family', mom);
+    const home = await circleWith(riya, 'Home');
+    const join = await request(app).post('/circles/join').set(auth(bhai)).send({ code: home.code.toLowerCase() });
     expect(join.status).toBe(200);
-    expect(join.body.group.members).toHaveLength(2);
-    expect((await request(app).post('/family/groups/join').set(auth(bhai)).send({ code: 'NOPE99' })).status).toBe(404);
+    expect(join.body.circle.members).toHaveLength(2);
+    expect((await request(app).post('/circles/join').set(auth(bhai)).send({ code: 'NOPE99' })).status).toBe(404);
 
     const trip = await request(app).post('/trips').set(auth(riya)).send({
-      circleId,
+      circleIds: [circleId],
       destination: { lat: 12.97, lng: 77.59, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     });
     expect(trip.status).toBe(201);
     const tripId = trip.body.trip._id as string;
 
-    // Email and SMS with the live link go to the circle contact.
+    // Email and SMS with the live link go to Mom, who is in the trip's circle.
     await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'trip_started' })) === 2);
     const alerts = await AlertModel.find({ tripId, reason: 'trip_started' });
     expect(alerts.map((a) => a.channel).sort()).toEqual(['email', 'sms']);
     expect(alerts[0].body).toContain('/t/');
 
-    // Both Mom (circle) and Bhai (family) get an in-app notice.
-    for (const t of [mom, bhai]) {
-      await waitFor(async () => (await request(app).get('/notifications').set(auth(t))).body.unread === 1);
-      const n = await request(app).get('/notifications').set(auth(t));
-      expect(n.body.notifications[0].text).toBe('Riya started a trip to Library.');
-    }
+    // Mom gets an in-app notice. Bhai is not in the trip's circle and hears nothing.
+    await waitFor(async () => (await request(app).get('/notifications').set(auth(mom))).body.unread === 1);
+    const n = await request(app).get('/notifications').set(auth(mom));
+    expect(n.body.notifications[0].text).toBe('Riya started a trip to Library.');
+    expect((await request(app).get('/notifications').set(auth(bhai))).body.unread).toBe(0);
     await request(app).post('/notifications/read').set(auth(mom));
     expect((await request(app).get('/notifications').set(auth(mom))).body.unread).toBe(0);
 
@@ -89,11 +86,19 @@ describe('Family status and notifications', () => {
     const momStatus = await request(app).get('/family/status').set(auth(mom));
     expect(momStatus.body.people).toHaveLength(1);
     expect(momStatus.body.people[0]).toMatchObject({ name: 'Riya', via: ['circle'], trip: { status: 'active', open: true } });
+    // Bhai still has Riya in his directory, with no trip: not its destination, not where she is.
     const bhaiStatus = await request(app).get('/family/status').set(auth(bhai));
-    expect(bhaiStatus.body.people[0]).toMatchObject({ name: 'Riya', via: ['family'] });
-    // Family groups are both ways; a circle is not.
+    expect(bhaiStatus.body.people[0]).toMatchObject({ name: 'Riya', via: ['circle'], trip: null });
+    const bhaiView = await request(app).get(`/family/people/${bhaiStatus.body.people[0].userId}/trip`).set(auth(bhai));
+    expect(bhaiView.body).toMatchObject({ trip: null, path: [] });
+    expect(JSON.stringify(bhaiView.body)).not.toContain('Library');
+    expect((await request(app).get('/family/activity').set(auth(bhai))).body.trips).toEqual([]);
+    expect(
+      (await request(app).post(`/family/people/${bhaiStatus.body.people[0].userId}/respond`).set(auth(bhai)).send({ action: 'on_my_way' })).status,
+    ).toBe(409);
+    // Circles go both ways, like a family.
     const riyaStatus = await request(app).get('/family/status').set(auth(riya));
-    expect(riyaStatus.body.people.map((p: { name: string }) => p.name)).toEqual(['Bhai']);
+    expect(riyaStatus.body.people.map((p: { name: string }) => p.name)).toEqual(['Bhai', 'Mom']);
 
     // Live map data for followers only.
     const riyaId = momStatus.body.people[0].userId as string;
@@ -103,14 +108,19 @@ describe('Family status and notifications', () => {
     expect((await request(app).get(`/family/people/${riyaId}/trip`).set(auth(stranger))).status).toBe(404);
     expect((await request(app).get('/family/status').set(auth(stranger))).body.people).toHaveLength(0);
 
-    // SOS reaches followers too, and is listed first.
+    // SOS reaches everyone in every one of her circles, Bhai included.
     await request(app).post(`/trips/${tripId}/sos`).set(auth(riya)).send({ sosId: newUuid() });
-    await waitFor(async () => (await request(app).get('/notifications').set(auth(mom))).body.unread === 1);
-    const sos = await request(app).get('/notifications').set(auth(mom));
-    expect(sos.body.notifications[0].text).toBe('Riya pressed SOS. Call them now.');
+    for (const t of [mom, bhai]) {
+      await waitFor(async () => (await request(app).get('/notifications').set(auth(t))).body.unread === 1);
+      const sos = await request(app).get('/notifications').set(auth(t));
+      expect(sos.body.notifications[0].text).toBe('Riya pressed SOS. Call them now.');
+    }
+    expect((await request(app).get('/family/status').set(auth(bhai))).body.people[0].trip).toMatchObject({ status: 'sos' });
+    // With no duress Riya sees it too: the trip now goes to both of her circles.
+    expect((await request(app).get(`/trips/${tripId}`).set(auth(riya))).body.trip.circleIds).toHaveLength(2);
 
-    // Leaving the group stops Bhai from following.
-    await request(app).delete(`/family/groups/${group.body.group.id}/members/me`).set(auth(bhai));
+    // Leaving the circle stops Bhai from following.
+    expect((await request(app).post(`/circles/${home.id}/leave`).set(auth(bhai))).status).toBe(204);
     expect((await request(app).get('/family/status').set(auth(bhai))).body.people).toHaveLength(0);
   });
 });
@@ -124,14 +134,11 @@ describe('SOS with no trip running', () => {
     expect(none.body.error.code).toBe('NO_CONTACTS');
 
     const riya = await register('Riya', `riya2-${tag}@example.com`);
-    const circle = await request(app).post('/circles').set(auth(riya)).send({ name: 'Family' });
-    await request(app).post(`/circles/${circle.body.circle._id}/contacts`).set(auth(riya)).send({
-      name: 'Mom',
-      relationship: 'Mother',
-      email: `mom2-${tag}@example.com`,
-      phone: '+919800000001',
-      role: 'watcher',
-    });
+    const mom = await register('Mom', `mom2-${tag}@example.com`);
+    // A circle with only Riya in it reaches nobody either.
+    await circleWith(riya, 'Empty');
+    expect((await request(app).post('/me/sos').set(auth(riya)).send({ sosId: newUuid() })).body.error.code).toBe('NO_CONTACTS');
+    await circleWith(riya, 'Family', mom);
 
     const sosId = newUuid();
     const body = { sosId, triggeredBy: 'quiet', location: { lat: 12.93, lng: 77.62 } };
@@ -157,20 +164,11 @@ describe('SOS response, family alerts and trip activity', () => {
     const mom = await register('Mom', `mom3-${tag}@example.com`);
     const bhai = await register('Bhai', `bhai3-${tag}@example.com`);
     const stranger = await register('Stranger', `x3-${tag}@example.com`);
-    const circle = await request(app).post('/circles').set(auth(riya)).send({ name: 'Family' });
-    const circleId = circle.body.circle._id as string;
-    await request(app).post(`/circles/${circleId}/contacts`).set(auth(riya)).send({
-      name: 'Mom',
-      relationship: 'Mother',
-      email: `mom3-${tag}@example.com`,
-      phone: '+919800000001',
-      role: 'watcher',
-    });
-    // Bhai is only in the family group, not a circle contact.
-    const group = await request(app).post('/family/groups').set(auth(riya)).send({ name: 'Home' });
-    await request(app).post('/family/groups/join').set(auth(bhai)).send({ code: group.body.group.code });
+    const { id: circleId } = await circleWith(riya, 'Family', mom);
+    // Bhai is only in another of Riya's circles, not the one the trip is shared with.
+    await circleWith(riya, 'Home', bhai);
     const trip = await request(app).post('/trips').set(auth(riya)).send({
-      circleId,
+      circleIds: [circleId],
       destination: { lat: 12.97, lng: 77.59, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     });
@@ -179,21 +177,21 @@ describe('SOS response, family alerts and trip activity', () => {
     return { tag, riya, mom, bhai, stranger, tripId, riyaId };
   }
 
-  it('sends SOS to family-group members by email and SMS, once, without doubling circle contacts', async () => {
+  it('sends SOS to members of her other circles with their own links, once per person', async () => {
     const { tag, riya, tripId } = await setup();
     await request(app)
       .post(`/trips/${tripId}/sos`)
       .set(auth(riya))
       .send({ sosId: newUuid(), triggeredBy: 'button', location: { lat: 12.9, lng: 77.6 } });
 
-    await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'sos', userId: { $ne: null } })) === 2);
-    const family = await AlertModel.find({ tripId, reason: 'sos', userId: { $ne: null } });
-    expect(family.map((a) => a.channel).sort()).toEqual(['email', 'sms']);
-    expect(family.find((a) => a.channel === 'email')?.to).toBe(`bhai3-${tag}@example.com`);
-    // Mom is a circle contact and keeps her own alert; she is not also sent a family one.
-    const mom = await AlertModel.find({ tripId, reason: 'sos', to: `mom3-${tag}@example.com` });
-    expect(mom).toHaveLength(1);
-    expect(mom[0].contactId).toBeTruthy();
+    // The SOS widens the trip to her Home circle too, so Bhai gets email and SMS with his own live link.
+    await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'sos' })) === 4);
+    const bhaiEmail = await AlertModel.findOne({ tripId, reason: 'sos', channel: 'email', to: `bhai3-${tag}@example.com` });
+    expect(bhaiEmail?.body).toContain('/t/');
+    expect(await AlertModel.countDocuments({ tripId, reason: 'sos', channel: 'sms', userId: bhaiEmail?.userId })).toBe(1);
+    // Mom is in the trip's circle and gets exactly one email, not one per circle.
+    expect(await AlertModel.countDocuments({ tripId, reason: 'sos', channel: 'email', to: `mom3-${tag}@example.com` })).toBe(1);
+    expect((await AlertModel.find({ tripId, reason: 'sos' })).map((a) => a.channel).sort()).toEqual(['email', 'email', 'sms', 'sms']);
   });
 
   it('shows the SOS position to followers before any tracked point exists', async () => {

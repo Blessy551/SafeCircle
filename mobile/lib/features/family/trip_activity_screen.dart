@@ -262,7 +262,7 @@ class _TripCard extends StatelessWidget {
                   children: [
                     Expanded(child: Text(name, style: t.titleLarge?.copyWith(color: fg))),
                     Text(
-                      via.map((v) => v == 'family' ? 'Family' : 'Circle').join(' and '),
+                      via.isEmpty ? '' : 'Circle',
                       style: TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w700),
                     ),
                   ],
@@ -284,7 +284,7 @@ class _TripCard extends StatelessWidget {
                     trip['silent'] == true
                         ? 'Do not call or text them. Open to see where they are'
                         : needsHelp
-                            ? 'Open to call them or tell the family you are helping'
+                            ? 'Open to call them or tell the others you are helping'
                             : 'Open to see the live map',
                     style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 14),
                   ),

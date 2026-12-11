@@ -6,7 +6,8 @@ export type TimerType =
   | 'checkin_buddy'
   | 'checkin_alert'
   | 'alert_repeat'
-  | 'trip_expire';
+  | 'trip_expire'
+  | 'trip_stale';
 
 export type TimerStatus = 'pending' | 'claimed' | 'done' | 'cancelled' | 'failed';
 
@@ -34,6 +35,7 @@ const timerSchema = new Schema<ITimer>(
         'checkin_alert',
         'alert_repeat',
         'trip_expire',
+        'trip_stale',
       ],
       required: true,
     },

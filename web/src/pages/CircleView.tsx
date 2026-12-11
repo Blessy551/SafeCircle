@@ -55,10 +55,34 @@ interface ShareViewData {
     ts: string;
   } | null;
   route: Array<{ lat: number; lng: number; ts: string }>;
-  acks: Array<{ contactId: string; contactName: string; at: string }>;
+  acks: Ack[];
   role: 'watcher' | 'responder';
   contactName: string;
+  /** Who this link is for; matches an ack's contactId when the response is the viewer's own. */
+  viewerId?: string;
   lastOpenedAt: string;
+}
+
+type AckKind = 'on_my_way' | 'checking' | 'reached';
+type Ack = { contactId: string; contactName: string; kind?: AckKind; at: string };
+
+/** "Meera is on the way", "Meera is checking on Ananya", "Meera has reached Ananya". */
+export function ackText(ack: Ack, travellerName: string): string {
+  switch (ack.kind) {
+    case 'checking':
+      return `${ack.contactName} is checking on ${travellerName}`;
+    case 'reached':
+      return `${ack.contactName} has reached ${travellerName}`;
+    default:
+      return `${ack.contactName} is on the way`;
+  }
+}
+
+/** The viewer's own response, said back to them. */
+function myAckText(kind: AckKind | undefined, travellerName: string): string {
+  if (kind === 'checking') return `You are checking on ${travellerName}`;
+  if (kind === 'reached') return `You have reached ${travellerName}`;
+  return 'You are on the way';
 }
 
 type ScreenState =
@@ -106,7 +130,6 @@ export function CircleView() {
   // True while a user-started load (PIN unlock or Try again) is in flight.
   const [requestPending, setRequestPending] = useState(false);
   const [ackSending, setAckSending] = useState(false);
-  const [ackConfirmed, setAckConfirmed] = useState(false);
   const [ackError, setAckError] = useState<string | null>(null);
   const [socketConnected, setSocketConnected] = useState(false);
   const [map, setMap] = useState<LeafletMap | null>(null);
@@ -170,9 +193,15 @@ export function CircleView() {
     });
     socketRef.current = socket;
 
+    // Live only once the server confirms the join; until then the 10 s polling keeps going.
     socket.on('connect', () => {
-      setSocketConnected(true);
-      socket.emit('join_trip', { shareToken: token, pin: submittedPin || undefined });
+      socket.emit(
+        'join_trip',
+        { shareToken: token, pin: submittedPin || undefined },
+        (res: { ok: boolean; code?: string } | undefined) => {
+          setSocketConnected(res?.ok === true);
+        },
+      );
     });
 
     socket.on('disconnect', () => {
@@ -229,15 +258,15 @@ export function CircleView() {
       },
     );
 
-    socket.on('ack', (ack: { contactName: string; at: string }) => {
+    socket.on('ack', (ack: Ack) => {
       setScreen((prev) => {
         if (prev.kind !== 'ready') return prev;
-        const exists = prev.data.acks.some((a) => a.contactName === ack.contactName);
+        // Older servers sent no id; fall back to the name so the list still updates.
+        const id = ack.contactId ?? ack.contactName;
+        const exists = prev.data.acks.some((a) => a.contactId === id);
         const nextAcks = exists
-          ? prev.data.acks.map((a) =>
-              a.contactName === ack.contactName ? { ...a, at: ack.at } : a,
-            )
-          : [{ contactId: ack.contactName, contactName: ack.contactName, at: ack.at }, ...prev.data.acks];
+          ? prev.data.acks.map((a) => (a.contactId === id ? { ...a, ...ack, contactId: id } : a))
+          : [{ ...ack, contactId: id }, ...prev.data.acks];
         return {
           kind: 'ready',
           data: { ...prev.data, acks: nextAcks },
@@ -252,7 +281,7 @@ export function CircleView() {
     };
   }, [screen.kind, token]);
 
-  // 10s polling fallback when socket is down
+  // 10s polling fallback until the socket has joined the trip
   useEffect(() => {
     if (screen.kind !== 'ready' || socketConnected) return;
     const id = setInterval(() => {
@@ -280,19 +309,21 @@ export function CircleView() {
     await runUserLoad(value);
   }
 
-  async function handleOnMyWay() {
+  async function sendResponse(kind: AckKind) {
     if (ackSending) return;
     setAckSending(true);
     setAckError(null);
     try {
       const headers: Record<string, string> = {};
       if (submittedPin) headers['x-share-pin'] = submittedPin;
-      const res = await fetch(`${API_BASE}/share/${encodeURIComponent(token)}/ack`, {
+      const path = kind === 'on_my_way' ? 'ack' : 'respond';
+      if (kind !== 'on_my_way') headers['content-type'] = 'application/json';
+      const res = await fetch(`${API_BASE}/share/${encodeURIComponent(token)}/${path}`, {
         method: 'POST',
         headers,
+        body: kind === 'on_my_way' ? undefined : JSON.stringify({ action: kind }),
       });
       if (res.ok) {
-        setAckConfirmed(true);
         await fetchShareView(submittedPin);
         return;
       }
@@ -308,6 +339,14 @@ export function CircleView() {
       setAckSending(false);
     }
   }
+
+  // My own response: matched by link recipient id; by name only for an older server.
+  const myAck =
+    screen.kind === 'ready'
+      ? screen.data.acks.find((a) =>
+          screen.data.viewerId ? a.contactId === screen.data.viewerId : a.contactName === screen.data.contactName,
+        )
+      : undefined;
 
   return (
     <div className="sc-page">
@@ -601,37 +640,59 @@ export function CircleView() {
               </p>
             </section>
 
-            {/* Watchers (parents) and responders can both say they are on the way. */}
+            {/* Watchers (parents) and responders can both say what they are doing. */}
             <section className="sc-card" aria-live="polite">
-              {ackConfirmed ||
-              screen.data.acks.some((a) => a.contactName === screen.data.contactName) ? (
+              {myAck && (
                 <p className="sc-done">
                   <CheckCircle2 size={22} aria-hidden="true" />
-                  On the way
+                  {myAckText(myAck.kind, screen.data.trip.userName)}
                 </p>
-              ) : (
-                <>
+              )}
+              {myAck?.kind !== 'reached' && (
+                <div style={{ display: 'grid', gap: 8, marginTop: myAck ? 12 : 0 }}>
+                  {!myAck && (
+                    <button
+                      type="button"
+                      className="sc-btn sc-btn--safe"
+                      style={{ width: '100%' }}
+                      onClick={() => void sendResponse('on_my_way')}
+                      disabled={ackSending}
+                      aria-busy={ackSending}
+                    >
+                      {ackSending ? (
+                        <span className="sc-spinner" aria-hidden="true" />
+                      ) : (
+                        <Navigation size={20} aria-hidden="true" />
+                      )}
+                      {ackSending ? 'Sending...' : 'I am on my way'}
+                    </button>
+                  )}
+                  {myAck?.kind !== 'checking' && (
+                    <button
+                      type="button"
+                      className="sc-btn sc-btn--secondary"
+                      style={{ width: '100%' }}
+                      onClick={() => void sendResponse('checking')}
+                      disabled={ackSending}
+                    >
+                      I am checking on them
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="sc-btn sc-btn--safe"
+                    className="sc-btn sc-btn--secondary"
                     style={{ width: '100%' }}
-                    onClick={() => void handleOnMyWay()}
+                    onClick={() => void sendResponse('reached')}
                     disabled={ackSending}
-                    aria-busy={ackSending}
                   >
-                    {ackSending ? (
-                      <span className="sc-spinner" aria-hidden="true" />
-                    ) : (
-                      <Navigation size={20} aria-hidden="true" />
-                    )}
-                    {ackSending ? 'Sending...' : 'I am on my way'}
+                    I reached them
                   </button>
-                  {ackError && (
-                    <p className="sc-error" role="alert">
-                      {ackError}
-                    </p>
-                  )}
-                </>
+                </div>
+              )}
+              {ackError && (
+                <p className="sc-error" role="alert">
+                  {ackError}
+                </p>
               )}
             </section>
 
@@ -643,7 +704,7 @@ export function CircleView() {
                 <ul style={{ margin: 0, paddingLeft: 20 }}>
                   {screen.data.acks.map((ack) => (
                     <li key={ack.contactId}>
-                      {ack.contactName} is on the way ({formatRelativeTime(ack.at)})
+                      {ackText(ack, screen.data.trip.userName)} ({formatRelativeTime(ack.at)})
                     </li>
                   ))}
                 </ul>

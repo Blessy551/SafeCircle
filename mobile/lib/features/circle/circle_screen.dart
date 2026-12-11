@@ -2,327 +2,357 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/circle_widgets.dart';
 import '../../core/widgets/empty_state.dart';
-import '../../core/widgets/pin_gate_dialog.dart';
-import 'contact_form.dart';
-import 'shared_circles_panel.dart';
+import 'circle_dialogs.dart';
+import 'circle_parts.dart';
 
-class CircleScreen extends ConsumerStatefulWidget {
+/// Circles | Contacts. Everyone in a circle sees the trips shared with it.
+class CircleScreen extends StatelessWidget {
   const CircleScreen({super.key});
 
   @override
-  ConsumerState<CircleScreen> createState() => _CircleScreenState();
-}
-
-class _CircleScreenState extends ConsumerState<CircleScreen> {
-  bool _loading = true;
-  String? _error;
-  List<Map<String, dynamic>> _circles = [];
-  String? _selectedCircleId;
-  List<Map<String, dynamic>> _contacts = [];
-  Map<String, dynamic>? _editing;
-  String? _removingId;
-
-  /// Bumped after each add so the inline form starts empty again.
-  int _formGeneration = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadCircles();
-  }
-
-  Future<void> _loadCircles() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final res = await ref.read(apiClientProvider).request('GET', '/circles');
-      final list = List<Map<String, dynamic>>.from(res['circles'] as List);
-      if (!mounted) return;
-      setState(() {
-        _circles = list;
-        if (list.isNotEmpty) _selectedCircleId ??= list.first['_id'] as String;
-      });
-      if (_selectedCircleId != null) await _loadContacts(_selectedCircleId!);
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _loadContacts(String circleId) async {
-    try {
-      final res = await ref.read(apiClientProvider).request('GET', '/circles/$circleId/contacts');
-      if (mounted) setState(() => _contacts = List<Map<String, dynamic>>.from(res['contacts'] as List));
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
-    }
-  }
-
-  Future<void> _createCircleDialog() async {
-    final ctrl = TextEditingController();
-    final created = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New circle'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Circle name'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Create')),
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          const PageWidth(
+            maxWidth: 1100,
+            child: TabBar(
+              labelStyle: TextStyle(fontFamily: 'Nunito', fontWeight: FontWeight.w800, fontSize: 16),
+              labelColor: AppTokens.navy,
+              unselectedLabelColor: AppTokens.inkMuted,
+              indicatorColor: AppTokens.accent,
+              tabs: [Tab(text: 'Circles'), Tab(text: 'Contacts')],
+            ),
+          ),
+          const Expanded(child: TabBarView(children: [CirclesTab(), ContactsTab()])),
         ],
       ),
     );
-    ctrl.dispose();
-    if (created == null || created.isEmpty) return;
-    try {
-      final res = await ref.read(apiClientProvider).request('POST', '/circles', body: {'name': created});
-      _selectedCircleId = (res['circle'] as Map<String, dynamic>)['_id'] as String;
-      await _loadCircles();
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
-    }
   }
+}
 
-  Future<List<Map<String, dynamic>>> _searchAccounts(String name) async {
-    final res = await ref.read(apiClientProvider).request('GET', '/contacts/search?name=${Uri.encodeQueryComponent(name)}');
-    return List<Map<String, dynamic>>.from(res['accounts'] as List);
-  }
+Widget _page(BuildContext context, List<Widget> children) {
+  return ListView(
+    padding: EdgeInsets.fromLTRB(16, 16, 16, context.isMobile ? 24 : 120),
+    children: [
+      PageWidth(
+        maxWidth: 1100,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      ),
+    ],
+  );
+}
 
-  /// Throws on failure so the inline form can show the server's message.
-  Future<void> _saveContact(Map<String, dynamic> body) async {
-    final api = ref.read(apiClientProvider);
-    final editing = _editing;
-    if (editing == null) {
-      await api.request('POST', '/circles/$_selectedCircleId/contacts', body: body);
-    } else {
-      await api.request('PUT', '/contacts/${editing['_id']}', body: body);
-    }
-    await _loadContacts(_selectedCircleId!);
-    if (!mounted) return;
-    setState(() {
-      _editing = null;
-      _formGeneration++;
-    });
-    _toast(editing == null ? 'Added to your circle.' : 'Changes saved.');
-  }
+class _CircleActions extends ConsumerWidget {
+  const _CircleActions();
 
-  /// Removing someone needs the safe PIN, so a person holding the phone cannot quietly cut
-  /// the circle down.
-  Future<void> _removeContact(Map<String, dynamic> contact) async {
-    final gate = await showPinGateDialog(
-      context,
-      title: 'Remove ${contact['name']}?',
-      message: 'Enter your safe PIN to remove ${contact['name']} from your circle.',
-      confirmLabel: 'Remove',
-      backLabel: 'Keep',
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.center,
+      children: [
+        ElevatedButton.icon(
+          onPressed: () async {
+            final created = await showNewCircleDialog(context, ref);
+            if (created != null && context.mounted) context.push('/circle/${created['id']}');
+          },
+          icon: const Icon(LucideIcons.plus),
+          label: const Text('New circle'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => joinWithCode(context, ref),
+          icon: const Icon(LucideIcons.keyRound),
+          label: const Text('Join with code'),
+        ),
+      ],
     );
-    if (gate == null || !mounted) return;
-    setState(() => _removingId = contact['_id'] as String);
+  }
+}
+
+class CirclesTab extends ConsumerWidget {
+  const CirclesTab({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hidden = ref.watch(duressHiddenProvider);
+    final circles = ref.watch(circlesProvider).whenData(
+          (list) => list.where((c) => !hidden.contains('circle:${c['id']}')).toList(),
+        );
+    return RefreshIndicator(
+      onRefresh: () async => refreshCircles(ref),
+      child: _page(context, [
+        const _InvitesSection(),
+        const Align(alignment: Alignment.centerLeft, child: _CircleActions()),
+        const SizedBox(height: 16),
+        AsyncListSection(
+          value: circles,
+          onRetry: () => ref.invalidate(circlesProvider),
+          errorText: 'Could not load your circles.',
+          empty: const EmptyState(
+            title: 'No circles yet',
+            body: 'Make a circle for the people who should follow your trips, or join one with a code.',
+          ),
+          builder: (items) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final c in items) Padding(padding: const EdgeInsets.only(bottom: 12), child: _CircleCard(circle: c)),
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _InvitesSection extends ConsumerStatefulWidget {
+  const _InvitesSection();
+
+  @override
+  ConsumerState<_InvitesSection> createState() => _InvitesSectionState();
+}
+
+class _InvitesSectionState extends ConsumerState<_InvitesSection> {
+  String? _busyId;
+  String? _error;
+
+  Future<void> _answer(Map<String, dynamic> invite, bool accept) async {
+    setState(() {
+      _busyId = invite['id'] as String;
+      _error = null;
+    });
     try {
-      await ref.read(apiClientProvider).request('DELETE', '/contacts/${contact['_id']}', body: {'pin': gate.pin});
-      if (_editing?['_id'] == contact['_id']) _editing = null;
-      if (gate.duress) {
-        // The server keeps the contact for a duress PIN. Hide them here so the screen
-        // looks the same as a real removal.
-        setState(() => _contacts = _contacts.where((c) => c['_id'] != contact['_id']).toList());
-      } else {
-        await _loadContacts(_selectedCircleId!);
+      await ref.read(apiClientProvider).request('POST', '/circles/invites/${invite['id']}/${accept ? 'accept' : 'decline'}');
+      if (accept && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('You joined ${invite['circleName']}.')));
       }
-      _toast('${contact['name']} removed from your circle.');
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
-      if (mounted) setState(() => _removingId = null);
+      // The invite may have been withdrawn meanwhile, so show the current list either way.
+      refreshCircles(ref);
+      if (mounted) setState(() => _busyId = null);
     }
-  }
-
-  void _toast(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final highContrast = ref.watch(highContrastProvider);
-    final mobile = context.isMobile;
-
-    if (_loading) return const Center(child: CircularProgressIndicator());
-
-    final peopleCard = Container(
-      padding: const EdgeInsets.all(20),
-      decoration: AppTheme.cardDecoration(highContrast: highContrast),
+    final invites = ref.watch(circleInvitesProvider);
+    final list = invites.valueOrNull ?? const [];
+    if (invites.hasError) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: ErrorNotice(text: 'Could not load your invites. ${invites.error}', onRetry: () => ref.invalidate(circleInvitesProvider)),
+      );
+    }
+    if (list.isEmpty && _error == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          if (_error != null) ...[ErrorNotice(text: _error!), const SizedBox(height: 8)],
+          for (final invite in list)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(16),
+              decoration: AppTheme.cardDecoration(color: AppTokens.mint),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('${invite['inviterName']} invited you to ${invite['circleName']}', style: t.titleMedium?.copyWith(fontSize: 16)),
+                  ElevatedButton(
+                    onPressed: _busyId == null ? () => _answer(invite, true) : null,
+                    child: _busyId == invite['id']
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Text('Accept'),
+                  ),
+                  OutlinedButton(onPressed: _busyId == null ? () => _answer(invite, false) : null, child: const Text('Decline')),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CircleCard extends ConsumerWidget {
+  final Map<String, dynamic> circle;
+
+  const _CircleCard({required this.circle});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context).textTheme;
+    final hidden = ref.watch(duressHiddenProvider);
+    final members = [
+      for (final m in (circle['members'] as List).cast<Map<String, dynamic>>())
+        if (!hidden.contains('member:${circle['id']}:${m['userId']}')) m,
+    ];
+    final code = circle['code'] as String? ?? '';
+    final name = circle['name'] as String;
+    return Material(
+      color: AppTokens.surface,
+      borderRadius: BorderRadius.circular(AppTokens.cardRadius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppTokens.cardRadius),
+        onTap: () => context.push('/circle/${circle['id']}'),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: AppTheme.cardDecoration(highContrast: ref.watch(highContrastProvider)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('People in this circle', style: t.titleLarge),
-              WatchingBadge(count: _contacts.length),
+              Row(
+                children: [
+                  Expanded(child: Text(name, style: t.titleLarge)),
+                  if (circle['isOwner'] == true) const Tag('Owner'),
+                  const SizedBox(width: 4),
+                  const Icon(LucideIcons.chevronRight, color: AppTokens.inkMuted),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  AvatarStack(names: [for (final m in members) m['name'] as String]),
+                  const SizedBox(width: 10),
+                  Text(memberCountText(members.length), style: t.bodyMedium),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('Code ', style: t.bodyMedium),
+                  SelectableText(code, style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 2, fontSize: 18, color: AppTokens.navy)),
+                  TextButton.icon(
+                    onPressed: () => copyCode(context, code),
+                    icon: const Icon(LucideIcons.copy, size: 18),
+                    label: Text('Copy', semanticsLabel: 'Copy code for $name'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => shareCode(context, name, code),
+                    icon: const Icon(LucideIcons.share2, size: 18),
+                    label: Text('Share', semanticsLabel: 'Share code for $name'),
+                  ),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: 14),
-          if (_circles.length > 1) ...[
-            DropdownButtonFormField<String>(
-              value: _selectedCircleId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Selected circle'),
-              items: [
-                for (final c in _circles)
-                  DropdownMenuItem<String>(value: c['_id'] as String, child: Text(c['name'] as String)),
-              ],
-              onChanged: (id) {
-                if (id == null) return;
-                setState(() {
-                  _selectedCircleId = id;
-                  _editing = null;
-                });
-                _loadContacts(id);
-              },
-            ),
-            const SizedBox(height: 14),
-          ],
-          if (_contacts.isEmpty)
-            Text('No one in this circle yet. Add someone below.', style: t.bodyMedium)
-          else ...[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final c in _contacts)
-                  ContactPill(
-                    contact: c,
-                    selected: _editing?['_id'] == c['_id'],
-                    onEdit: () => setState(() => _editing = c),
-                    onRemove: _removingId == null ? () => _removeContact(c) : null,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text('Tap a person to edit their details.', style: t.bodyMedium?.copyWith(fontSize: 14)),
-          ],
-        ],
+        ),
       ),
     );
+  }
+}
 
-    final formCard = Container(
-      padding: const EdgeInsets.all(20),
-      decoration: AppTheme.cardDecoration(highContrast: highContrast),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(_editing == null ? 'Add someone to your circle' : 'Edit ${_editing!['name']}', style: t.titleLarge),
-          const SizedBox(height: 14),
-          ContactForm(
-            key: ValueKey(_editing?['_id'] ?? 'new-$_formGeneration'),
-            existing: _editing,
-            onSubmit: _saveContact,
-            onSearch: _searchAccounts,
-            onCancel: _editing == null ? null : () => setState(() => _editing = null),
-          ),
-        ],
-      ),
-    );
+/// Everyone you share at least one circle with, each once.
+class ContactsTab extends ConsumerStatefulWidget {
+  const ContactsTab({super.key});
 
+  @override
+  ConsumerState<ContactsTab> createState() => _ContactsTabState();
+}
+
+class _ContactsTabState extends ConsumerState<ContactsTab> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final contacts = ref.watch(contactsDirectoryProvider);
+    final q = _query.trim().toLowerCase();
     return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(circleInvitesProvider);
-        ref.invalidate(sharedCirclesProvider);
-        await _loadCircles();
-      },
-      child: ListView(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, mobile ? 24 : 120),
-        children: [
-          PageWidth(
-            maxWidth: 1100,
-            child: Column(
+      onRefresh: () async => ref.invalidate(contactsDirectoryProvider),
+      child: _page(context, [
+        AsyncListSection(
+          value: contacts,
+          onRetry: () => ref.invalidate(contactsDirectoryProvider),
+          errorText: 'Could not load your contacts.',
+          empty: const EmptyState(
+            title: 'No contacts yet',
+            body: 'People appear here when you share a circle with them.',
+            action: _CircleActions(),
+          ),
+          builder: (items) {
+            final shown = q.isEmpty ? items : items.where((c) => (c['name'] as String).toLowerCase().contains(q)).toList();
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_error != null) ...[
-                  Semantics(
-                    liveRegion: true,
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: AppTheme.cardDecoration(color: AppTokens.accentSoft),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(_error!, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          if (_circles.isEmpty) ...[
-                            const SizedBox(height: 10),
-                            OutlinedButton.icon(
-                              onPressed: _loadCircles,
-                              icon: const Icon(LucideIcons.rotateCcw),
-                              label: const Text('Retry'),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                const SharedCirclesPanel(),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                TextField(
+                  decoration: const InputDecoration(labelText: 'Search by name', prefixIcon: Icon(LucideIcons.search)),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+                const SizedBox(height: 12),
+                if (shown.isEmpty) Text('Nobody called "$_query".', style: t.bodyMedium),
+                for (final c in shown) _ContactRow(contact: c),
+              ],
+            );
+          },
+        ),
+      ]),
+    );
+  }
+}
+
+class _ContactRow extends StatelessWidget {
+  final Map<String, dynamic> contact;
+
+  const _ContactRow({required this.contact});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final name = contact['name'] as String;
+    final phone = (contact['phone'] as String? ?? '').trim();
+    final circles = (contact['circles'] as List).cast<Map<String, dynamic>>();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      color: AppTokens.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      elevation: 0,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => context.push('/family/person/${contact['userId']}'),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              InitialAvatar(name: name, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: _createCircleDialog,
-                      icon: const Icon(LucideIcons.plus),
-                      label: const Text('Create circle'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/family'),
-                      icon: const Icon(LucideIcons.house),
-                      label: const Text('Family groups'),
-                    ),
+                    Text(name, style: t.titleMedium?.copyWith(fontSize: 17)),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, runSpacing: 6, children: [for (final c in circles) Tag(c['name'] as String)]),
                   ],
                 ),
-                const SizedBox(height: 16),
-                if (_circles.isEmpty)
-                  EmptyState(
-                    title: 'No circles yet',
-                    body: 'Create a circle and add someone you trust.',
-                    action: ElevatedButton.icon(
-                      onPressed: _createCircleDialog,
-                      icon: const Icon(LucideIcons.plus),
-                      label: const Text('Create circle'),
-                    ),
-                  )
-                else if (mobile) ...[
-                  peopleCard,
-                  const SizedBox(height: 16),
-                  formCard,
-                ] else
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: peopleCard),
-                      const SizedBox(width: 16),
-                      Expanded(child: formCard),
-                    ],
-                  ),
-              ],
-            ),
+              ),
+              if (phone.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
+                  icon: const Icon(LucideIcons.phone, size: 18),
+                  label: Text('Call', semanticsLabel: 'Call $name'),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

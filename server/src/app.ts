@@ -10,17 +10,18 @@ import { corsOptions } from './lib/cors.js';
 import { errorHandler } from './lib/errors.js';
 import { newUuid } from './lib/ids.js';
 import { logger } from './lib/logger.js';
+import { isSafetyRoute, limiterKey } from './lib/rateLimitRules.js';
 import { authRouter, meRouter } from './modules/auth/auth.routes.js';
 import { checkinsRouter } from './modules/checkins/checkins.routes.js';
 import { circlesRouter } from './modules/circles/circles.routes.js';
-import { circleContactsRouter, contactsRouter } from './modules/contacts/contacts.routes.js';
+import { contactsRouter } from './modules/contacts/contacts.routes.js';
 import { demoRouter } from './modules/demo/demo.routes.js';
 import { familyRouter, notificationsRouter } from './modules/family/family.routes.js';
 import { locationsRouter } from './modules/locations/locations.routes.js';
 import { placesRouter } from './modules/places/places.routes.js';
 import { routesRouter } from './modules/routes/routes.routes.js';
 import { sharePublicRouter, tripShareLinksRouter } from './modules/share/share.routes.js';
-import { emergencySosRouter, sosRouter } from './modules/sos/sos.routes.js';
+import { emergencySosRouter, sosRecipientsRouter, sosRouter } from './modules/sos/sos.routes.js';
 import { tripsRouter } from './modules/trips/trips.routes.js';
 
 export function createApp(): express.Express {
@@ -62,6 +63,8 @@ export function createApp(): express.Express {
         limit: 100,
         standardHeaders: 'draft-7',
         legacyHeaders: false,
+        skip: isSafetyRoute,
+        keyGenerator: limiterKey,
         message: {
           error: {
             code: 'RATE_LIMITED',
@@ -75,8 +78,15 @@ export function createApp(): express.Express {
   app.get('/health', async (_req, res) => {
     let mongoStatus = 'disconnected';
     if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
-      await mongoose.connection.db.command({ ping: 1 });
-      mongoStatus = 'ok';
+      try {
+        await mongoose.connection.db.command({ ping: 1 });
+        mongoStatus = 'ok';
+      } catch (err) {
+        // A failed ping must answer, not hang or crash: the deploy check reads this.
+        logger.warn({ err }, 'Health check: Mongo ping failed');
+        res.status(503).json({ status: 'error', mongo: 'error', ts: new Date().toISOString() });
+        return;
+      }
     }
     res.json({
       status: 'ok',
@@ -97,9 +107,12 @@ export function createApp(): express.Express {
           error: { code: 'RATE_LIMITED', message: 'Too many attempts. Please wait 15 minutes and try again.' },
         },
       });
-    app.use(['/auth/login', '/auth/register'], strict(20));
+    // Per IP, and campus Wi-Fi puts many students behind one public IP, so this is looser than
+    // a per-person limit would be while still slowing password guessing.
+    app.use(['/auth/login', '/auth/register'], strict(50));
     app.use(['/auth/verify-email', '/auth/resend-code'], strict(30));
-    app.use('/family/groups/join', strict(10));
+    // Join codes join at once, so guessing them must stay slow.
+    app.use('/circles/join', strict(10));
     // Name search is a directory lookup, so cap how fast anyone can sweep it.
     app.use('/contacts/search', rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, message: { error: { code: 'RATE_LIMITED', message: 'Too many searches. Wait a minute and try again.' } } }));
     app.use('/demo/login', strict(60));
@@ -107,11 +120,11 @@ export function createApp(): express.Express {
 
   app.use('/auth', authRouter);
   app.use('/me/sos', emergencySosRouter);
+  app.use('/me/sos-recipients', sosRecipientsRouter);
   app.use('/me', meRouter);
   app.use('/me/routes', routesRouter);
   app.use('/places', placesRouter);
   app.use('/circles', circlesRouter);
-  app.use('/circles/:id/contacts', circleContactsRouter);
   app.use('/contacts', contactsRouter);
   app.use('/trips', tripsRouter);
   app.use('/trips/:id/locations', locationsRouter);

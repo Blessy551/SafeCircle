@@ -22,6 +22,8 @@ export type ShownStatus = TripStatus | 'hidden';
 export interface TripDuress {
   at: Date;
   shownStatus: ShownStatus;
+  /** The circles the traveller saw before an SOS widened the trip to all of them. */
+  shownCircleIds?: Types.ObjectId[] | null;
 }
 
 export const TRAVEL_MODES = ['walk', 'two_wheeler', 'car', 'bus'] as const;
@@ -29,9 +31,10 @@ export type TravelMode = (typeof TRAVEL_MODES)[number];
 
 export interface ITrip extends Document {
   userId: Types.ObjectId;
-  /** Null when only family members follow the trip. */
-  circleId: Types.ObjectId | null;
-  buddyContactId?: Types.ObjectId | null;
+  /** The circles this trip is shared with. An SOS widens it to every circle of the traveller. */
+  circleIds: Types.ObjectId[];
+  /** A member of one of the trip's circles, nudged first when a check-in is missed. */
+  buddyUserId?: Types.ObjectId | null;
   origin?: { lat: number; lng: number } | null;
   destination: {
     lat: number;
@@ -52,6 +55,10 @@ export interface ITrip extends Document {
   /** Set when the trip was opened by an SOS pressed with no trip running. */
   emergencySosId?: string | null;
   duress?: TripDuress | null;
+  /** Newest location, check-in or status change: a trip quiet for 24 h is stale. */
+  lastActivityAt: Date;
+  /** When the one "SOS still open" reminder went out. */
+  sosReminderAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -79,8 +86,8 @@ export const SHOWN_OPEN = {
 const tripSchema = new Schema<ITrip>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    circleId: { type: Schema.Types.ObjectId, ref: 'Circle', default: null },
-    buddyContactId: { type: Schema.Types.ObjectId, ref: 'Contact', default: null },
+    circleIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Circle' }], default: [], index: true },
+    buddyUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     origin: {
       type: {
         lat: { type: Number, required: true },
@@ -109,10 +116,13 @@ const tripSchema = new Schema<ITrip>(
     endedReason: { type: String, default: null },
     checkinWindowMs: { type: Number, default: null },
     emergencySosId: { type: String, default: undefined },
+    lastActivityAt: { type: Date, default: () => new Date() },
+    sosReminderAt: { type: Date, default: null },
     duress: {
       type: {
         at: { type: Date, required: true },
         shownStatus: { type: String, required: true },
+        shownCircleIds: { type: [Schema.Types.ObjectId], default: undefined },
       },
       default: undefined,
       _id: false,
@@ -126,8 +136,11 @@ const tripSchema = new Schema<ITrip>(
       transform: (_doc, ret: Record<string, unknown>) => {
         const duress = ret.duress as TripDuress | null | undefined;
         delete ret.duress;
+        // Server bookkeeping; under duress even its name would hint at an SOS.
+        delete ret.sosReminderAt;
         if (duress) {
           ret.status = duress.shownStatus;
+          if (duress.shownCircleIds) ret.circleIds = duress.shownCircleIds;
           ret.updatedAt = duress.at;
           if (!isOpen(duress.shownStatus)) {
             ret.endedAt = duress.at;

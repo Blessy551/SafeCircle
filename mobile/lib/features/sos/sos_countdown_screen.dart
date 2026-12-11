@@ -1,7 +1,7 @@
 import 'dart:async';
+import '../../core/navigation/go_home.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
@@ -95,7 +95,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     if (_sending || _sent || _pinDialogOpen) return;
     if (!_hasSafePin) {
       _timer?.cancel();
-      if (mounted) context.pop();
+      if (mounted) goHome(context);
       return;
     }
 
@@ -152,13 +152,20 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     final s = ref.watch(stringsProvider);
 
     // Back does nothing while the countdown runs or the SOS is going out.
+    // Once sent or cancelled, Back goes Home (there may be nothing to pop after context.go).
+    final done = _sent || _cancelled;
     return PopScope(
-      canPop: _sent || _cancelled,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _blockBack();
+        if (didPop) return;
+        if (done) {
+          goHome(context);
+        } else {
+          _blockBack();
+        }
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('SOS')),
+        appBar: AppBar(title: const Text('SOS'), leading: done ? const BackHomeButton() : null),
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -177,13 +184,13 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
                       ),
                       const SizedBox(height: 16),
                       ElevatedButton(
-                        onPressed: () => context.pop(),
+                        onPressed: () => goHome(context),
                         child: const Text('Done'),
                       ),
                     ],
                   )
                 : _sent
-                    ? _SosResultView(result: _result!, onBack: () => context.pop())
+                    ? _SosResultView(result: _result!, onBack: () => goHome(context))
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.stretch,

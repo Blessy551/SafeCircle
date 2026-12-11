@@ -1,5 +1,10 @@
 import mongoose, { type Document, Schema, type Types } from 'mongoose';
 
+/**
+ * Legacy hand-typed contacts. Nothing creates them any more: scripts/migrate-circles.mjs turns them
+ * into circle members, invites or email-only people. Kept so share links made before the
+ * migration still show the right name until they expire.
+ */
 export type ContactRole = 'watcher' | 'responder';
 
 export interface IContact extends Document {

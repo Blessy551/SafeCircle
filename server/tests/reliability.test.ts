@@ -16,11 +16,11 @@ import { SosEventModel } from '../src/modules/sos/sosEvents.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
 import { TimerModel } from '../src/timers/timers.model.js';
 import { processDueTimers, registerTimerHandler } from '../src/timers/worker.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 
 async function waitFor(fn: () => Promise<boolean>, timeoutMs = 2000): Promise<void> {
   const start = Date.now();
@@ -52,7 +52,7 @@ async function startTripFixture(opts: { pin?: string } = {}) {
     .post('/circles')
     .set('Authorization', `Bearer ${token}`)
     .send({ name: 'Circle' });
-  const circleId = circleRes.body.circle._id as string;
+  const circleId = circleRes.body.circle.id as string;
 
   for (const [name, role, n] of [
     ['Buddy', 'responder', 11],
@@ -74,7 +74,7 @@ async function startTripFixture(opts: { pin?: string } = {}) {
     .post('/trips')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      circleId,
+      circleIds: [circleId],
       origin: { lat: 12.95, lng: 77.58 },
       destination: { lat: 12.97, lng: 77.6, label: 'Campus' },
       expectedArrival: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
@@ -359,7 +359,7 @@ describe('Reliability fixes', () => {
         .post('/trips')
         .set('Authorization', `Bearer ${token}`)
         .send({
-          circleId,
+          circleIds: [circleId],
           destination: { lat: 12.97, lng: 77.6, label: 'Campus' },
           expectedArrival: new Date(Date.now() + offsetMs).toISOString(),
         });

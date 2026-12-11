@@ -1,13 +1,21 @@
 import {
-  notifyContactRemoved,
   notifyCircleChange,
   notifyCircleInvite,
   notifyContactResponse,
   notifyFamilyOfResponse,
   notifyFollowers,
+  notifyMemberRemoved,
+  notifySosStillOpen,
 } from '../modules/family/family.service.js';
 import { sendNewestPosition } from '../modules/locations/locations.service.js';
+import { revokeLostAccess } from '../modules/trips/followers.service.js';
+import { disconnectShareLinks } from '../realtime/socket.js';
 import { eventBus } from './eventBus.js';
+
+/** Someone lost access to a circle: their links on open trips stop working, live sockets too. */
+async function revoke(change: { userIds?: string[]; emailOnlyIds?: string[] }): Promise<void> {
+  disconnectShareLinks(await revokeLostAccess(change));
+}
 
 /** Turns trip and circle events into in-app notices for everyone who follows the traveller. */
 export function registerFamilyAgent(): void {
@@ -25,5 +33,10 @@ export function registerFamilyAgent(): void {
   eventBus.on('circle.invited', (p) => notifyCircleInvite(p.circleId, p.inviteeId, p.inviterId));
   eventBus.on('circle.joined', (p) => notifyCircleChange(p.circleId, p.userId, 'joined'));
   eventBus.on('circle.left', (p) => notifyCircleChange(p.circleId, p.userId, 'left'));
-  eventBus.on('contact.removed', (p) => notifyContactRemoved(p.ownerId, p.contactName));
+  eventBus.on('circle.member_removed', (p) => notifyMemberRemoved(p.circleId, p.userId));
+  eventBus.on('circle.member_removed', (p) => revoke({ userIds: [p.userId] }));
+  eventBus.on('circle.left', (p) => revoke({ userIds: [p.userId] }));
+  eventBus.on('circle.email_only_removed', (p) => revoke({ emailOnlyIds: [p.entryId] }));
+  eventBus.on('circle.deleted', (p) => revoke({ userIds: p.memberIds, emailOnlyIds: p.emailOnlyIds }));
+  eventBus.on('sos.still_open', (p) => notifySosStillOpen(p.tripId));
 }

@@ -42,3 +42,25 @@ export async function recentRoute(trip: TripRef): Promise<ILocationPoint[]> {
     .limit(ROUTE_POINTS);
   return points.reverse();
 }
+
+export interface KnownLocation {
+  lat: number;
+  lng: number;
+  ts: Date;
+}
+
+/**
+ * Where the person was last seen: the newest tracked point, or the position sent with an SOS if
+ * that is newer (or if tracking has not produced a point yet). Without this, a viewer of an SOS
+ * saw "waiting for the first location" even though the SOS itself carried coordinates.
+ */
+export async function lastKnownLocation(trip: TripRef): Promise<KnownLocation | null> {
+  const [point, sos] = await Promise.all([
+    newestPoint(trip),
+    SosEventModel.findOne({ tripId: trip._id, location: { $ne: null } }).sort({ ts: -1 }),
+  ]);
+  const fromPoint = point ? { lat: point.lat, lng: point.lng, ts: point.ts } : null;
+  const fromSos = sos?.location ? { lat: sos.location.lat, lng: sos.location.lng, ts: sos.ts } : null;
+  if (fromPoint && fromSos) return fromSos.ts > fromPoint.ts ? fromSos : fromPoint;
+  return fromPoint ?? fromSos;
+}

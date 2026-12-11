@@ -1,11 +1,8 @@
-import bcrypt from 'bcrypt';
 import mongoose from 'mongoose';
 import { eventBus } from '../../agents/eventBus.js';
 import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import { isDemoEmail } from '../../lib/demo.js';
-import { randomToken, sha256 } from '../../lib/ids.js';
-import { encryptToken } from '../../lib/tokenCrypto.js';
 import { emitToOwner, emitToTrip, emitToWatchers } from '../../realtime/socket.js';
 import { scheduleTimer } from '../../timers/timerService.js';
 import { TimerModel } from '../../timers/timers.model.js';
@@ -14,13 +11,12 @@ import { UserModel } from '../auth/auth.model.js';
 import { CheckinModel } from '../checkins/checkins.model.js';
 import { RiskEventModel } from '../checkins/riskEvents.model.js';
 import { CircleModel } from '../circles/circles.model.js';
-import { ContactModel, type IContact } from '../contacts/contacts.model.js';
-import { followersOf } from '../family/family.service.js';
 import { LocationModel } from '../locations/locations.model.js';
 import { isUnusualHourForRoute, UNUSUAL_HOUR_CHECKIN_MS } from '../routes/routes.service.js';
 import { ResponderAckModel } from '../share/responderAck.model.js';
-import { ShareLinkModel } from '../share/share.model.js';
+import { LINK_TTL_MS, ShareLinkModel } from '../share/share.model.js';
 import { SosEventModel } from '../sos/sosEvents.model.js';
+import { type CreatedShareLinkInfo, ensureShareLinks, tripRecipients } from './followers.service.js';
 import {
   isShownOpen,
   type ITrip,
@@ -34,6 +30,10 @@ import {
 
 const HOURS_12_MS = 12 * 60 * 60 * 1000;
 const HOURS_24_MS = 24 * 60 * 60 * 1000;
+/** An open trip with no location, check-in or status change for this long is stale. */
+export const STALE_AFTER_MS = HOURS_24_MS;
+
+export type { CreatedShareLinkInfo };
 
 /** True when a status change lost a race (another path already moved the trip). */
 export function isTransitionConflict(err: unknown): boolean {
@@ -59,19 +59,14 @@ function assertObjectId(id: string, label: string): void {
   }
 }
 
-export interface CreatedShareLinkInfo {
-  contactId: string;
-  contactName: string;
-  role: string;
-  token: string;
-  url: string;
-}
-
 export async function startTrip(
   userId: string,
   input: {
+    circleIds?: string[];
+    /** Sent by apps from before trips could be shared with several circles. */
     circleId?: string | null;
     buddyContactId?: string | null;
+    buddyUserId?: string | null;
     origin?: { lat: number; lng: number };
     destination: { lat: number; lng: number; label: string };
     expectedArrival: string;
@@ -81,6 +76,10 @@ export async function startTrip(
   },
   opts: { emergencySosId?: string; duress?: TripDuress } = {},
 ): Promise<{ trip: ITrip; shareLinks: CreatedShareLinkInfo[] }> {
+  // An old app would lose its buddy here, so it is told to reload instead of starting a half trip.
+  if (input.circleIds === undefined && (input.circleId !== undefined || input.buddyContactId !== undefined)) {
+    throw new AppError(409, 'UPDATE_REQUIRED', 'Refresh the page to start a trip.');
+  }
   // SOS must always work, so only a normal trip needs a safe PIN.
   // Demo accounts are exempt only while demo mode is on, which it never is in production.
   if (!opts.emergencySosId) {
@@ -89,32 +88,32 @@ export async function startTrip(
       throw new AppError(409, 'PIN_REQUIRED', 'Set a safe PIN before starting a trip.');
     }
   }
-  let circleId: mongoose.Types.ObjectId | null = null;
-  let contacts: IContact[] = [];
-  if (input.circleId) {
-    assertObjectId(input.circleId, 'circle');
-    const circle = await CircleModel.findOne({ _id: input.circleId, ownerId: userId });
-    if (!circle) {
-      throw new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');
-    }
-    circleId = circle._id;
-    contacts = await ContactModel.find({ circleId: circle._id });
+
+  const requested = [...new Set(input.circleIds ?? [])];
+  for (const id of requested) assertObjectId(id, 'circle');
+  // Every circle must have the traveller in it.
+  const circles = requested.length
+    ? await CircleModel.find({ _id: { $in: requested }, 'members.userId': userId })
+    : [];
+  if (circles.length !== requested.length) {
+    throw new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');
+  }
+  const circleIds = circles.map((c) => c._id as mongoose.Types.ObjectId);
+  const recipients = await tripRecipients({ userId: new mongoose.Types.ObjectId(userId), circleIds });
+  if (recipients.length === 0) {
+    throw opts.emergencySosId
+      ? new AppError(
+          400,
+          'NO_CONTACTS',
+          'Nobody is in your circle or family yet, so SOS cannot reach anyone. Add a contact, or call 112 now.',
+        )
+      : new AppError(400, 'NO_FOLLOWERS', 'Pick a circle with at least one other person in it.');
   }
 
-  // Family members and circle mates follow every trip, so they count even without circle contacts.
-  if (contacts.length === 0 && (await followersOf(userId)).length === 0) {
-    throw new AppError(
-      400,
-      'NO_CONTACTS',
-      'Add someone to your circle, or join a family, before starting a trip.',
-    );
-  }
-
-  if (input.buddyContactId) {
-    assertObjectId(input.buddyContactId, 'buddy contact');
-    const isMember = contacts.some((c) => String(c._id) === input.buddyContactId);
-    if (!isMember) {
-      throw new AppError(400, 'INVALID_BUDDY', 'Buddy must belong to the selected circle.');
+  if (input.buddyUserId) {
+    assertObjectId(input.buddyUserId, 'buddy');
+    if (!recipients.some((r) => r.kind === 'user' && r.id === input.buddyUserId)) {
+      throw new AppError(400, 'INVALID_BUDDY', 'Your buddy must be in one of the circles you picked.');
     }
   }
 
@@ -135,8 +134,8 @@ export async function startTrip(
 
   const trip = await TripModel.create({
     userId,
-    circleId,
-    buddyContactId: input.buddyContactId || null,
+    circleIds,
+    buddyUserId: input.buddyUserId || null,
     origin: input.origin ?? null,
     destination: input.destination,
     expectedArrival,
@@ -144,39 +143,17 @@ export async function startTrip(
     travelMode: input.travelMode ?? null,
     status: 'active',
     startedAt: now,
+    lastActivityAt: now,
     checkinWindowMs,
     ...(opts.emergencySosId ? { emergencySosId: opts.emergencySosId } : {}),
     ...(opts.duress ? { duress: opts.duress } : {}),
   });
 
-  const pinHash = input.pin ? await bcrypt.hash(input.pin, 10) : null;
-  const expiresAt = new Date(expectedArrival.getTime() + HOURS_12_MS);
-
-  const shareLinks: CreatedShareLinkInfo[] = [];
-  const linkDocs = contacts.map((contact) => {
-    const token = randomToken(24);
-    const url = `${env.WEB_BASE_URL}/t/${token}`;
-    shareLinks.push({
-      contactId: String(contact._id),
-      contactName: contact.name,
-      role: contact.role,
-      token,
-      url,
-    });
-    return {
-      tripId: trip._id,
-      contactId: contact._id,
-      tokenHash: sha256(token),
-      tokenEnc: encryptToken(token),
-      pinHash,
-      expiresAt,
-    };
-  });
-
-  await ShareLinkModel.insertMany(linkDocs);
+  const shareLinks = await ensureShareLinks(trip, { pin: input.pin });
   await Promise.all([
     scheduleTimer('eta_due', String(trip._id), expectedArrival),
-    scheduleTimer('trip_expire', String(trip._id), expiresAt),
+    scheduleTimer('trip_expire', String(trip._id), new Date(expectedArrival.getTime() + HOURS_12_MS)),
+    scheduleTimer('trip_stale', String(trip._id), new Date(now.getTime() + STALE_AFTER_MS)),
   ]);
 
   // An emergency trip goes straight to SOS; a "started a trip" message would only confuse.
@@ -254,6 +231,7 @@ export async function transitionTripStatus(params: {
   const update: Record<string, unknown> = {
     $set: {
       status: params.to,
+      lastActivityAt: new Date(),
       ...(params.set ?? {}),
     },
   };
@@ -271,8 +249,21 @@ export async function transitionTripStatus(params: {
   }
 
   emitStatus(updated);
+  if (OPEN_STATUSES.includes(updated.status)) await keepLinksAlive(String(updated._id));
 
   return { trip: updated, previousStatus };
+}
+
+/**
+ * While a trip is open its links must not expire: each location batch and status change pushes
+ * expiresAt to now + 12 h. Only links within an hour of that are touched, so most calls write nothing.
+ */
+export async function keepLinksAlive(tripId: string): Promise<void> {
+  const now = Date.now();
+  await ShareLinkModel.updateMany(
+    { tripId, revokedAt: null, expiresAt: { $lt: new Date(now + LINK_TTL_MS - 60 * 60 * 1000) } },
+    { $set: { expiresAt: new Date(now + LINK_TTL_MS) } },
+  );
 }
 
 async function finalizeTripRetention(tripId: string, endedAt: Date): Promise<void> {
@@ -336,23 +327,64 @@ export async function cancelTrip(userId: string, tripId: string): Promise<ITrip>
   return trip;
 }
 
-export async function expireTrip(tripId: string): Promise<ITrip> {
+export async function expireTrip(tripId: string, opts: { stale?: boolean } = {}): Promise<ITrip> {
   const endedAt = new Date();
+  const reason = opts.stale ? 'stale' : 'expired';
   const { trip } = await transitionTripStatus({
     tripId,
-    from: ['active'],
+    // A trip in SOS is never ended by a timer.
+    from: opts.stale ? ['checkin_due', 'alert'] : ['active'],
     to: 'expired',
-    set: { endedAt, endedReason: 'expired' },
+    ...(opts.stale ? { extraFilter: { lastActivityAt: { $lte: new Date(endedAt.getTime() - STALE_AFTER_MS) } } } : {}),
+    set: { endedAt, endedReason: reason },
   });
 
   await finalizeTripRetention(tripId, endedAt);
 
   eventBus.emit('trip.ended', {
     tripId: String(trip._id),
-    reason: 'expired',
+    reason,
   });
 
   return trip;
+}
+
+/**
+ * Runs when a trip may have gone quiet. A trip in check-in or alert with no location, check-in
+ * or status change for 24 h ends as 'stale'. A trip in SOS is never ended by the server: it gets
+ * one "SOS still open" reminder instead. Otherwise the check runs again 24 h after the newest activity.
+ */
+export async function checkStaleTrip(tripId: string): Promise<void> {
+  const trip = await TripModel.findById(tripId);
+  if (!trip || !OPEN_STATUSES.includes(trip.status)) return;
+  const now = Date.now();
+  const quietUntil = (trip.lastActivityAt ?? trip.updatedAt).getTime() + STALE_AFTER_MS;
+  if (quietUntil > now) {
+    await scheduleTimer('trip_stale', tripId, new Date(quietUntil));
+    return;
+  }
+  if (trip.status === 'active') {
+    // An active trip is moved on by its ETA timer; keep watching it.
+    await scheduleTimer('trip_stale', tripId, new Date(now + STALE_AFTER_MS));
+    return;
+  }
+  if (trip.status === 'sos') {
+    const marked = await TripModel.findOneAndUpdate(
+      { _id: trip._id, status: 'sos', sosReminderAt: null },
+      { $set: { sosReminderAt: new Date(now) } },
+    );
+    if (!marked) return;
+    eventBus.emit('alert.requested', { tripId, reason: 'sos_reminder', windowKey: 'sos-reminder' });
+    eventBus.emit('sos.still_open', { tripId });
+    return;
+  }
+  try {
+    await expireTrip(tripId, { stale: true });
+  } catch (err) {
+    // Something happened on the trip just now, so it is not stale after all.
+    if (!isTransitionConflict(err)) throw err;
+    await scheduleTimer('trip_stale', tripId, new Date(now + STALE_AFTER_MS));
+  }
 }
 
 export async function deleteTrip(

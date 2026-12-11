@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { LocationModel } from '../src/modules/locations/locations.model.js';
 import { newUuid } from '../src/lib/ids.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 
 async function setupUserAndCircle() {
   const reg = await registerUser(app, {
@@ -24,7 +24,7 @@ async function setupUserAndCircle() {
     .post('/circles')
     .set('Authorization', `Bearer ${token}`)
     .send({ name: 'Family' });
-  const circleId = circleRes.body.circle._id as string;
+  const circleId = circleRes.body.circle.id as string;
 
   await request(app)
     .post(`/circles/${circleId}/contacts`)
@@ -55,7 +55,7 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
   it('stores an optional trip note and rejects one over 280 characters', async () => {
     const { token, circleId } = await setupUserAndCircle();
     const base = {
-      circleId,
+      circleIds: [circleId],
       destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     };
@@ -81,7 +81,7 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
       .post('/trips')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        circleId,
+        circleIds: [circleId],
         destination: { lat: 12.9716, lng: 77.5946, label: 'Hostel' },
         expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       });
@@ -140,13 +140,13 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
   });
 
   it('handles share link PIN lockout, responder ack, revoke, and expiry on trip end', async () => {
-    const { token, circleId } = await setupUserAndCircle();
+    const { token, circleId, responderId } = await setupUserAndCircle();
 
     const startRes = await request(app)
       .post('/trips')
       .set('Authorization', `Bearer ${token}`)
       .send({
-        circleId,
+        circleIds: [circleId],
         destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
         expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         pin: '4321',
@@ -159,7 +159,7 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
       token: string;
     }>;
     const watcher = links.find((l) => l.role === 'watcher')!;
-    const responder = links.find((l) => l.role === 'responder')!;
+    const responder = links.find((l) => l.contactId === responderId)!;
 
     // Missing PIN -> 401
     const noPin = await request(app).get(`/share/${watcher.token}`);
@@ -184,7 +184,8 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
       .get(`/share/${responder.token}`)
       .set('x-share-pin', '4321');
     expect(okView.status).toBe(200);
-    expect(okView.body.role).toBe('responder');
+    // Circles have no responder role any more: everyone sees the same view and buttons.
+    expect(okView.body.role).toBe('watcher');
 
     // Responder ack succeeds
     const ackRes = await request(app)

@@ -2,11 +2,11 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { newUuid } from '../src/lib/ids.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 async function userWithCircle(): Promise<{ token: string; circleId: string }> {
@@ -18,7 +18,7 @@ async function userWithCircle(): Promise<{ token: string; circleId: string }> {
   });
   const token = reg.body.accessToken as string;
   const circle = await request(app).post('/circles').set(auth(token)).send({ name: 'Family' });
-  const circleId = circle.body.circle._id as string;
+  const circleId = circle.body.circle.id as string;
   await request(app).post(`/circles/${circleId}/contacts`).set(auth(token)).send({
     name: 'Mom',
     relationship: 'Mother',
@@ -31,7 +31,7 @@ async function userWithCircle(): Promise<{ token: string; circleId: string }> {
 
 function tripBody(circleId: string) {
   return {
-    circleId,
+    circleIds: [circleId],
     destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
     expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
   };
@@ -59,5 +59,23 @@ describe('safe PIN required to start a trip', () => {
       .set(auth(token))
       .send({ sosId: newUuid(), triggeredBy: 'button', location: { lat: 12.96, lng: 77.59 } });
     expect(res.status).toBe(201);
+  });
+});
+
+describe('trip requests from an old app', () => {
+  it('refuses a single-circle request with 409 UPDATE_REQUIRED and starts nothing', async () => {
+    const { token, circleId } = await userWithCircle();
+    await request(app).put('/me').set(auth(token)).send({ safePin: '1357' });
+    const { circleIds: _new, ...rest } = tripBody(circleId);
+    for (const legacy of [{ circleId }, { circleId: null }, { circleId, buddyContactId: 'aaaaaaaaaaaaaaaaaaaaaaaa' }]) {
+      const res = await request(app).post('/trips').set(auth(token)).send({ ...rest, ...legacy });
+      expect(res.status).toBe(409);
+      expect(res.body.error).toMatchObject({ code: 'UPDATE_REQUIRED', message: 'Refresh the page to start a trip.' });
+    }
+    const trips = await request(app).get('/trips').set(auth(token));
+    expect(trips.body.trips).toHaveLength(0);
+
+    // The current app's request still starts the trip.
+    expect((await request(app).post('/trips').set(auth(token)).send(tripBody(circleId))).status).toBe(201);
   });
 });

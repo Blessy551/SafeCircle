@@ -4,6 +4,8 @@
 !.env.example
 #miscallaneous
 *.patch
+# Database backups: never commit
+infra/*.gz
 
 
 # Node

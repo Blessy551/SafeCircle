@@ -22,6 +22,8 @@ function templateSummary(input: SummaryInput): string {
       return `${input.name} started a trip to ${input.destinationLabel}.`;
     case 'still_unconfirmed':
       return `${input.name} has still not confirmed they are safe on the way to ${input.destinationLabel}.`;
+    case 'sos_reminder':
+      return `The SOS from ${input.name} on the way to ${input.destinationLabel} is still open.`;
   }
 }
 

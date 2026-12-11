@@ -4,11 +4,11 @@ import { registerAgents } from '../src/agents/index.js';
 import { createApp } from '../src/app.js';
 import { NotificationModel } from '../src/modules/family/family.model.js';
 import { ResponderAckModel } from '../src/modules/share/responderAck.model.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 beforeAll(() => registerAgents());
@@ -34,7 +34,7 @@ async function startTrip() {
   // Starting a trip needs a safe PIN.
   await request(app).put('/me').set('Authorization', `Bearer ${token}`).send({ safePin: '1357' });
   const circle = await request(app).post('/circles').set(auth(token)).send({ name: 'Family' });
-  const circleId = circle.body.circle._id as string;
+  const circleId = circle.body.circle.id as string;
   for (const [name, email, role] of [
     ['Mom', 'mom@example.com', 'watcher'],
     ['Bhai', 'bhai@example.com', 'responder'],
@@ -51,7 +51,7 @@ async function startTrip() {
     .post('/trips')
     .set(auth(token))
     .send({
-      circleId,
+      circleIds: [circleId],
       destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       pin: '4321',
@@ -62,7 +62,7 @@ async function startTrip() {
     token,
     tripId: res.body.trip._id as string,
     watcher: links.find((l) => l.role === 'watcher')!,
-    responder: links.find((l) => l.role === 'responder')!,
+    responder: links.find((l) => l.contactName === 'Bhai')!,
   };
 }
 

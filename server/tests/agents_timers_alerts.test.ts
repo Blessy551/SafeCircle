@@ -13,11 +13,11 @@ import { SosEventModel } from '../src/modules/sos/sosEvents.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
 import { TimerModel } from '../src/timers/timers.model.js';
 import { processDueTimers, recoverStaleTimers } from '../src/timers/worker.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 
 async function waitFor(fn: () => Promise<boolean>, timeoutMs = 2000): Promise<void> {
   const start = Date.now();
@@ -42,15 +42,18 @@ async function setupTripFixture(withBuddy = true) {
     .post('/circles')
     .set('Authorization', `Bearer ${token}`)
     .send({ name: 'Circle' });
-  const circleId = circleRes.body.circle._id as string;
+  const circleId = circleRes.body.circle.id as string;
 
+  // The buddy must be an account in the trip's circle; the fixture adds an account as a member.
+  const buddyEmail = `buddy-${newUuid()}@example.com`;
+  await registerUser(app, { name: 'Buddy', email: buddyEmail, phone: '+919800000011', password: 'password123' });
   const c1 = await request(app)
     .post(`/circles/${circleId}/contacts`)
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: 'Buddy',
       relationship: 'Friend',
-      email: 'buddy@example.com',
+      email: buddyEmail,
       phone: '+919800000011',
       role: 'responder',
     });
@@ -70,8 +73,8 @@ async function setupTripFixture(withBuddy = true) {
     .post('/trips')
     .set('Authorization', `Bearer ${token}`)
     .send({
-      circleId,
-      buddyContactId: withBuddy ? c1.body.contact._id : undefined,
+      circleIds: [circleId],
+      buddyUserId: withBuddy ? c1.body.contact._id : undefined,
       origin: { lat: 12.95, lng: 77.58 },
       destination: { lat: 12.97, lng: 77.60, label: 'Campus' },
       expectedArrival: new Date(Date.now() + 10 * 60 * 1000).toISOString(),

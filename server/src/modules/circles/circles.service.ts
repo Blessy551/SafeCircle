@@ -1,10 +1,20 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { UserModel } from '../auth/auth.model.js';
-import { ContactModel } from '../contacts/contacts.model.js';
+import { requirePin } from '../auth/auth.service.js';
 import { CircleInviteModel } from './circleInvites.model.js';
 import { CircleModel, type ICircle } from './circles.model.js';
+
+// No 0/O or 1/I, so codes are easy to read out loud.
+export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CODE_LENGTH = 6;
+
+export function newCode(): string {
+  const bytes = crypto.randomBytes(CODE_LENGTH);
+  return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+}
 
 function assertObjectId(id: string, label = 'circle'): void {
   if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -12,76 +22,185 @@ function assertObjectId(id: string, label = 'circle'): void {
   }
 }
 
-export async function listCircles(userId: string): Promise<ICircle[]> {
-  return CircleModel.find({ ownerId: userId }).sort({ createdAt: 1 });
+const notFound = () => new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');
+
+export const isMember = (circle: Pick<ICircle, 'members'>, userId: string) =>
+  circle.members.some((m) => String(m.userId) === userId);
+export const isOwner = (circle: Pick<ICircle, 'ownerId'>, userId: string) => String(circle.ownerId) === userId;
+export const memberIds = (circle: Pick<ICircle, 'members'>) => circle.members.map((m) => String(m.userId));
+
+/** Every circle the user is a member of. */
+export async function circlesOf(userId: string): Promise<ICircle[]> {
+  return CircleModel.find({ 'members.userId': userId }).sort({ createdAt: 1 });
 }
 
-export async function createCircle(userId: string, name: string): Promise<ICircle> {
-  return CircleModel.create({ ownerId: userId, name });
+/** Everyone who shares at least one circle with the user, without the user. */
+export async function coMemberIds(userId: string): Promise<string[]> {
+  const ids = new Set((await circlesOf(userId)).flatMap(memberIds));
+  ids.delete(userId);
+  return [...ids];
 }
 
-export async function updateCircle(
-  userId: string,
-  circleId: string,
-  name: string,
-): Promise<ICircle> {
+async function memberCircle(userId: string, circleId: string): Promise<ICircle> {
   assertObjectId(circleId);
-  const circle = await CircleModel.findOneAndUpdate(
-    { _id: circleId, ownerId: userId },
-    { $set: { name } },
-    { new: true },
-  );
-  if (!circle) {
-    throw new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');
+  const circle = await CircleModel.findOne({ _id: circleId, 'members.userId': userId });
+  if (!circle) throw notFound();
+  return circle;
+}
+
+async function ownedCircle(userId: string, circleId: string): Promise<ICircle> {
+  const circle = await memberCircle(userId, circleId);
+  if (!isOwner(circle, userId)) {
+    throw new AppError(403, 'NOT_OWNER', 'Only the owner of this circle can do that.');
   }
   return circle;
 }
 
-export async function deleteCircle(userId: string, circleId: string): Promise<void> {
-  assertObjectId(circleId);
-  const circle = await CircleModel.findOneAndDelete({ _id: circleId, ownerId: userId });
-  if (!circle) {
-    throw new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');
-  }
-  await Promise.all([ContactModel.deleteMany({ circleId: circle._id }), CircleInviteModel.deleteMany({ circleId: circle._id })]);
+export interface CircleSummary {
+  id: string;
+  name: string;
+  isOwner: boolean;
+  code: string;
+  members: Array<{ userId: string; name: string; isYou: boolean; isOwner: boolean }>;
+  emailOnly?: Array<{ id: string; name: string; relationship: string }>;
+  pendingInvites?: number;
 }
 
-// ---- Shared circles: invite, accept, leave -------------------------------------------------
-
-/**
- * Called when a contact is added. If the contact's email belongs to an account, that person gets
- * an invite to join the circle. Nothing is shared until they accept.
- */
-export async function inviteContactIfUser(circle: ICircle, contactEmail: string): Promise<void> {
-  const invitee = await UserModel.findOne({ email: contactEmail.trim().toLowerCase() }).select('_id');
-  if (!invitee || String(invitee._id) === String(circle.ownerId)) return;
-  if (circle.memberIds.some((m) => String(m) === String(invitee._id))) return;
-  try {
-    // A declined invite is reopened when the owner adds the person again. An accepted one is left alone.
-    await CircleInviteModel.findOneAndUpdate(
-      { circleId: circle._id, inviteeId: invitee._id, status: { $ne: 'accepted' } },
-      { $set: { inviterId: circle.ownerId, status: 'pending', createdAt: new Date() } },
-      { upsert: true },
-    );
-  } catch (err) {
-    if ((err as { code?: number })?.code !== 11000) throw err;
-    return;
-  }
-  eventBus.emit('circle.invited', {
-    circleId: String(circle._id),
-    inviteeId: String(invitee._id),
-    inviterId: String(circle.ownerId),
+async function summarize(circles: ICircle[], userId: string): Promise<CircleSummary[]> {
+  const ids = [...new Set(circles.flatMap(memberIds))];
+  const owned = circles.filter((c) => isOwner(c, userId)).map((c) => c._id);
+  const [users, pending] = await Promise.all([
+    UserModel.find({ _id: { $in: ids } }).select('name'),
+    owned.length
+      ? CircleInviteModel.aggregate<{ _id: mongoose.Types.ObjectId; n: number }>([
+          { $match: { circleId: { $in: owned }, status: 'pending' } },
+          { $group: { _id: '$circleId', n: { $sum: 1 } } },
+        ])
+      : Promise.resolve([]),
+  ]);
+  const names = new Map(users.map((u) => [String(u._id), u.name]));
+  const pendingBy = new Map(pending.map((p) => [String(p._id), p.n]));
+  return circles.map((c) => {
+    const mine = isOwner(c, userId);
+    return {
+      id: String(c._id),
+      name: c.name,
+      isOwner: mine,
+      code: c.code,
+      members: memberIds(c).map((id) => ({
+        userId: id,
+        name: names.get(id) ?? 'Member',
+        isYou: id === userId,
+        isOwner: id === String(c.ownerId),
+      })),
+      ...(mine
+        ? {
+            emailOnly: c.emailOnly.map((e) => ({ id: String(e._id), name: e.name, relationship: e.relationship })),
+            pendingInvites: pendingBy.get(String(c._id)) ?? 0,
+          }
+        : {}),
+    };
   });
 }
 
-/** The contact was removed from the circle: they are no longer a member and any open invite is withdrawn. */
-export async function removeMemberByEmail(circleId: string, email: string): Promise<void> {
-  const user = await UserModel.findOne({ email: email.trim().toLowerCase() }).select('_id');
-  if (!user) return;
-  await Promise.all([
-    CircleModel.updateOne({ _id: circleId }, { $pull: { memberIds: user._id } }),
-    CircleInviteModel.deleteOne({ circleId, inviteeId: user._id }),
-  ]);
+async function summaryOf(circleId: unknown, userId: string): Promise<CircleSummary> {
+  const circle = await CircleModel.findById(circleId);
+  if (!circle) throw notFound();
+  return (await summarize([circle], userId))[0];
+}
+
+export async function listCircles(userId: string): Promise<CircleSummary[]> {
+  return summarize(await circlesOf(userId), userId);
+}
+
+export async function createCircle(userId: string, name: string): Promise<CircleSummary> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const circle = await CircleModel.create({
+        name,
+        ownerId: userId,
+        code: newCode(),
+        members: [{ userId, joinedAt: new Date(), via: 'owner' }],
+      });
+      return summaryOf(circle._id, userId);
+    } catch (err) {
+      if ((err as { code?: number })?.code !== 11000) throw err;
+    }
+  }
+  throw new AppError(500, 'CODE_FAILED', 'Could not create a circle code. Please try again.');
+}
+
+export async function renameCircle(userId: string, circleId: string, name: string): Promise<CircleSummary> {
+  const circle = await ownedCircle(userId, circleId);
+  circle.name = name;
+  await circle.save();
+  return summaryOf(circle._id, userId);
+}
+
+/** The duress PIN answers like success and changes nothing, so a coerced user keeps their circle. */
+export async function deleteCircle(userId: string, circleId: string, pin: string | undefined): Promise<void> {
+  const circle = await ownedCircle(userId, circleId);
+  if ((await requirePin(userId, pin)) === 'duress') return;
+  await Promise.all([circle.deleteOne(), CircleInviteModel.deleteMany({ circleId: circle._id })]);
+  eventBus.emit('circle.deleted', {
+    circleId: String(circle._id),
+    memberIds: memberIds(circle).filter((id) => id !== userId),
+    emailOnlyIds: circle.emailOnly.map((e) => String(e._id)),
+  });
+}
+
+export async function rotateCode(userId: string, circleId: string): Promise<{ code: string }> {
+  const circle = await ownedCircle(userId, circleId);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const code = newCode();
+      await CircleModel.updateOne({ _id: circle._id }, { $set: { code } });
+      return { code };
+    } catch (err) {
+      if ((err as { code?: number })?.code !== 11000) throw err;
+    }
+  }
+  throw new AppError(500, 'CODE_FAILED', 'Could not create a new code. Please try again.');
+}
+
+/** Joins at once. Joining a circle you are already in just answers with it. */
+export async function joinByCode(userId: string, code: string): Promise<CircleSummary> {
+  const normalized = code.trim().toUpperCase();
+  const joined = await CircleModel.findOneAndUpdate(
+    { code: normalized, 'members.userId': { $ne: new mongoose.Types.ObjectId(userId) } },
+    { $push: { members: { userId, joinedAt: new Date(), via: 'code' } } },
+    { new: true },
+  );
+  if (joined) {
+    await CircleInviteModel.updateOne(
+      { circleId: joined._id, inviteeId: userId, status: 'pending' },
+      { $set: { status: 'accepted' } },
+    );
+    eventBus.emit('circle.joined', { circleId: String(joined._id), userId });
+    return summaryOf(joined._id, userId);
+  }
+  const already = await CircleModel.findOne({ code: normalized, 'members.userId': userId });
+  if (already) return summaryOf(already._id, userId);
+  throw new AppError(404, 'CIRCLE_CODE_NOT_FOUND', 'No circle matches that code. Check it and try again.');
+}
+
+/** Any member may invite a verified account found through the name search. */
+export async function inviteUser(inviterId: string, circleId: string, inviteeId: string): Promise<void> {
+  const circle = await memberCircle(inviterId, circleId);
+  assertObjectId(inviteeId, 'account');
+  if (inviteeId === inviterId) throw new AppError(400, 'SELF_INVITE', 'You are already in this circle.');
+  const invitee = await UserModel.findOne({ _id: inviteeId, emailVerified: true }).select('name');
+  if (!invitee) throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'That account does not exist or is not verified yet.');
+  if (isMember(circle, inviteeId)) {
+    throw new AppError(409, 'ALREADY_IN_CIRCLE', `${invitee.name} is already in this circle.`);
+  }
+  // A declined invite is reopened. An accepted one cannot exist for a non-member, so it is reopened too.
+  await CircleInviteModel.findOneAndUpdate(
+    { circleId: circle._id, inviteeId },
+    { $set: { inviterId, status: 'pending', createdAt: new Date() } },
+    { upsert: true },
+  );
+  eventBus.emit('circle.invited', { circleId: String(circle._id), inviteeId, inviterId });
 }
 
 export async function listInvites(userId: string) {
@@ -112,21 +231,22 @@ async function pendingInvite(userId: string, inviteId: string) {
   return invite;
 }
 
-export async function acceptInvite(userId: string, inviteId: string) {
+export async function acceptInvite(userId: string, inviteId: string): Promise<CircleSummary> {
   const invite = await pendingInvite(userId, inviteId);
-  const [circle, me] = await Promise.all([CircleModel.findById(invite.circleId), UserModel.findById(userId).select('email')]);
-  // The owner may have removed this person since inviting them.
-  const stillContact =
-    circle && me ? await ContactModel.exists({ circleId: circle._id, email: me.email }) : null;
-  if (!circle || !stillContact) {
+  const circle = await CircleModel.findOneAndUpdate(
+    { _id: invite.circleId, 'members.userId': { $ne: new mongoose.Types.ObjectId(userId) } },
+    { $push: { members: { userId, joinedAt: new Date(), via: 'invite' } } },
+    { new: true },
+  );
+  const exists = circle ?? (await CircleModel.findById(invite.circleId));
+  if (!exists) {
     await invite.deleteOne();
-    throw new AppError(410, 'INVITE_EXPIRED', 'This invite is no longer valid. Ask them to add you again.');
+    throw new AppError(410, 'INVITE_EXPIRED', 'This circle no longer exists.');
   }
-  await CircleModel.updateOne({ _id: circle._id }, { $addToSet: { memberIds: userId } });
   invite.status = 'accepted';
   await invite.save();
-  eventBus.emit('circle.joined', { circleId: String(circle._id), userId });
-  return (await listSharedCircles(userId)).find((c) => c.id === String(circle._id))!;
+  if (circle) eventBus.emit('circle.joined', { circleId: String(circle._id), userId });
+  return summaryOf(exists._id, userId);
 }
 
 export async function declineInvite(userId: string, inviteId: string): Promise<void> {
@@ -135,35 +255,120 @@ export async function declineInvite(userId: string, inviteId: string): Promise<v
   await invite.save();
 }
 
-/** Circles the user belongs to but does not own, with everyone in them. */
-export async function listSharedCircles(userId: string) {
-  const circles = await CircleModel.find({ memberIds: userId }).sort({ createdAt: 1 });
-  const ids = [...new Set(circles.flatMap((c) => [String(c.ownerId), ...c.memberIds.map(String)]))];
-  const users = await UserModel.find({ _id: { $in: ids } }).select('name');
-  const names = new Map(users.map((u) => [String(u._id), u.name]));
-  return circles.map((c) => ({
-    id: String(c._id),
-    name: c.name,
-    ownerId: String(c.ownerId),
-    ownerName: names.get(String(c.ownerId)) ?? 'Owner',
-    members: [String(c.ownerId), ...c.memberIds.map(String)].map((id) => ({
-      userId: id,
-      name: names.get(id) ?? 'Member',
-      isYou: id === userId,
-      isOwner: id === String(c.ownerId),
-    })),
-  }));
+/** Owner only, with the safe PIN. The duress PIN answers like success and removes nobody. */
+export async function removeMember(
+  ownerId: string,
+  circleId: string,
+  userId: string,
+  pin: string | undefined,
+): Promise<void> {
+  const circle = await ownedCircle(ownerId, circleId);
+  assertObjectId(userId, 'member');
+  if (userId === ownerId) throw new AppError(400, 'CANNOT_REMOVE_OWNER', 'You cannot remove yourself. Leave the circle instead.');
+  if (!isMember(circle, userId)) throw new AppError(404, 'MEMBER_NOT_FOUND', 'This person is not in the circle.');
+  if ((await requirePin(ownerId, pin)) === 'duress') return;
+  await Promise.all([
+    CircleModel.updateOne({ _id: circle._id }, { $pull: { members: { userId: new mongoose.Types.ObjectId(userId) } } }),
+    CircleInviteModel.deleteOne({ circleId: circle._id, inviteeId: userId }),
+  ]);
+  eventBus.emit('circle.member_removed', { circleId: String(circle._id), userId });
 }
 
+/**
+ * A member leaves. An owner who leaves hands the circle to the longest-standing member; the last
+ * person out deletes it.
+ */
 export async function leaveCircle(userId: string, circleId: string): Promise<void> {
-  assertObjectId(circleId);
-  const circle = await CircleModel.findOneAndUpdate(
-    { _id: circleId, memberIds: userId },
-    { $pull: { memberIds: userId } },
-    { new: true },
-  );
-  if (!circle) throw new AppError(404, 'CIRCLE_NOT_FOUND', 'Circle not found.');
-  // Leaving is final until the owner adds them again, so the old invite is closed.
-  await CircleInviteModel.updateOne({ circleId, inviteeId: userId }, { $set: { status: 'declined' } });
-  eventBus.emit('circle.left', { circleId, userId });
+  const circle = await memberCircle(userId, circleId);
+  const rest = circle.members
+    .filter((m) => String(m.userId) !== userId)
+    .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime());
+  if (rest.length === 0) {
+    await Promise.all([circle.deleteOne(), CircleInviteModel.deleteMany({ circleId: circle._id })]);
+    eventBus.emit('circle.deleted', {
+      circleId: String(circle._id),
+      memberIds: [],
+      emailOnlyIds: circle.emailOnly.map((e) => String(e._id)),
+    });
+  } else {
+    const update: mongoose.UpdateQuery<ICircle> = {
+      $pull: { members: { userId: new mongoose.Types.ObjectId(userId) } },
+    };
+    if (isOwner(circle, userId)) update.$set = { ownerId: rest[0].userId };
+    await CircleModel.updateOne({ _id: circle._id }, update);
+    // Leaving is final until someone invites them again.
+    await CircleInviteModel.updateOne({ circleId: circle._id, inviteeId: userId }, { $set: { status: 'declined' } });
+  }
+  eventBus.emit('circle.left', { circleId: String(circle._id), userId });
+}
+
+export async function deleteEmailOnly(
+  ownerId: string,
+  circleId: string,
+  entryId: string,
+  pin: string | undefined,
+): Promise<void> {
+  const circle = await ownedCircle(ownerId, circleId);
+  assertObjectId(entryId, 'person');
+  if (!circle.emailOnly.some((e) => String(e._id) === entryId)) {
+    throw new AppError(404, 'PERSON_NOT_FOUND', 'This person is not in the circle.');
+  }
+  if ((await requirePin(ownerId, pin)) === 'duress') return;
+  await CircleModel.updateOne({ _id: circle._id }, { $pull: { emailOnly: { _id: new mongoose.Types.ObjectId(entryId) } } });
+  eventBus.emit('circle.email_only_removed', { circleId: String(circle._id), entryId });
+}
+
+/** Everyone who shares at least one circle with the user, with the circles they share. */
+export async function contactsDirectory(userId: string) {
+  const circles = await circlesOf(userId);
+  const shared = new Map<string, Array<{ id: string; name: string }>>();
+  for (const c of circles) {
+    for (const id of memberIds(c)) {
+      if (id === userId) continue;
+      if (!shared.has(id)) shared.set(id, []);
+      shared.get(id)!.push({ id: String(c._id), name: c.name });
+    }
+  }
+  const users = await UserModel.find({ _id: { $in: [...shared.keys()] } }).select('name phone');
+  return users
+    .map((u) => ({ userId: String(u._id), name: u.name, phone: u.phone, circles: shared.get(String(u._id))! }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export interface CircleRecipient {
+  /** An account's user id, or an email-only entry's id. */
+  id: string;
+  kind: 'user' | 'emailOnly';
+  name: string;
+  email: string;
+  phone: string;
+  role: 'watcher';
+}
+
+/**
+ * Who hears about a trip shared with this circle: its members except the traveller, plus its
+ * email-only people when the traveller owns the circle (they were the owner's own contacts).
+ */
+export async function circleRecipients(circle: ICircle, travellerId: string): Promise<CircleRecipient[]> {
+  const ids = memberIds(circle).filter((id) => id !== travellerId);
+  const users = await UserModel.find({ _id: { $in: ids } }).select('name email phone');
+  const accounts: CircleRecipient[] = users.map((u) => ({
+    id: String(u._id),
+    kind: 'user',
+    name: u.name,
+    email: u.email,
+    phone: u.phone,
+    role: 'watcher',
+  }));
+  const emailOnly: CircleRecipient[] = isOwner(circle, travellerId)
+    ? circle.emailOnly.map((e) => ({
+        id: String(e._id),
+        kind: 'emailOnly',
+        name: e.name,
+        email: e.email,
+        phone: e.phone,
+        role: 'watcher',
+      }))
+    : [];
+  return [...accounts, ...emailOnly];
 }

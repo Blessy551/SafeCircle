@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
@@ -6,175 +5,56 @@ import { emitToTrip } from '../../realtime/socket.js';
 import { UserModel } from '../auth/auth.model.js';
 import { CheckinModel } from '../checkins/checkins.model.js';
 import { CircleModel } from '../circles/circles.model.js';
-import { ContactModel } from '../contacts/contacts.model.js';
-import { newestPoint, recentRoute } from '../locations/positions.service.js';
+import { coMemberIds, memberIds } from '../circles/circles.service.js';
+import { circleIdsOf, tripViewerIds } from '../trips/followers.service.js';
+import { type KnownLocation, lastKnownLocation, recentRoute } from '../locations/positions.service.js';
 import { SosEventModel } from '../sos/sosEvents.model.js';
 import { type ITrip, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from '../share/responderAck.model.js';
-import { FamilyGroupModel, NotificationModel, type NotificationKind, type TripNotificationKind } from './family.model.js';
+import { NotificationModel, type NotificationKind, type TripNotificationKind } from './family.model.js';
 
 const RECENT_MS = 12 * 60 * 60 * 1000;
-// No 0/O or 1/I, so codes are easy to read out loud.
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-type Via = 'circle' | 'family';
+const VIA = ['circle'] as const;
 
-function newCode(): string {
-  const bytes = crypto.randomBytes(6);
-  return Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
-}
-
-async function groupsFor(userId: string) {
-  return FamilyGroupModel.find({ memberIds: userId });
-}
-
-export async function listGroups(userId: string) {
-  const groups = await groupsFor(userId);
-  const ids = [...new Set(groups.flatMap((g) => g.memberIds.map(String)))];
-  const users = await UserModel.find({ _id: { $in: ids } }).select('name');
-  const names = new Map(users.map((u) => [String(u._id), u.name]));
-  return groups.map((g) => ({
-    id: String(g._id),
-    name: g.name,
-    code: g.code,
-    members: g.memberIds.map((m) => ({
-      userId: String(m),
-      name: names.get(String(m)) ?? 'Member',
-      isYou: String(m) === userId,
-    })),
-  }));
-}
-
-export async function createGroup(userId: string, name: string) {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    try {
-      const group = await FamilyGroupModel.create({ name, code: newCode(), memberIds: [userId] });
-      return (await listGroups(userId)).find((g) => g.id === String(group._id))!;
-    } catch (err) {
-      if ((err as { code?: number })?.code !== 11000) throw err;
-    }
-  }
-  throw new AppError(500, 'CODE_FAILED', 'Could not create a family code. Please try again.');
-}
-
-export async function joinGroup(userId: string, code: string) {
-  const group = await FamilyGroupModel.findOneAndUpdate(
-    { code: code.trim().toUpperCase() },
-    { $addToSet: { memberIds: userId } },
-    { new: true },
-  );
-  if (!group) throw new AppError(404, 'FAMILY_NOT_FOUND', 'No family matches that code. Check it and try again.');
-  return (await listGroups(userId)).find((g) => g.id === String(group._id))!;
-}
-
-export async function leaveGroup(userId: string, groupId: string): Promise<void> {
-  if (!mongoose.Types.ObjectId.isValid(groupId)) throw new AppError(400, 'INVALID_ID', 'Invalid family id.');
-  const group = await FamilyGroupModel.findOneAndUpdate(
-    { _id: groupId, memberIds: userId },
-    { $pull: { memberIds: userId } },
-    { new: true },
-  );
-  if (!group) throw new AppError(404, 'FAMILY_NOT_FOUND', 'Family not found.');
-  if (group.memberIds.length === 0) await group.deleteOne();
-}
-
-/** Users who may follow `userId`: people whose email is in one of their circles, plus family group members. */
-/** Accounts whose email matches a contact in any of `userId`'s circles. */
-async function circleContactUserIds(userId: string): Promise<string[]> {
-  const circles = await CircleModel.find({ ownerId: userId }).select('_id');
-  const contacts = await ContactModel.find({ circleId: { $in: circles.map((c) => c._id) } }).select('email');
-  const byEmail = await UserModel.find({ email: { $in: contacts.map((c) => c.email) } }).select('_id');
-  return byEmail.map((u) => String(u._id));
-}
-
-/**
- * People who share a circle with `userId` after accepting its invite: the owner and the other
- * members of every circle the user belongs to, and the members of every circle they own.
- * Unlike a one-way contact link, this goes both ways, like a family group.
- */
-async function circleMateIds(userId: string): Promise<string[]> {
-  const circles = await CircleModel.find({ $or: [{ ownerId: userId }, { memberIds: userId }] }).select('ownerId memberIds');
-  return circles.flatMap((c) => [String(c.ownerId), ...c.memberIds.map(String)]).filter((id) => id !== userId);
-}
-
-export async function followersOf(userId: string): Promise<string[]> {
-  const groups = await groupsFor(userId);
-  const ids = new Set([
-    ...(await circleContactUserIds(userId)),
-    ...(await circleMateIds(userId)),
-    ...groups.flatMap((g) => g.memberIds.map(String)),
-  ]);
-  ids.delete(userId);
-  return [...ids];
-}
-
-/** People `userId` may follow, with how they are linked. The inverse of followersOf. */
-export async function followedBy(userId: string): Promise<Map<string, Set<Via>>> {
-  const out = new Map<string, Set<Via>>();
-  const add = (id: string, via: Via) => {
-    if (id === userId) return;
-    if (!out.has(id)) out.set(id, new Set());
-    out.get(id)!.add(via);
-  };
-
-  const me = await UserModel.findById(userId).select('email');
-  if (me) {
-    const contacts = await ContactModel.find({ email: me.email }).select('circleId');
-    const circles = await CircleModel.find({ _id: { $in: contacts.map((c) => c.circleId) } }).select('ownerId');
-    circles.forEach((c) => add(String(c.ownerId), 'circle'));
-  }
-  (await circleMateIds(userId)).forEach((id) => add(id, 'circle'));
-  (await groupsFor(userId)).forEach((g) => g.memberIds.forEach((m) => add(String(m), 'family')));
-  return out;
-}
-
-async function assertCanFollow(viewerId: string, personId: string): Promise<void> {
-  if (!(await followedBy(viewerId)).has(personId)) {
+/** Only people the viewer shares a circle with are in their directory at all. */
+async function assertInDirectory(viewerId: string, personId: string): Promise<void> {
+  if (!(await coMemberIds(viewerId)).includes(personId)) {
     throw new AppError(404, 'PERSON_NOT_FOUND', 'This person does not share their trips with you.');
   }
 }
 
+/**
+ * A viewer sees a trip only when they are in one of its circles (after an SOS, that is every
+ * circle of the traveller). Each query below filters on this, so the database enforces it.
+ */
+const sharedWith = (circleIds: unknown[]) => ({ circleIds: { $in: circleIds } });
+
 /** A trip under duress comes first: the traveller may have been made to start a new one. */
-async function openTripFor(personId: string) {
-  const open = { userId: personId, status: { $in: OPEN_STATUSES } };
+async function openTripFor(personId: string, viewerCircles: unknown[]) {
+  const open = { userId: personId, status: { $in: OPEN_STATUSES }, ...sharedWith(viewerCircles) };
   return (
     (await TripModel.findOne({ ...open, duress: { $ne: null } }).sort({ startedAt: -1 })) ??
     (await TripModel.findOne(open).sort({ startedAt: -1 }))
   );
 }
 
-async function currentTripFor(personId: string) {
-  const open = await openTripFor(personId);
-  if (open) return open;
-  return TripModel.findOne({ userId: personId, endedAt: { $gte: new Date(Date.now() - RECENT_MS) } }).sort({
-    endedAt: -1,
-  });
-}
-
-interface KnownLocation {
-  lat: number;
-  lng: number;
-  ts: Date;
-}
-
 /**
- * Where the person was last seen: the newest tracked point, or the position sent with an SOS if
- * that is newer (or if tracking has not produced a point yet). Without this, a viewer of an SOS
- * saw "waiting for the first location" even though the SOS itself carried coordinates.
+ * The person's current trip as far as the viewer may see it. A trip shared only with circles the
+ * viewer is not in does not exist for them: they get null, never its destination or location.
  */
-async function lastKnownLocation(trip: ITrip): Promise<KnownLocation | null> {
-  const [point, sos] = await Promise.all([
-    newestPoint(trip),
-    SosEventModel.findOne({ tripId: trip._id, location: { $ne: null } }).sort({ ts: -1 }),
-  ]);
-  const fromPoint = point ? { lat: point.lat, lng: point.lng, ts: point.ts } : null;
-  const fromSos = sos?.location ? { lat: sos.location.lat, lng: sos.location.lng, ts: sos.ts } : null;
-  if (fromPoint && fromSos) return fromSos.ts > fromPoint.ts ? fromSos : fromPoint;
-  return fromPoint ?? fromSos;
+async function currentTripFor(personId: string, viewerCircles: unknown[]) {
+  const open = await openTripFor(personId, viewerCircles);
+  if (open) return open;
+  return TripModel.findOne({
+    userId: personId,
+    endedAt: { $gte: new Date(Date.now() - RECENT_MS) },
+    ...sharedWith(viewerCircles),
+  }).sort({ endedAt: -1 });
 }
 
-function tripSummary(trip: NonNullable<Awaited<ReturnType<typeof currentTripFor>>>, last: KnownLocation | null) {
+function tripSummary(trip: ITrip, last: KnownLocation | null) {
   return {
     id: String(trip._id),
     status: trip.status,
@@ -189,18 +69,18 @@ function tripSummary(trip: NonNullable<Awaited<ReturnType<typeof currentTripFor>
   };
 }
 
-/** Status card data for everyone the user follows. */
+/** Status card data for everyone the user shares a circle with. */
 export async function familyStatus(userId: string) {
-  const people = await followedBy(userId);
-  const users = await UserModel.find({ _id: { $in: [...people.keys()] } }).select('name');
+  const [people, viewerCircles] = await Promise.all([coMemberIds(userId), circleIdsOf(userId)]);
+  const users = await UserModel.find({ _id: { $in: people } }).select('name');
   const result = await Promise.all(
     users.map(async (u) => {
-      const trip = await currentTripFor(String(u._id));
+      const trip = await currentTripFor(String(u._id), viewerCircles);
       const last = trip ? await lastKnownLocation(trip) : null;
       return {
         userId: String(u._id),
         name: u.name,
-        via: [...(people.get(String(u._id)) ?? [])],
+        via: [...VIA],
         trip: trip ? tripSummary(trip, last) : null,
       };
     }),
@@ -214,9 +94,9 @@ export async function familyStatus(userId: string) {
 /** One person's current trip with the route so far, for the in-app map. */
 export async function personTrip(viewerId: string, personId: string) {
   if (!mongoose.Types.ObjectId.isValid(personId)) throw new AppError(400, 'INVALID_ID', 'Invalid person id.');
-  await assertCanFollow(viewerId, personId);
+  await assertInDirectory(viewerId, personId);
   const user = await UserModel.findById(personId).select('name phone');
-  const trip = await currentTripFor(personId);
+  const trip = await currentTripFor(personId, await circleIdsOf(viewerId));
   if (!user || !trip) return { name: user?.name ?? 'Member', phone: user?.phone ?? null, trip: null, path: [], responses: [] };
   const [points, last, acks] = await Promise.all([
     recentRoute(trip),
@@ -254,7 +134,7 @@ export async function notifyFollowers(tripId: string, kind: TripNotificationKind
   const trip = await TripModel.findById(tripId);
   if (!trip) return;
   const owner = await UserModel.findById(trip.userId).select('name');
-  const followers = await followersOf(String(trip.userId));
+  const followers = await tripViewerIds(trip);
   if (followers.length === 0) return;
   const name = owner?.name ?? 'Someone in your family';
   const silent = kind === 'sos' && Boolean(trip.duress);
@@ -277,27 +157,42 @@ export async function notifyFollowers(tripId: string, kind: TripNotificationKind
   );
 }
 
-/**
- * Tells the owner and the people still in the owner's circles that a contact was removed.
- * In-app only: alerts (email/SMS) are tied to a trip, so there is no trip-less alert path.
- */
-export async function notifyContactRemoved(ownerId: string, contactName: string): Promise<void> {
-  const owner = await UserModel.findById(ownerId).select('name');
-  if (!owner) return;
-  const recipients = new Set([ownerId, ...(await circleContactUserIds(ownerId))]);
-  const text = `${contactName} was removed from ${owner.name}'s circle.`;
-  const createdAt = new Date();
-  await NotificationModel.insertMany(
-    [...recipients].map((id) => ({
-      userId: new mongoose.Types.ObjectId(id),
-      kind: 'contact_removed' as const,
-      fromUserId: owner._id,
-      tripId: null,
-      text,
-      readAt: null,
-      createdAt,
-    })),
+/** Reminds the traveller that their SOS is still open. Never under duress: it would show the SOS. */
+export async function notifySosStillOpen(tripId: string): Promise<void> {
+  const trip = await TripModel.findById(tripId).select('userId duress');
+  if (!trip || trip.duress) return;
+  await NotificationModel.updateOne(
+    { userId: trip.userId, kind: 'sos_still_open', tripId: trip._id },
+    {
+      $setOnInsert: {
+        fromUserId: trip.userId,
+        text: 'Your SOS is still open. If you are safe, end it from the trip screen with your PIN.',
+        readAt: null,
+        createdAt: new Date(),
+      },
+    },
+    { upsert: true },
   );
+}
+
+/** Tells the removed person, and the people still in the circle, that someone was removed. */
+export async function notifyMemberRemoved(circleId: string, userId: string): Promise<void> {
+  const [circle, user] = await Promise.all([CircleModel.findById(circleId), UserModel.findById(userId).select('name')]);
+  if (!circle || !user) return;
+  const createdAt = new Date();
+  const notice = (to: string, text: string) => ({
+    userId: new mongoose.Types.ObjectId(to),
+    kind: 'circle_member_removed' as const,
+    fromUserId: circle.ownerId,
+    tripId: null,
+    text,
+    readAt: null,
+    createdAt,
+  });
+  await NotificationModel.insertMany([
+    notice(userId, `You were removed from "${circle.name}".`),
+    ...memberIds(circle).map((id) => notice(id, `${user.name} was removed from "${circle.name}".`)),
+  ]);
 }
 
 const RESPONSE_NOTICE: Record<ResponseKind, { kind: NotificationKind; text: (name: string) => string }> = {
@@ -357,26 +252,6 @@ export async function markAllRead(userId: string): Promise<void> {
   await NotificationModel.updateMany({ userId, readAt: null }, { $set: { readAt: new Date() } });
 }
 
-/**
- * Accounts that should get an email and SMS when `ownerId` needs help: their family-group members
- * and the people who share a circle with them. Anyone already reached as a circle contact (same
- * email) is left out so nobody gets it twice.
- */
-export async function followerAlertRecipients(
-  ownerId: string,
-  alreadyReachedEmails: Set<string>,
-): Promise<Array<{ userId: string; name: string; email: string; phone: string }>> {
-  const groups = await groupsFor(ownerId);
-  const ids = [
-    ...new Set([...groups.flatMap((g) => g.memberIds.map(String)), ...(await circleMateIds(ownerId))]),
-  ].filter((id) => id !== ownerId);
-  if (ids.length === 0) return [];
-  const users = await UserModel.find({ _id: { $in: ids } }).select('name email phone');
-  return users
-    .filter((u) => !alreadyReachedEmails.has(u.email))
-    .map((u) => ({ userId: String(u._id), name: u.name, email: u.email, phone: u.phone }));
-}
-
 const FAN_OUT_TEXT: Record<ResponseKind, (responder: string, owner: string) => string> = {
   on_my_way: (r, o) => `${r} is on the way to ${o}.`,
   checking: (r, o) => `${r} is checking on ${o}.`,
@@ -399,8 +274,8 @@ const YOU_TEXT: Record<ResponseKind, (owner: string) => string> = {
  */
 export async function respondToPerson(viewerId: string, personId: string, kind: ResponseKind) {
   if (!mongoose.Types.ObjectId.isValid(personId)) throw new AppError(400, 'INVALID_ID', 'Invalid person id.');
-  await assertCanFollow(viewerId, personId);
-  const trip = await openTripFor(personId);
+  await assertInDirectory(viewerId, personId);
+  const trip = await openTripFor(personId, await circleIdsOf(viewerId));
   if (!trip) throw new AppError(409, 'NO_OPEN_TRIP', 'This person has no trip in progress, so there is nothing to respond to.');
   const viewer = await UserModel.findById(viewerId).select('name');
   if (!viewer) throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');
@@ -410,7 +285,7 @@ export async function respondToPerson(viewerId: string, personId: string, kind: 
     { $set: { contactName: viewer.name, kind, at: new Date() } },
     { upsert: true, new: true },
   );
-  emitToTrip(trip, 'ack', { contactName: ack.contactName, kind: ack.kind, at: ack.at.toISOString() });
+  emitToTrip(trip, 'ack', { contactId: viewerId, contactName: ack.contactName, kind: ack.kind, at: ack.at.toISOString() });
   eventBus.emit('follower.responded', {
     tripId: String(trip._id),
     responderId: viewerId,
@@ -430,7 +305,7 @@ export async function notifyFamilyOfResponse(
   const trip = await TripModel.findById(tripId);
   if (!trip) return;
   const owner = await UserModel.findById(trip.userId).select('name');
-  const recipients = (await followersOf(String(trip.userId))).filter((id) => id !== responderId);
+  const recipients = (await tripViewerIds(trip)).filter((id) => id !== responderId);
   if (recipients.length === 0) return;
   const text = FAN_OUT_TEXT[kind](responderName, owner?.name ?? 'them');
   const { kind: noticeKind } = RESPONSE_NOTICE[kind];
@@ -471,8 +346,7 @@ export interface ActivityEvent {
  * hours, with what happened on it (started, SOS, missed check-in, who responded, how it ended).
  */
 export async function activityFeed(userId: string) {
-  const people = await followedBy(userId);
-  const ids = [...people.keys()];
+  const [ids, viewerCircles] = await Promise.all([coMemberIds(userId), circleIdsOf(userId)]);
   if (ids.length === 0) return { trips: [] };
 
   const since = new Date(Date.now() - ACTIVITY_WINDOW_MS);
@@ -480,6 +354,7 @@ export async function activityFeed(userId: string) {
     UserModel.find({ _id: { $in: ids } }).select('name'),
     TripModel.find({
       userId: { $in: ids },
+      ...sharedWith(viewerCircles),
       $or: [{ status: { $in: OPEN_STATUSES } }, { startedAt: { $gte: since } }],
     })
       .sort({ startedAt: -1 })
@@ -523,7 +398,7 @@ export async function activityFeed(userId: string) {
       events.sort((a, b) => b.at.getTime() - a.at.getTime());
       const last = await lastKnownLocation(trip);
       return {
-        person: { userId: String(trip.userId), name: who, via: [...(people.get(String(trip.userId)) ?? [])] },
+        person: { userId: String(trip.userId), name: who, via: [...VIA] },
         trip: tripSummary(trip, last),
         events,
       };
@@ -547,7 +422,7 @@ export async function notifyCircleInvite(circleId: string, inviteeId: string, in
     kind: 'circle_invite',
     fromUserId: inviter._id,
     tripId: null,
-    text: `${inviter.name} added you to their circle "${circle.name}". Accept to see each other's trips.`,
+    text: `${inviter.name} invited you to "${circle.name}". Accept to see the trips shared with it.`,
     readAt: null,
     createdAt: new Date(),
   });
@@ -557,7 +432,7 @@ export async function notifyCircleInvite(circleId: string, inviteeId: string, in
 export async function notifyCircleChange(circleId: string, userId: string, change: 'joined' | 'left'): Promise<void> {
   const [circle, user] = await Promise.all([CircleModel.findById(circleId), UserModel.findById(userId).select('name')]);
   if (!circle || !user) return;
-  const recipients = [String(circle.ownerId), ...circle.memberIds.map(String)].filter((id) => id !== userId);
+  const recipients = memberIds(circle).filter((id) => id !== userId);
   if (recipients.length === 0) return;
   const text = change === 'joined' ? `${user.name} joined "${circle.name}".` : `${user.name} left "${circle.name}".`;
   const createdAt = new Date();

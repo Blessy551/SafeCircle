@@ -12,11 +12,11 @@ import { LocationModel } from '../src/modules/locations/locations.model.js';
 import { SosEventModel } from '../src/modules/sos/sosEvents.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
 import { initSocket } from '../src/realtime/socket.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 const SAFE = '1357';
 const DURESS = '2468';
 const WRONG = '0000';
@@ -39,7 +39,7 @@ async function startTrip() {
     .post('/trips')
     .set(auth(riya.token))
     .send({
-      circleId,
+      circleIds: [circleId],
       origin: { lat: 12.95, lng: 77.58 },
       destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
@@ -64,7 +64,7 @@ beforeEach(async () => {
   riya = await register('Riya', 'riya@example.com');
   mom = await register('Mom', 'mom@example.com');
   await request(app).put('/me').set(auth(riya.token)).send({ safePin: SAFE, duressPin: DURESS });
-  circleId = (await post('/circles', { name: 'Family' })).body.circle._id;
+  circleId = (await post('/circles', { name: 'Family' })).body.circle.id;
   await post(`/circles/${circleId}/contacts`, {
     name: 'Mom',
     relationship: 'Mother',

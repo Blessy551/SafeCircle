@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../navigation/go_home.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -25,7 +26,7 @@ _Dest? _destFor(String location) {
 String _titleFor(String location) => switch (_destFor(location)) {
       _Dest.trip => location.startsWith('/live-trip') ? 'Live trip' : 'Start trip',
       _Dest.following => 'Following',
-      _Dest.circle => 'My circle',
+      _Dest.circle => 'Circles',
       _Dest.places => 'Safe places',
       _Dest.settings => 'Settings',
       _ => 'SafeCircle',
@@ -65,8 +66,11 @@ class AppShell extends ConsumerWidget {
       (_Dest.settings, s.navSettings, LucideIcons.settings),
     ];
 
+    // Off Home, system and browser back go Home rather than popping out of the app.
+    Widget backHome(Widget page) => current == _Dest.home ? page : BackGoesHome(child: page);
+
     if (mobile) {
-      return Scaffold(
+      return backHome(Scaffold(
         body: SafeArea(
           bottom: false,
           child: Column(
@@ -89,13 +93,13 @@ class AppShell extends ConsumerWidget {
           onSos: sos,
           tripActive: tripActive,
         ),
-      );
+      ));
     }
 
     // On larger screens, Home and Start trip keep the large SOS button when no
     // trip is running; during a trip TripRuntime floats one over every screen.
     final showSos = !tripActive && (current == _Dest.home || location.startsWith('/start-trip'));
-    return Scaffold(
+    return backHome(Scaffold(
       body: SafeArea(
         child: Column(
           children: [
@@ -106,7 +110,7 @@ class AppShell extends ConsumerWidget {
       ),
       floatingActionButton: showSos ? SosButton(onPressed: sos) : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-    );
+    ));
   }
 }
 
@@ -163,7 +167,7 @@ class _CompactHeader extends StatelessWidget {
               ),
             ),
           ),
-          _HeaderLink(label: 'Circle', icon: LucideIcons.users, selected: circleSelected, onTap: onCircle),
+          _HeaderLink(label: 'Circles', icon: LucideIcons.users, selected: circleSelected, onTap: onCircle),
           _HeaderLink(label: 'Settings', icon: LucideIcons.settings, selected: settingsSelected, onTap: onSettings),
         ],
       ),

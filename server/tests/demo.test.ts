@@ -93,7 +93,7 @@ describe('demo personas and scenarios', () => {
     }
   });
 
-  it('demo parent and brother follow Ananya through circle and family', async () => {
+  it('demo parent and brother follow Ananya through her two circles', async () => {
     const parent = (await request(app).post('/demo/login').send({ persona: 'parent' })).body.accessToken as string;
     const brother = (await request(app).post('/demo/login').send({ persona: 'brother' })).body.accessToken as string;
     await request(app).post('/demo/scenarios/normal_trip').set(auth(parent));
@@ -102,8 +102,8 @@ describe('demo personas and scenarios', () => {
       const ananya = s.body.people.find((p: { name: string }) => p.name === 'Ananya Rao');
       expect(ananya.trip.open).toBe(true);
     }
-    const groups = await request(app).get('/family/groups').set(auth(brother));
-    expect(groups.body.groups[0].code).toBe('RAOFAM');
+    const circles = await request(app).get('/circles').set(auth(brother));
+    expect(circles.body.circles[0].code).toBe('RAOFAM');
   });
 
   it('lets a demo user start a trip without a safe PIN', async () => {
@@ -112,9 +112,8 @@ describe('demo personas and scenarios', () => {
     const me = await request(app).get('/me').set(auth(token));
     expect(me.body.user.hasSafePin).toBe(false);
     const circles = await request(app).get('/circles').set(auth(token));
-    const circleId = circles.body.circles[0]._id as string;
     const res = await request(app).post('/trips').set(auth(token)).send({
-      circleId,
+      circleIds: [circles.body.circles[0].id as string],
       destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     });

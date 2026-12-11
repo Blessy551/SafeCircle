@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +12,7 @@ import 'core/widgets/trip_runtime.dart';
 import 'features/auth/login_screen.dart';
 import 'features/checkin/checkin_screen.dart';
 import 'features/circle/circle_screen.dart';
-import 'features/family/family_groups_screen.dart';
+import 'features/circle/circle_detail_screen.dart';
 import 'features/family/trip_activity_screen.dart';
 import 'features/family/family_person_screen.dart';
 import 'features/family/notifications_screen.dart';
@@ -67,6 +68,19 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
   /// itself is created once instead of on every rebuild.
   final _authChanges = ValueNotifier<int>(0);
   late final GoRouter _router = _buildRouter();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  StreamSubscription<void>? _expiredSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // The router sends the user to /login on its own; this says why.
+    _expiredSub = ref.read(apiClientProvider).sessionExpired.listen((_) {
+      _messengerKey.currentState?.showSnackBar(
+        const SnackBar(content: Text('Your session expired. Sign in again.')),
+      );
+    });
+  }
 
   GoRouter _buildRouter() {
     return GoRouter(
@@ -102,7 +116,12 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
         GoRoute(path: '/sos-countdown', builder: (_, __) => const SosCountdownScreen()),
         GoRoute(path: '/checkin', builder: (_, __) => const CheckinScreen()),
         GoRoute(path: '/fake-call', builder: (_, __) => const FakeCallScreen()),
-        GoRoute(path: '/family', builder: (_, __) => const FamilyGroupsScreen()),
+        // Family groups became circles.
+        GoRoute(path: '/family', redirect: (_, __) => '/circle'),
+        GoRoute(
+          path: '/circle/:id',
+          builder: (_, state) => CircleDetailScreen(circleId: state.pathParameters['id']!),
+        ),
         GoRoute(path: '/activity', redirect: (_, __) => '/following'),
         GoRoute(
           path: '/family/person/:userId',
@@ -115,6 +134,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
 
   @override
   void dispose() {
+    _expiredSub?.cancel();
     _router.dispose();
     _authChanges.dispose();
     super.dispose();
@@ -128,6 +148,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
     return MaterialApp.router(
       title: 'SafeCircle',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: _messengerKey,
       theme: AppTheme.light(highContrast: highContrast),
       routerConfig: _router,
       builder: (context, child) => Theme(

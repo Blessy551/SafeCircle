@@ -42,7 +42,7 @@ export interface EventMap {
   };
   'alert.requested': {
     tripId: string;
-    reason: 'sos' | 'missed_checkin' | 'buddy_nudge' | 'all_clear' | 'trip_started' | 'still_unconfirmed';
+    reason: 'sos' | 'missed_checkin' | 'buddy_nudge' | 'all_clear' | 'trip_started' | 'still_unconfirmed' | 'sos_reminder';
     contactId?: string;
     summary?: string;
     windowKey?: string;
@@ -85,10 +85,23 @@ export interface EventMap {
     responderName: string;
     kind: 'on_my_way' | 'checking' | 'reached';
   };
-  'contact.removed': {
-    ownerId: string;
-    contactId: string;
-    contactName: string;
+  'circle.member_removed': {
+    circleId: string;
+    userId: string;
+  };
+  'circle.email_only_removed': {
+    circleId: string;
+    entryId: string;
+  };
+  /** An SOS has had no activity for 24 h; sent once per trip. */
+  'sos.still_open': {
+    tripId: string;
+  };
+  'circle.deleted': {
+    circleId: string;
+    /** Members other than the person who deleted it. */
+    memberIds: string[];
+    emailOnlyIds: string[];
   };
 }
 

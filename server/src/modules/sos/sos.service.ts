@@ -1,11 +1,10 @@
+import mongoose from 'mongoose';
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { cancelTimersForTrip } from '../../timers/timerService.js';
 import { requirePin } from '../auth/auth.service.js';
-import { CircleModel } from '../circles/circles.model.js';
-import { ContactModel } from '../contacts/contacts.model.js';
-import { followersOf } from '../family/family.service.js';
+import { circleIdsOf, widenToAllCircles } from '../trips/followers.service.js';
 import { isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
 import { emitStatus, isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
 import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
@@ -65,7 +64,14 @@ export async function triggerSos(
   // Everything below is idempotent, so it also runs on a retry. If the first attempt
   // recorded the SOS but the server died before alerting, the client's retry still
   // gets the circle notified (the alert idempotency key prevents duplicates).
-  const duress = opts.showAs ? { at: trip.duress?.at ?? new Date(), shownStatus: opts.showAs } : null;
+  const duress = opts.showAs
+    ? {
+        at: trip.duress?.at ?? new Date(),
+        shownStatus: opts.showAs,
+        // Keep what the traveller was shown when the SOS widened the trip.
+        ...(trip.duress?.shownCircleIds ? { shownCircleIds: trip.duress.shownCircleIds } : {}),
+      }
+    : null;
   let currentTrip: ITrip = trip;
   if (trip.status === 'active' || trip.status === 'checkin_due' || trip.status === 'alert') {
     try {
@@ -90,6 +96,10 @@ export async function triggerSos(
     // The traveller pressed SOS in the open, so there is nothing left to hide.
     currentTrip = await setDuress(currentTrip, null);
   }
+
+  // SOS reaches everyone: every circle the traveller is in, each person with their own link.
+  // Before any alert, so the alerts already go to all of them.
+  currentTrip = (await widenToAllCircles(tripId)) ?? currentTrip;
 
   await cancelTimersForTrip(tripId, [
     'eta_due',
@@ -128,10 +138,26 @@ async function setDuress(trip: ITrip, duress: ITrip['duress']): Promise<ITrip> {
 const EMERGENCY_TRIP_MS = 2 * 60 * 60 * 1000;
 
 /**
+ * SOS pressed on a trip screen. A trip the traveller sees as ended must not get the alerts:
+ * the SOS opens an emergency trip instead, with the same sosId. A retry of an SOS that was
+ * recorded while the trip was open stays on that trip.
+ */
+export async function triggerTripSos(
+  userId: string,
+  tripId: string,
+  input: { sosId: string; triggeredBy: SosTrigger; location?: { lat: number; lng: number }; pressedAt?: string },
+) {
+  const trip = mongoose.Types.ObjectId.isValid(tripId) ? await TripModel.findOne({ _id: tripId, userId }) : null;
+  if (!trip) throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
+  const recordedHere = await SosEventModel.exists({ sosId: input.sosId, tripId: trip._id });
+  if (!recordedHere && !isShownOpen(trip)) return triggerEmergencySos(userId, input);
+  return triggerSos(userId, tripId, input);
+}
+
+/**
  * SOS pressed with no trip running. Uses the open trip if there is one; otherwise opens an
- * emergency trip on the user's first circle that has contacts, so every contact gets their
- * live link with the SOS. With no such circle, the trip has no circle and the SOS reaches family
- * and shared-circle members only. Idempotent on sosId: a retry never opens a second trip.
+ * emergency trip shared with every circle the user is in, so everyone gets their live link with
+ * the SOS. Idempotent on sosId: a retry never opens a second trip.
  */
 export async function triggerEmergencySos(
   userId: string,
@@ -143,27 +169,13 @@ export async function triggerEmergencySos(
     (await TripModel.findOne({ userId, ...SHOWN_OPEN }).sort({ startedAt: -1 }));
 
   if (!trip) {
-    const circles = await CircleModel.find({ ownerId: userId }).sort({ createdAt: 1 });
-    let circleId: string | null = null;
-    for (const c of circles) {
-      if (await ContactModel.exists({ circleId: c._id })) {
-        circleId = String(c._id);
-        break;
-      }
-    }
-    if (!circleId && (await followersOf(userId)).length === 0) {
-      throw new AppError(
-        400,
-        'NO_CONTACTS',
-        'Nobody is in your circle or family yet, so SOS cannot reach anyone. Add a contact, or call 112 now.',
-      );
-    }
     const loc = input.location;
     try {
+      // startTrip answers NO_CONTACTS when none of the circles has anyone else in it.
       ({ trip } = await startTrip(
         userId,
         {
-          circleId,
+          circleIds: (await circleIdsOf(userId)).map(String),
           origin: loc,
           destination: loc
             ? { ...loc, label: 'SOS location' }

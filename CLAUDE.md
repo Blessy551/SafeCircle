@@ -1,6 +1,6 @@
 # SafeCircle: rules for the coding agent
 
-Read these before any task: `docs/01-requirements-and-system-design.md`, then the spec for the part you are building (`docs/02-backend-spec.md` or `docs/03-ui-spec.md`).
+Read these before any task: `01-requirements-and-system-design.md`, then the spec for the part you are building (`02-backend-spec.md` or `03-ui-spec.md`).
 
 Rules
 - Do the task in the prompt only. Do not add features, refactor unrelated code, or rewrite the docs.
@@ -46,3 +46,15 @@ Never build admin, warden or hostel features
 3. Review the changed files.
 4. Remove unnecessary code.
 5. Explain what changed and any remaining issues.
+
+
+Context: SafeCircle is a personal-safety website. Stack: Node/Express/TypeScript/MongoDB/Socket.IO server (server/), Flutter web app for the traveller (mobile/), React/Vite "circle view" for watchers (web/), deployed with infra/deploy.ps1 (Docker Compose + Caddy on EC2). Live at https://safecircle-app.duckdns.org.
+
+Rules for this task:
+- First read the relevant code and tell me what you found before changing anything. If what I describe doesn't match the code, stop and tell me.
+- Create a new branch off the latest main for this task. Don't commit to main.
+- Change only what this task needs. Don't refactor unrelated code, don't add dependencies unless you say why first.
+- Don't remove or weaken existing safety behaviour (SOS, escalation, PIN checks, duress PIN) without asking.
+- Add or update server tests for any server logic you change. Run the server tests and `flutter analyze` in mobile/ before finishing. Run `npm run build` in web/ if you touched it.
+- If a change needs a new .env variable, add it to the .env template in infra/ and list it in your summary.
+- Finish with: files changed, what to test manually, any migration or deploy-order notes, and anything you weren't sure about.

@@ -34,12 +34,13 @@ export async function deleteDemoData(db, { dryRun, log = console.log }) {
     log(`${dryRun ? 'Would delete' : 'Deleted'} ${count} from ${name}`);
   };
   // `deletedIds` are left out so the dry run does not count documents that go away entirely.
-  const removeMembers = async (name, userIds, deletedIds) => {
+  // Circles keep `members: [{ userId }]`; legacy family groups keep `memberIds`.
+  const removeMembers = async (name, userIds, deletedIds, path = 'memberIds') => {
     const col = db.collection(name);
-    const filter = { _id: { $nin: deletedIds }, memberIds: { $in: userIds } };
-    const count = dryRun
-      ? await col.countDocuments(filter)
-      : (await col.updateMany(filter, { $pull: { memberIds: { $in: userIds } } })).modifiedCount;
+    const match = path === 'members' ? { 'members.userId': { $in: userIds } } : { memberIds: { $in: userIds } };
+    const pull = path === 'members' ? { members: { userId: { $in: userIds } } } : { memberIds: { $in: userIds } };
+    const filter = { _id: { $nin: deletedIds }, ...match };
+    const count = dryRun ? await col.countDocuments(filter) : (await col.updateMany(filter, { $pull: pull })).modifiedCount;
     log(`${dryRun ? 'Would remove' : 'Removed'} demo members from ${count} other ${name}`);
   };
 
@@ -52,7 +53,12 @@ export async function deleteDemoData(db, { dryRun, log = console.log }) {
 
   const userIds = users.map((u) => u._id);
   const tripIds = await idsOf('trips', { userId: { $in: userIds } });
-  const circleIds = await idsOf('circles', { ownerId: { $in: userIds } });
+  // Circles a demo user owns go, and so does the demo family circle (its code was published).
+  const circleIds = await idsOf('circles', { $or: [{ ownerId: { $in: userIds } }, { code: DEMO_FAMILY_CODE }] });
+  const lost = await db
+    .collection('circles')
+    .countDocuments({ _id: { $in: circleIds }, members: { $elemMatch: { userId: { $nin: userIds } } } });
+  if (lost > 0) log(`Note: ${lost} demo circle(s) have non-demo members, who will lose them`);
 
   // Families with nobody but demo users go; in mixed ones only the demo users are removed.
   const familyIds = await idsOf('familygroups', {
@@ -79,7 +85,7 @@ export async function deleteDemoData(db, { dryRun, log = console.log }) {
     $or: [{ circleId: { $in: circleIds } }, { inviterId: { $in: userIds } }, { inviteeId: { $in: userIds } }],
   });
   await remove('circles', { _id: { $in: circleIds } });
-  await removeMembers('circles', userIds, circleIds);
+  await removeMembers('circles', userIds, circleIds, 'members');
 
   await remove('familygroups', { _id: { $in: familyIds } });
   await removeMembers('familygroups', userIds, familyIds);

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../services/web/web_bridge.dart';
 import 'app_providers.dart';
 
 /// Everyone who shares their trips with the user, with their current or latest trip.
@@ -26,16 +28,22 @@ class NotificationsState {
   const NotificationsState({this.unread = 0, this.items = const [], this.fresh = const []});
 }
 
-/// Polls /notifications while signed in. Trip starts, SOS, missed check-ins and
-/// arrivals of family members show up here within a few seconds.
+/// Polls /notifications while signed in and the tab is visible. Trip starts, SOS, missed
+/// check-ins and arrivals of family members show up here within about 15 seconds.
 class NotificationsNotifier extends StateNotifier<NotificationsState> {
   final Ref _ref;
   Timer? _timer;
   final Set<String> _seen = {};
   bool _primed = false;
 
+  static const _interval = Duration(seconds: 15);
+
   NotificationsNotifier(this._ref) : super(const NotificationsState()) {
     _ref.listen<AuthState>(authProvider, (_, next) => _sync(next.authenticated), fireImmediately: true);
+    // Catch up as soon as a hidden tab comes back.
+    WebBridge.onPageVisible(() {
+      if (mounted && _timer != null) unawaited(refresh());
+    });
   }
 
   void _sync(bool authenticated) {
@@ -46,10 +54,13 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     state = const NotificationsState();
     if (!authenticated) return;
     unawaited(refresh());
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(refresh()));
+    _timer = Timer.periodic(_interval, (_) {
+      if (WebBridge.pageVisible) unawaited(refresh());
+    });
   }
 
   Future<void> refresh() async {
+    if (!_ref.read(authProvider).authenticated) return;
     try {
       final res = await _ref.read(apiClientProvider).request('GET', '/notifications');
       final items = List<Map<String, dynamic>>.from((res['notifications'] as List?) ?? []);
@@ -65,11 +76,13 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
         _ref.invalidate(tripActivityProvider);
         if (fresh.any((n) => (n['kind'] as String? ?? '').startsWith('circle_'))) {
           _ref.invalidate(circleInvitesProvider);
-          _ref.invalidate(sharedCirclesProvider);
+          _ref.invalidate(circlesProvider);
+          _ref.invalidate(contactsDirectoryProvider);
         }
       }
-    } catch (_) {
-      // Offline; try again on the next tick.
+    } catch (e) {
+      // Offline or a server error; the next tick tries again. A dead session signs out via ApiClient.
+      debugPrint('Notifications poll failed: $e');
     }
   }
 
@@ -96,7 +109,7 @@ final notificationsProvider = StateNotifierProvider<NotificationsNotifier, Notif
 /// Short written status, never color alone.
 String personStatusText(Map<String, dynamic> person) {
   final trip = person['trip'] as Map<String, dynamic>?;
-  if (trip == null) return 'No trip right now';
+  if (trip == null) return 'No trip shared with you';
   final label = trip['statusLabel'] as String? ?? '';
   final dest = (trip['destination'] as Map?)?['label'] ?? '';
   return trip['open'] == true ? '$label to $dest' : '$label at $dest';
@@ -108,7 +121,8 @@ String agoText(String? iso) {
   final d = DateTime.now().difference(t.toLocal());
   if (d.inSeconds < 60) return 'just now';
   if (d.inMinutes < 60) return '${d.inMinutes} min ago';
-  return '${d.inHours} h ago';
+  if (d.inHours < 24) return '${d.inHours} h ago';
+  return '${d.inDays} d ago';
 }
 
 final circleInvitesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
@@ -116,7 +130,25 @@ final circleInvitesProvider = FutureProvider.autoDispose<List<Map<String, dynami
   return List<Map<String, dynamic>>.from(res['invites'] as List);
 });
 
-final sharedCirclesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final res = await ref.watch(apiClientProvider).request('GET', '/circles/shared');
+/// Every circle the user is in. Owners also get `emailOnly` and `pendingInvites`.
+final circlesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  if (!ref.watch(authProvider).authenticated) return [];
+  final res = await ref.read(apiClientProvider).request('GET', '/circles');
   return List<Map<String, dynamic>>.from(res['circles'] as List);
 });
+
+/// Everyone the user shares at least one circle with, each once, with the circles they share.
+final contactsDirectoryProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  if (!ref.watch(authProvider).authenticated) return [];
+  final res = await ref.read(apiClientProvider).request('GET', '/contacts');
+  return List<Map<String, dynamic>>.from(res['contacts'] as List);
+});
+
+/// After joining, leaving or changing a circle: everything that depends on who is in which.
+void refreshCircles(WidgetRef ref) {
+  ref.invalidate(circlesProvider);
+  ref.invalidate(circleInvitesProvider);
+  ref.invalidate(contactsDirectoryProvider);
+  ref.invalidate(familyStatusProvider);
+  ref.invalidate(tripActivityProvider);
+}

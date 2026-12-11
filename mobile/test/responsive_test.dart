@@ -23,13 +23,38 @@ class _FakeApi extends ApiClient {
     return switch (path) {
       '/circles' => {
           'circles': [
-            {'_id': 'c1', 'name': 'Family and close friends from the hostel'},
+            {
+              'id': 'c1',
+              'name': 'Family and close friends from the hostel',
+              'isOwner': true,
+              'code': 'ABC234',
+              'pendingInvites': 1,
+              'members': [
+                {'userId': 'me', 'name': 'Ananya Rao', 'isYou': true, 'isOwner': true},
+                {'userId': 'u2', 'name': 'Rohan Venkataraman', 'isYou': false, 'isOwner': false},
+                {'userId': 'u3', 'name': 'Meera Rao', 'isYou': false, 'isOwner': false},
+              ],
+              'emailOnly': [
+                {'id': 'e1', 'name': 'Kiran Subramanian', 'relationship': 'Aunt'},
+              ],
+            },
           ],
         },
-      '/circles/c1/contacts' => {
+      '/circles/invites' => {
+          'invites': [
+            {'id': 'i1', 'circleId': 'c2', 'circleName': 'Night shift at the library', 'inviterName': 'Priyanka Venkatesh'},
+          ],
+        },
+      '/contacts' => {
           'contacts': [
-            {'_id': 'k1', 'name': 'Meera Rao', 'relationship': 'Mother', 'email': 'm@x.io', 'phone': '+910000000001', 'role': 'watcher'},
-            {'_id': 'k2', 'name': 'Rohan Venkataraman', 'relationship': 'Brother', 'email': 'r@x.io', 'phone': '+910000000002', 'role': 'responder'},
+            {
+              'userId': 'u2',
+              'name': 'Rohan Venkataraman',
+              'phone': '+910000000002',
+              'circles': [
+                {'id': 'c1', 'name': 'Family and close friends from the hostel'},
+              ],
+            },
           ],
         },
       '/family/status' => {
@@ -137,7 +162,7 @@ void main() {
 
   testWidgets('no overflow on the other screens at 375px', (tester) async {
     await _openApp(tester, _phone);
-    for (final page in ['/family', '/notifications', '/checkin', '/fake-call']) {
+    for (final page in ['/circle/c1', '/notifications', '/checkin', '/fake-call']) {
       await _visit(tester, page);
       _expectNoOverflow(tester, page);
     }
@@ -164,8 +189,8 @@ void main() {
     expect(find.bySemanticsLabel('Trip'), findsOneWidget);
     expect(find.bySemanticsLabel('Places'), findsOneWidget);
     expect(find.bySemanticsLabel('Send SOS alert to your circle'), findsOneWidget);
-    // Circle and Settings stay one tap away in the header.
-    expect(find.widgetWithText(TextButton, 'Circle'), findsOneWidget);
+    // Circles and Settings stay one tap away in the header.
+    expect(find.widgetWithText(TextButton, 'Circles'), findsOneWidget);
     expect(find.widgetWithText(TextButton, 'Settings'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Trip'));
@@ -176,7 +201,7 @@ void main() {
 
   testWidgets('desktop: top bar tabs, no bottom bar', (tester) async {
     await _openApp(tester, _desktop);
-    for (final tab in ['Home', 'Trip', 'Circle', 'Places', 'Settings']) {
+    for (final tab in ['Home', 'Trip', 'Circles', 'Places', 'Settings']) {
       expect(find.widgetWithText(TextButton, tab), findsOneWidget, reason: tab);
     }
     expect(find.bySemanticsLabel('Trip'), findsNothing);

@@ -4,10 +4,21 @@ export interface TemplateContext {
   name: string;
   time: string;
   link: string;
-  locationLink: string;
+  /** Where they were last seen. Null when no position is known at all. */
+  location?: { lat: number; lng: number } | null;
+  /** The traveller's phone, for the Call button. */
+  phone?: string | null;
   summary?: string;
   /** The duress PIN was used: a call could tell the person with them that help is coming. */
   silent?: boolean;
+  /** How the trip ended, for the all-clear wording. */
+  endReason?: 'arrived' | 'cancelled';
+}
+
+export interface EmailContent {
+  subject: string;
+  text: string;
+  html: string;
 }
 
 function clampSms(text: string): string {
@@ -41,13 +52,136 @@ export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string
       return clampSms(
         `SafeCircle final alert: ${ctx.name} is still unconfirmed at ${ctx.time}. Please call them. Live: ${ctx.link}`,
       );
+    case 'sos_reminder':
+      return clampSms(`SafeCircle: the SOS from ${ctx.name} is still open at ${ctx.time}. Live: ${ctx.link}`);
   }
 }
 
-export function renderVerificationEmail(code: string): { subject: string; body: string } {
-  return {
-    subject: 'Your SafeCircle code',
-    body: [
+// ---------------------------------------------------------------------------------------------
+// HTML email. One table layout, inline styles only, no images, no external CSS, so Gmail (app
+// and web) renders it as written. Red is used for SOS only.
+
+const COLORS = {
+  page: '#EAF2F2',
+  card: '#FFFFFF',
+  ink: '#15263C',
+  muted: '#55667A',
+  line: '#D5E2E4',
+  navy: '#1F3A5F',
+  sos: '#B3261E',
+  safe: '#2E7D57',
+  warnBg: '#FDE6C4',
+  warnLine: '#F5A341',
+};
+const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+type ButtonKind = 'sos' | 'primary' | 'secondary';
+interface Button {
+  label: string;
+  href: string;
+  kind: ButtonKind;
+}
+
+/** A table cell with a background colour around a link: renders as a button in every client. */
+function buttonHtml(b: Button): string {
+  const bg = b.kind === 'sos' ? COLORS.sos : b.kind === 'primary' ? COLORS.navy : COLORS.card;
+  const fg = b.kind === 'secondary' ? COLORS.navy : '#FFFFFF';
+  const border = b.kind === 'secondary' ? COLORS.navy : bg;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px 0;">
+<tr><td align="center" bgcolor="${bg}" style="background:${bg};border:2px solid ${border};border-radius:10px;">
+<a href="${escapeHtml(b.href)}" target="_blank" style="display:block;padding:14px 18px;font-family:${FONT};font-size:17px;line-height:20px;font-weight:700;color:${fg};text-decoration:none;">${escapeHtml(b.label)}</a>
+</td></tr></table>`;
+}
+
+interface Layout {
+  heading: string;
+  /** Colour of the band at the top. */
+  tone: 'sos' | 'normal' | 'safe';
+  /** Highlighted box above everything else. */
+  warning?: string;
+  paragraphs: string[];
+  buttons: Button[];
+  /** Raw HTML placed after the paragraphs (already escaped by the caller). */
+  extraHtml?: string;
+}
+
+function layout(l: Layout): string {
+  const band = l.tone === 'sos' ? COLORS.sos : l.tone === 'safe' ? COLORS.safe : COLORS.navy;
+  const warning = l.warning
+    ? `<tr><td style="padding:0 24px 16px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${COLORS.warnBg};border:2px solid ${COLORS.warnLine};border-radius:10px;padding:14px 16px;font-family:${FONT};font-size:16px;line-height:24px;font-weight:700;color:${COLORS.ink};">${escapeHtml(l.warning)}</td></tr></table></td></tr>`
+    : '';
+  const paragraphs = l.paragraphs
+    .map(
+      (p) =>
+        `<p style="margin:0 0 14px 0;font-family:${FONT};font-size:16px;line-height:24px;color:${COLORS.ink};">${escapeHtml(p)}</p>`,
+    )
+    .join('');
+  const buttons = l.buttons.length
+    ? `<tr><td style="padding:4px 24px 12px 24px;">${l.buttons.map(buttonHtml).join('')}</td></tr>`
+    : '';
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(l.heading)}</title></head>
+<body style="margin:0;padding:0;background:${COLORS.page};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${COLORS.page};">
+<tr><td align="center" style="padding:16px 8px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:${COLORS.card};border:1px solid ${COLORS.line};border-radius:12px;">
+<tr><td style="background:${band};border-radius:12px 12px 0 0;padding:18px 24px;font-family:${FONT};font-size:22px;line-height:28px;font-weight:800;color:#FFFFFF;">${escapeHtml(l.heading)}</td></tr>
+<tr><td style="height:16px;line-height:16px;font-size:0;">&nbsp;</td></tr>
+${warning}
+<tr><td style="padding:0 24px 4px 24px;">${paragraphs}${l.extraHtml ?? ''}</td></tr>
+${buttons}
+<tr><td style="padding:8px 24px 20px 24px;border-top:1px solid ${COLORS.line};font-family:${FONT};font-size:13px;line-height:20px;color:${COLORS.muted};">Sent by SafeCircle because you are in this person's circle.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+function mapsUrl(loc: { lat: number; lng: number }): string {
+  return `https://www.google.com/maps/search/?api=1&query=${loc.lat.toFixed(5)},${loc.lng.toFixed(5)}`;
+}
+
+/** tel: needs digits and a leading plus only. */
+function telUrl(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, '')}`;
+}
+
+function callable(phone: string | null | undefined): phone is string {
+  return Boolean(phone && phone.replace(/[^\d]/g, '').length >= 3);
+}
+
+/** Plain-text part: the same lines, with every URL written out. */
+function textPart(lines: Array<string | null | false | undefined>, buttons: Button[]): string {
+  const body = lines.filter(Boolean) as string[];
+  const links = buttons.map((b) => `${b.label}: ${b.href.startsWith('tel:') ? b.href.slice(4) : b.href}`);
+  return [...body, '', ...links].join('\n').trim();
+}
+
+function email(subject: string, l: Layout, textLines: Array<string | null | false | undefined>): EmailContent {
+  return { subject, html: layout(l), text: textPart(textLines, l.buttons) };
+}
+
+export function renderVerificationEmail(code: string): EmailContent {
+  const spaced = code.split('').join(' ');
+  const box = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 18px 0;"><tr><td align="center" style="background:${COLORS.page};border:1px solid ${COLORS.line};border-radius:10px;padding:18px 12px;font-family:'Courier New', Courier, monospace;font-size:32px;line-height:40px;font-weight:800;letter-spacing:6px;color:${COLORS.ink};">${escapeHtml(spaced)}</td></tr></table>`;
+  return email(
+    'Your SafeCircle code',
+    {
+      heading: 'Your SafeCircle code',
+      tone: 'normal',
+      paragraphs: ['Enter this code in SafeCircle to verify your email address. It expires in 10 minutes.'],
+      extraHtml:
+        box +
+        `<p style="margin:0 0 14px 0;font-family:${FONT};font-size:14px;line-height:22px;color:${COLORS.muted};">If you did not sign up for SafeCircle, ignore this email.</p>`,
+      buttons: [],
+    },
+    [
       'Hello from SafeCircle.',
       '',
       `Your code is ${code}`,
@@ -55,93 +189,115 @@ export function renderVerificationEmail(code: string): { subject: string; body: 
       'Enter it in SafeCircle to verify your email address. It expires in 10 minutes.',
       '',
       'If you did not sign up for SafeCircle, ignore this email.',
-    ].join('\n'),
-  };
+    ],
+  );
 }
 
-export function renderEmailContent(
-  reason: AlertReason,
-  ctx: TemplateContext,
-): { subject: string; body: string } {
+export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): EmailContent {
+  const live = (label: string, kind: ButtonKind): Button => ({ label, href: ctx.link, kind });
+  const maps: Button[] = ctx.location
+    ? [{ label: 'Open location in Google Maps', href: mapsUrl(ctx.location), kind: 'secondary' }]
+    : [];
+  const call: Button[] = callable(ctx.phone)
+    ? [{ label: `Call ${ctx.name}`, href: telUrl(ctx.phone), kind: 'secondary' }]
+    : [];
+  const call112: Button = { label: 'Call 112', href: 'tel:112', kind: 'secondary' };
+  const summary = ctx.summary ? `Summary: ${ctx.summary}` : null;
+  const noLocation = ctx.location ? null : 'No location has been shared yet.';
+
   switch (reason) {
-    case 'sos':
+    case 'sos': {
       if (ctx.silent) {
-        return {
-          subject: `SafeCircle silent SOS: ${ctx.name} may be in danger`,
-          body: [
-            `SafeCircle: ${ctx.name} used their duress PIN at ${ctx.time}. Someone may be forcing them to say they are safe.`,
-            'Do not call or text them: their phone shows nothing unusual, and a call could put them at risk.',
-            `Last known location: ${ctx.locationLink}`,
-            `Follow live trip: ${ctx.link}`,
-            'Call 112 and share this location.',
-          ].join('\n'),
-        };
+        const warning =
+          'Do not call or text them. Their phone shows nothing unusual, and a call could put them at risk.';
+        const buttons = [live('Open live trip', 'sos'), ...maps, call112];
+        const lines = [
+          `${ctx.name} used their duress PIN at ${ctx.time}. Someone may be forcing them to say they are safe.`,
+          'Call 112 and share this location.',
+          noLocation,
+        ];
+        return email(
+          `SafeCircle silent SOS: ${ctx.name} may be in danger`,
+          { heading: `Silent SOS: ${ctx.name} may be in danger`, tone: 'sos', warning, paragraphs: lines.filter(Boolean) as string[], buttons },
+          [`SafeCircle: ${warning}`, ...lines],
+        );
       }
-      return {
-        subject: `SafeCircle SOS: ${ctx.name} needs help`,
-        body: [
-          `SafeCircle: ${ctx.name} pressed SOS at ${ctx.time}.`,
-          ctx.summary ? `Summary: ${ctx.summary}` : null,
-          `Last known location: ${ctx.locationLink}`,
-          `Follow live trip: ${ctx.link}`,
-          'Please call them now.',
-        ]
-          .filter(Boolean)
-          .join('\n'),
-      };
-    case 'missed_checkin':
-      return {
-        subject: `SafeCircle Alert: ${ctx.name} has not confirmed arrival`,
-        body: [
-          `SafeCircle: ${ctx.name} has not confirmed arrival as of ${ctx.time}.`,
-          ctx.summary ? `Summary: ${ctx.summary}` : null,
-          `Last known location: ${ctx.locationLink}`,
-          `Follow live trip: ${ctx.link}`,
-        ]
-          .filter(Boolean)
-          .join('\n'),
-      };
-    case 'buddy_nudge':
-      return {
-        subject: `SafeCircle Check-in: Please check on ${ctx.name}`,
-        body: [
-          `SafeCircle: ${ctx.name} missed a check-in at ${ctx.time}.`,
-          ctx.summary ? `Summary: ${ctx.summary}` : null,
-          `Last known location: ${ctx.locationLink}`,
-          `Follow live trip: ${ctx.link}`,
-        ]
-          .filter(Boolean)
-          .join('\n'),
-      };
-    case 'all_clear':
-      return {
-        subject: `SafeCircle All-Clear: ${ctx.name} arrived safely`,
-        body: `${ctx.name} has arrived safely. You no longer need to follow this trip.`,
-      };
-    case 'trip_started':
-      return {
-        subject: `SafeCircle: ${ctx.name} started a trip`,
-        body: [
-          `SafeCircle: ${ctx.name} started a trip at ${ctx.time} and chose you to follow along.`,
-          ctx.summary ? ctx.summary : null,
-          `Follow live trip: ${ctx.link}`,
-          'You will get another message if they need help.',
-        ]
-          .filter(Boolean)
-          .join('\n'),
-      };
-    case 'still_unconfirmed':
-      return {
-        subject: `SafeCircle Final Alert: ${ctx.name} is still unconfirmed`,
-        body: [
-          `SafeCircle: ${ctx.name} has still not confirmed they are safe as of ${ctx.time}.`,
-          ctx.summary ? `Summary: ${ctx.summary}` : null,
-          `Last known location: ${ctx.locationLink}`,
-          `Follow live trip: ${ctx.link}`,
-          'Please call them or go to them. This is the last automatic alert for this trip.',
-        ]
-          .filter(Boolean)
-          .join('\n'),
-      };
+      const buttons = [live('Open live trip', 'sos'), ...maps, ...call, call112];
+      const lines = [`${ctx.name} pressed SOS at ${ctx.time}.`, summary, 'Please call them now.', noLocation];
+      return email(
+        `SafeCircle SOS: ${ctx.name} needs help`,
+        { heading: `SOS: ${ctx.name} needs help`, tone: 'sos', paragraphs: lines.filter(Boolean) as string[], buttons },
+        lines,
+      );
+    }
+    case 'missed_checkin': {
+      const buttons = [live('Open live trip', 'primary'), ...maps, ...call];
+      const lines = [`${ctx.name} has not confirmed arrival as of ${ctx.time}.`, summary, noLocation];
+      return email(
+        `SafeCircle Alert: ${ctx.name} has not confirmed arrival`,
+        { heading: `${ctx.name} has not confirmed arrival`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
+        lines,
+      );
+    }
+    case 'still_unconfirmed': {
+      const buttons = [live('Open live trip', 'primary'), ...maps, ...call];
+      const lines = [
+        `${ctx.name} has still not confirmed they are safe as of ${ctx.time}.`,
+        summary,
+        'Please call them or go to them. This is the last automatic alert for this trip.',
+        noLocation,
+      ];
+      return email(
+        `SafeCircle Final Alert: ${ctx.name} is still unconfirmed`,
+        { heading: `${ctx.name} is still unconfirmed`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
+        lines,
+      );
+    }
+    case 'buddy_nudge': {
+      const buttons = [live('Open live trip', 'primary'), ...call];
+      const lines = [`${ctx.name} missed a check-in at ${ctx.time}.`, summary];
+      return email(
+        `SafeCircle Check-in: Please check on ${ctx.name}`,
+        { heading: `Please check on ${ctx.name}`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
+        lines,
+      );
+    }
+    case 'trip_started': {
+      const buttons = [live('Follow live trip', 'primary')];
+      const lines = [
+        `${ctx.name} started a trip at ${ctx.time} and chose you to follow along.`,
+        ctx.summary ?? null,
+        'You will get another message if they need help.',
+      ];
+      return email(
+        `SafeCircle: ${ctx.name} started a trip`,
+        { heading: `${ctx.name} started a trip`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
+        lines,
+      );
+    }
+    case 'sos_reminder': {
+      const buttons = [live('Open live trip', 'sos'), ...maps, ...(ctx.silent ? [] : call), call112];
+      const lines = [
+        `The SOS from ${ctx.name} is still open at ${ctx.time}, and nothing has changed on it for 24 hours.`,
+        ctx.silent ? 'Do not call or text them.' : 'Please check that they are safe.',
+        noLocation,
+      ];
+      return email(
+        `SafeCircle: SOS from ${ctx.name} is still open`,
+        { heading: `SOS from ${ctx.name} is still open`, tone: 'sos', paragraphs: lines.filter(Boolean) as string[], buttons },
+        lines,
+      );
+    }
+    case 'all_clear': {
+      const arrived = ctx.endReason !== 'cancelled';
+      const line = arrived
+        ? `${ctx.name} has arrived safely. You no longer need to follow this trip.`
+        : `${ctx.name} has ended the trip and is marked safe. You no longer need to follow this trip.`;
+      return email(
+        arrived ? `SafeCircle All-Clear: ${ctx.name} arrived safely` : `SafeCircle All-Clear: ${ctx.name} is marked safe`,
+        { heading: arrived ? `${ctx.name} arrived safely` : `${ctx.name} is marked safe`, tone: 'safe', paragraphs: [line], buttons: [] },
+        [line],
+      );
+    }
   }
 }

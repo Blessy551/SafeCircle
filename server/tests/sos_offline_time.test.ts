@@ -23,12 +23,12 @@ beforeEach(async () => {
   mom = { Authorization: `Bearer ${b.accessToken}` };
   riyaId = a.user.id;
   await request(app).put('/me').set(riya).send({ safePin: '1357' });
-  const group = (await request(app).post('/family/groups').set(riya).send({ name: 'Home' })).body.group;
-  await request(app).post('/family/groups/join').set(mom).send({ code: group.code });
+  const circle = (await request(app).post('/circles').set(riya).send({ name: 'Home' })).body.circle;
+  await request(app).post('/circles/join').set(mom).send({ code: circle.code });
   const trip = await request(app)
     .post('/trips')
     .set(riya)
-    .send({ destination: { ...later, label: 'Library' }, expectedArrival: minutesAgo(-30) });
+    .send({ circleIds: [circle.id], destination: { ...later, label: 'Library' }, expectedArrival: minutesAgo(-30) });
   expect(trip.status).toBe(201);
   tripId = trip.body.trip._id;
 });

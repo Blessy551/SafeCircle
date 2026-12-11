@@ -45,15 +45,18 @@ class _FakeApi extends ApiClient {
     return switch (path) {
       '/circles' => {
           'circles': [
-            {'_id': 'c1', 'name': 'Family'},
+            {
+              'id': 'c1',
+              'name': 'Family',
+              'code': 'ABC234',
+              'isOwner': true,
+              'members': [
+                {'userId': 'u1', 'name': 'Me', 'isYou': true, 'isOwner': true},
+                {'userId': 'u-mom', 'name': 'Mom', 'isYou': false, 'isOwner': false},
+              ],
+            },
           ],
         },
-      '/circles/c1/contacts' => {
-          'contacts': [
-            {'_id': 'k1', 'name': 'Meera', 'email': 'm@x.io', 'phone': '+910000000001', 'role': 'responder'},
-          ],
-        },
-      '/family/groups' => {'groups': <Object>[]},
       '/family/status' => {'people': <Object>[]},
       '/notifications' => {'notifications': <Object>[], 'unread': 0},
       '/me/routes' => {'routes': <Object>[]},

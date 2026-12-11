@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/api/api_client.dart';
 import '../../services/location/location_service.dart';
@@ -59,7 +60,19 @@ class AuthState {
 class AuthNotifier extends StateNotifier<AuthState> {
   final ApiClient _api;
 
-  AuthNotifier(this._api) : super(const AuthState());
+  AuthNotifier(this._api) : super(const AuthState()) {
+    _expiredSub = _api.sessionExpired.listen((_) {
+      if (state.authenticated) state = const AuthState(loading: false, authenticated: false);
+    });
+  }
+
+  late final StreamSubscription<void> _expiredSub;
+
+  @override
+  void dispose() {
+    _expiredSub.cancel();
+    super.dispose();
+  }
 
   Future<void> init() async {
     await _api.loadTokens();

@@ -5,6 +5,21 @@ import { isTransitionConflict, transitionTripStatus } from '../modules/trips/tri
 import { cancelTimersForTrip, scheduleTimer } from '../timers/timerService.js';
 import { TimerModel } from '../timers/timers.model.js';
 import { registerTimerHandler } from '../timers/worker.js';
+import type { TimerType } from '../timers/timers.model.js';
+
+/**
+ * Schedules the next step of a check-in once. A timer can run twice (a retry after a crash), and
+ * the second run must not add a second escalation.
+ */
+async function scheduleNextOnce(type: TimerType, tripId: string, dueAt: Date, checkinId: unknown): Promise<void> {
+  const exists = await TimerModel.exists({
+    tripId,
+    type,
+    'payload.checkinId': checkinId,
+    status: { $in: ['pending', 'claimed', 'done'] },
+  });
+  if (!exists) await scheduleTimer(type, tripId, dueAt, { checkinId });
+}
 import { eventBus } from './eventBus.js';
 
 export const LADDER_CONFIG = {
@@ -80,11 +95,7 @@ export function registerCheckinAgent(): void {
 
     const windowMs = trip.checkinWindowMs ?? LADDER_CONFIG.checkinWindowMs;
     const dueAt = new Date(Date.now() + windowMs);
-    if (trip.buddyContactId) {
-      await scheduleTimer('checkin_buddy', tripId, dueAt, { checkinId });
-    } else {
-      await scheduleTimer('checkin_alert', tripId, dueAt, { checkinId });
-    }
+    await scheduleNextOnce(trip.buddyUserId ? 'checkin_buddy' : 'checkin_alert', tripId, dueAt, checkinId);
   });
 
   registerTimerHandler('checkin_buddy', async (timer) => {
@@ -92,19 +103,17 @@ export function registerCheckinAgent(): void {
     const trip = await TripModel.findById(tripId);
     if (!trip || trip.status !== 'checkin_due') return;
 
-    if (trip.buddyContactId) {
+    if (trip.buddyUserId) {
       eventBus.emit('alert.requested', {
         tripId,
         reason: 'buddy_nudge',
-        contactId: String(trip.buddyContactId),
+        contactId: String(trip.buddyUserId),
         windowKey: `buddy-${String(timer.payload?.checkinId ?? '1')}`,
       });
     }
 
     const windowMs = trip.checkinWindowMs ?? LADDER_CONFIG.checkinWindowMs;
-    await scheduleTimer('checkin_alert', tripId, new Date(Date.now() + windowMs), {
-      checkinId: timer.payload?.checkinId,
-    });
+    await scheduleNextOnce('checkin_alert', tripId, new Date(Date.now() + windowMs), timer.payload?.checkinId);
   });
 
   registerTimerHandler('checkin_alert', async (timer) => {

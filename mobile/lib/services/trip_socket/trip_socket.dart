@@ -1,8 +1,14 @@
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../core/config/app_config.dart';
 import '../../core/providers/app_providers.dart';
+
+/// Socket.IO lives at `origin/socket.io` (Caddy proxies it there), not under the /api prefix.
+/// Passing the API URL itself would make the client treat "/api" as a namespace.
+@visibleForTesting
+String socketOrigin(String apiBaseUrl) => Uri.parse(apiBaseUrl).origin;
 
 /// Someone in the circle tapped "I am on my way".
 class TripAck {
@@ -51,17 +57,18 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     state = TripSocketState(tripId: tripId);
 
     final socket = io.io(
-      AppConfig.apiBaseUrl,
-      io.OptionBuilder().setTransports(['websocket']).disableAutoConnect().enableReconnection().enableForceNew().build(),
+      socketOrigin(AppConfig.apiBaseUrl),
+      io.OptionBuilder()
+          .setPath('/socket.io')
+          .setTransports(['websocket'])
+          .disableAutoConnect()
+          .enableReconnection()
+          .enableForceNew()
+          .build(),
     );
     _socket = socket;
     // 'connect' fires after every reconnect too, so the room is always joined again.
-    socket.onConnect((_) {
-      socket.emit('join_trip', {
-        'tripId': tripId,
-        'token': _ref.read(apiClientProvider).accessToken,
-      });
-    });
+    socket.onConnect((_) => _join(socket, tripId, renewed: false));
     socket.on('status', (data) {
       if (!_isCurrent(socket)) return;
       final next = (data as Map<dynamic, dynamic>)['state'] as String?;
@@ -86,6 +93,22 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
       );
     });
     socket.connect();
+  }
+
+  /// Joins with the access token as it is right now. An expired token gets one refresh and a retry.
+  void _join(io.Socket socket, String tripId, {required bool renewed}) {
+    final api = _ref.read(apiClientProvider);
+    final token = api.accessToken;
+    socket.emitWithAck('join_trip', {'tripId': tripId, 'token': token}, ack: (dynamic res) async {
+      if (!_isCurrent(socket)) return;
+      final map = res is Map ? res : const {};
+      if (map['ok'] == true) return;
+      if (map['code'] == 'TOKEN_EXPIRED' && !renewed && await api.renewSession(token) && _isCurrent(socket)) {
+        _join(socket, tripId, renewed: true);
+        return;
+      }
+      debugPrint('Trip socket join refused: ${map['code']}');
+    });
   }
 
   bool _isCurrent(io.Socket socket) => mounted && identical(socket, _socket);

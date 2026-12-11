@@ -428,8 +428,14 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
     );
   }
 
+  static String _typeLabel(String? type) => switch (type) {
+        'police' => 'Police station',
+        'hospital' => 'Hospital',
+        'shop' => 'Shop',
+        _ => 'Place',
+      };
+
   Widget _placeCard(Map<String, dynamic> p, AppStrings s, bool highContrast) {
-    final hoursText = p['hoursListed'] == true ? (p['openingHours'] as String) : s.hoursNotListed;
     final dist = p['distanceMeters'] as int? ?? 0;
     final lat = (p['lat'] as num?)?.toDouble();
     final lng = (p['lng'] as num?)?.toDouble();
@@ -441,7 +447,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
         children: [
           Text(p['name'] as String, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
-          Text('Distance: $dist m | $hoursText'),
+          Text('${_typeLabel(p['type'] as String?)} | Distance: $dist m'),
           const SizedBox(height: 10),
           ElevatedButton.icon(
             // No coordinates means no route, so the button is disabled rather than broken.
