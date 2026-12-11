@@ -95,6 +95,9 @@ CORS_ORIGINS=https://${DOMAIN}
 
 ALERT_PROVIDER=console
 
+# Android app builds below this versionCode must update first (0 = no minimum).
+MIN_ANDROID_VERSION_CODE=0
+
 # Fill these after Terraform outputs, then set ALERT_PROVIDER=aws:
 # AWS_ACCESS_KEY_ID=
 # AWS_SECRET_ACCESS_KEY=
@@ -114,6 +117,7 @@ else
   grep -q '^JWT_REFRESH_SECRET=' .env || echo \"JWT_REFRESH_SECRET=\$(openssl rand -hex 32)\" >> .env
   grep -q '^APP_BASE_URL=' .env || echo 'APP_BASE_URL=https://${DOMAIN}/api' >> .env
   grep -q '^WEB_BASE_URL=' .env || echo 'WEB_BASE_URL=https://${DOMAIN}/circle' >> .env
+  grep -q '^MIN_ANDROID_VERSION_CODE=' .env || echo MIN_ANDROID_VERSION_CODE=0 >> .env
   sed -i '/^DEMO_ENABLED=/d' .env
 fi
 chmod 600 .env"
