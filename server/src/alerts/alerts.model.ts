@@ -21,6 +21,8 @@ export interface IAlert extends Document {
   to: string;
   subject?: string;
   body: string;
+  /** Email only: the HTML part. The text part is `body`. */
+  html?: string;
   status: AlertStatus;
   attempts: number;
   nextAttemptAt: Date;
@@ -45,6 +47,7 @@ const alertSchema = new Schema<IAlert>(
     to: { type: String, required: true },
     subject: { type: String, default: undefined },
     body: { type: String, required: true },
+    html: { type: String, default: undefined },
     status: {
       type: String,
       enum: ['pending', 'retry', 'sent', 'failed', 'skipped'],

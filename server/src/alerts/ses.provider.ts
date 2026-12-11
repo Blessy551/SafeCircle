@@ -18,6 +18,7 @@ export class SesAlertProvider implements AlertProvider {
           Subject: { Data: a.subject ?? 'SafeCircle Alert', Charset: 'UTF-8' },
           Body: {
             Text: { Data: a.body, Charset: 'UTF-8' },
+            ...(a.html ? { Html: { Data: a.html, Charset: 'UTF-8' } } : {}),
           },
         },
       }),

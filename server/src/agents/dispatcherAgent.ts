@@ -9,7 +9,7 @@ import { decryptToken } from '../lib/tokenCrypto.js';
 import { UserModel } from '../modules/auth/auth.model.js';
 import { followerAlertRecipients } from '../modules/family/family.service.js';
 import { ContactModel, type IContact } from '../modules/contacts/contacts.model.js';
-import { LocationModel } from '../modules/locations/locations.model.js';
+import { lastKnownLocation } from '../modules/locations/positions.service.js';
 import { ShareLinkModel } from '../modules/share/share.model.js';
 import { TripModel } from '../modules/trips/trips.model.js';
 import { emitToTrip } from '../realtime/socket.js';
@@ -57,7 +57,7 @@ export async function handleAlertRequested(payload: {
   const trip = await TripModel.findById(payload.tripId);
   if (!trip) return;
 
-  const user = await UserModel.findById(trip.userId).select('name');
+  const user = await UserModel.findById(trip.userId).select('name phone');
   const userName = user?.name ?? 'Your friend';
 
   let contacts: IContact[] = [];
@@ -78,10 +78,11 @@ export async function handleAlertRequested(payload: {
 
   const shareUrls = await loadShareUrls(String(trip._id));
 
-  const lastLoc = await LocationModel.findOne({ tripId: trip._id }).sort({ ts: -1 });
-  const locationLink = lastLoc
-    ? `https://www.openstreetmap.org/?mlat=${lastLoc.lat.toFixed(5)}&mlon=${lastLoc.lng.toFixed(5)}#map=16/${lastLoc.lat.toFixed(5)}/${lastLoc.lng.toFixed(5)}`
-    : env.WEB_BASE_URL;
+  // Newest of the tracked points and the SOS position, same as the in-app view.
+  const last = await lastKnownLocation(trip);
+  const location = last ? { lat: last.lat, lng: last.lng } : null;
+  const phone = user?.phone ?? null;
+  const endReason: 'arrived' | 'cancelled' = trip.status === 'cancelled' ? 'cancelled' : 'arrived';
 
   const timeStr = formatIst(new Date());
   const summary =
@@ -104,6 +105,7 @@ export async function handleAlertRequested(payload: {
     to: string;
     subject?: string;
     body: string;
+    html?: string;
     status: 'pending';
     attempts: number;
     nextAttemptAt: Date;
@@ -116,9 +118,11 @@ export async function handleAlertRequested(payload: {
       name: userName,
       time: timeStr,
       link,
-      locationLink,
+      location,
+      phone,
       summary,
       silent,
+      endReason,
     };
 
     const email = renderEmailContent(payload.reason, ctx);
@@ -129,7 +133,8 @@ export async function handleAlertRequested(payload: {
       channel: 'email',
       to: contact.email,
       subject: email.subject,
-      body: email.body,
+      body: email.text,
+      html: email.html,
       status: 'pending',
       attempts: 0,
       nextAttemptAt: new Date(),
@@ -153,7 +158,7 @@ export async function handleAlertRequested(payload: {
   }
 
   for (const member of familyMembers) {
-    const ctx = { name: userName, time: timeStr, link: appLink(), locationLink, summary, silent };
+    const ctx = { name: userName, time: timeStr, link: appLink(), location, phone, summary, silent, endReason };
     const email = renderEmailContent(payload.reason, ctx);
     const base = {
       tripId: trip._id,
@@ -168,7 +173,8 @@ export async function handleAlertRequested(payload: {
       channel: 'email',
       to: member.email,
       subject: email.subject,
-      body: email.body,
+      body: email.text,
+      html: email.html,
       idempotencyKey: `${trip._id}:${payload.reason}:user-${member.userId}:${windowKey}:email`,
     });
     if (SMS_REASONS.has(payload.reason)) {

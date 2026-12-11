@@ -43,8 +43,8 @@ export function setAlertProviders(providers: AlertProviders): void {
 }
 
 /** Sends one email right away, outside the queue: no retries, and nothing is stored. */
-export async function sendEmail(email: { to: string; subject: string; body: string }): Promise<void> {
-  await activeProviders.email.send({ channel: 'email', ...email });
+export async function sendEmail(email: { to: string; subject: string; text: string; html?: string }): Promise<void> {
+  await activeProviders.email.send({ channel: 'email', to: email.to, subject: email.subject, body: email.text, html: email.html });
 }
 
 const demoProvider = new ConsoleAlertProvider();
@@ -108,6 +108,7 @@ export async function processDueAlerts(now = new Date()): Promise<number> {
         to: alert.to,
         subject: alert.subject,
         body: alert.body,
+        html: alert.html,
       });
 
       await AlertModel.updateOne(

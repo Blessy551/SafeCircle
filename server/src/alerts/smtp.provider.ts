@@ -22,6 +22,7 @@ export class SmtpAlertProvider implements AlertProvider {
       to: a.to,
       subject: a.subject ?? 'SafeCircle Alert',
       text: a.body,
+      ...(a.html ? { html: a.html } : {}),
     });
     return { id: info.messageId };
   }

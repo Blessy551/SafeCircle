@@ -7,7 +7,7 @@ import { UserModel } from '../auth/auth.model.js';
 import { CheckinModel } from '../checkins/checkins.model.js';
 import { CircleModel } from '../circles/circles.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
-import { newestPoint, recentRoute } from '../locations/positions.service.js';
+import { type KnownLocation, lastKnownLocation, recentRoute } from '../locations/positions.service.js';
 import { SosEventModel } from '../sos/sosEvents.model.js';
 import { type ITrip, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
@@ -150,28 +150,6 @@ async function currentTripFor(personId: string) {
   return TripModel.findOne({ userId: personId, endedAt: { $gte: new Date(Date.now() - RECENT_MS) } }).sort({
     endedAt: -1,
   });
-}
-
-interface KnownLocation {
-  lat: number;
-  lng: number;
-  ts: Date;
-}
-
-/**
- * Where the person was last seen: the newest tracked point, or the position sent with an SOS if
- * that is newer (or if tracking has not produced a point yet). Without this, a viewer of an SOS
- * saw "waiting for the first location" even though the SOS itself carried coordinates.
- */
-async function lastKnownLocation(trip: ITrip): Promise<KnownLocation | null> {
-  const [point, sos] = await Promise.all([
-    newestPoint(trip),
-    SosEventModel.findOne({ tripId: trip._id, location: { $ne: null } }).sort({ ts: -1 }),
-  ]);
-  const fromPoint = point ? { lat: point.lat, lng: point.lng, ts: point.ts } : null;
-  const fromSos = sos?.location ? { lat: sos.location.lat, lng: sos.location.lng, ts: sos.ts } : null;
-  if (fromPoint && fromSos) return fromSos.ts > fromPoint.ts ? fromSos : fromPoint;
-  return fromPoint ?? fromSos;
 }
 
 function tripSummary(trip: NonNullable<Awaited<ReturnType<typeof currentTripFor>>>, last: KnownLocation | null) {
