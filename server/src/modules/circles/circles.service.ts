@@ -294,8 +294,14 @@ export async function leaveCircle(userId: string, circleId: string): Promise<voi
     const update: mongoose.UpdateQuery<ICircle> = {
       $pull: { members: { userId: new mongoose.Types.ObjectId(userId) } },
     };
-    if (isOwner(circle, userId)) update.$set = { ownerId: rest[0].userId };
+    // Email-only people were the leaving owner's own contacts (D6). They must not start getting
+    // alerts about the new owner's trips, so they go, and their links stop working.
+    const droppedEmailOnly = isOwner(circle, userId) ? circle.emailOnly.map((e) => String(e._id)) : [];
+    if (isOwner(circle, userId)) update.$set = { ownerId: rest[0].userId, emailOnly: [] };
     await CircleModel.updateOne({ _id: circle._id }, update);
+    for (const entryId of droppedEmailOnly) {
+      eventBus.emit('circle.email_only_removed', { circleId: String(circle._id), entryId });
+    }
     // Leaving is final until someone invites them again.
     await CircleInviteModel.updateOne({ circleId: circle._id, inviteeId: userId }, { $set: { status: 'declined' } });
   }
