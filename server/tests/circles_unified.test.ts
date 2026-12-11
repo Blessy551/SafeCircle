@@ -242,4 +242,29 @@ describe('migrate-circles', () => {
     expect(JSON.stringify(await CircleModel.find().sort({ _id: 1 }).lean())).toBe(before);
     expect(await CircleInviteModel.countDocuments({})).toBe(1);
   });
+
+  it('invites an account from before email verification (no emailVerified field), even before the server ever started', async () => {
+    const db = mongoose.connection.db!;
+    const riya = await person('Riya');
+    const oid = (id: string) => new mongoose.Types.ObjectId(id);
+    // As in production backups: old accounts have no emailVerified at all, and the server has not
+    // yet run markExistingUsersVerified. A sign-up that never confirmed has emailVerified: false.
+    const oldAccount = (await db.collection('users').insertOne({ name: 'Meera', email: 'meera@example.com', phone: '+914', passwordHash: 'x' })).insertedId;
+    const unconfirmed = (await db.collection('users').insertOne({ name: 'Typo', email: 'typo@example.com', phone: '+915', passwordHash: 'x', emailVerified: false })).insertedId;
+
+    const circleId = new mongoose.Types.ObjectId();
+    await db.collection('circles').insertOne({ _id: circleId, ownerId: oid(riya.id), name: 'Family', memberIds: [], createdAt: new Date() });
+    await db.collection('contacts').insertMany([
+      { circleId, name: 'Meera', relationship: 'Mother', email: 'Meera@Example.com', phone: '+914', role: 'watcher' },
+      { circleId, name: 'Typo', relationship: 'Friend', email: 'typo@example.com', phone: '+915', role: 'watcher' },
+    ]);
+
+    const stats = await migrateCircles(db, { dryRun: false, log: () => {} });
+    expect(stats).toMatchObject({ invitesCreated: 1, emailOnly: 1 });
+
+    expect(await CircleInviteModel.countDocuments({ circleId, inviteeId: oldAccount, status: 'pending' })).toBe(1);
+    expect(await CircleInviteModel.countDocuments({ inviteeId: unconfirmed })).toBe(0);
+    const circle = await CircleModel.findById(circleId);
+    expect(circle!.emailOnly.map((e) => e.email)).toEqual(['typo@example.com']);
+  });
 });

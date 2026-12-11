@@ -92,7 +92,9 @@ export async function migrateCircles(db, { dryRun, log = console.log }) {
         stats.contactsSkipped++;
         continue;
       }
-      const account = await db.collection('users').findOne({ email, emailVerified: true }, { projection: { _id: 1 } });
+      // Accounts from before email verification have no emailVerified field and count as verified
+      // (the server marks them at start, but this may run first). Only an explicit false is refused.
+      const account = await db.collection('users').findOne({ email, emailVerified: { $ne: false } }, { projection: { _id: 1 } });
       if (account) {
         const exists = await db.collection('circleinvites').findOne({ circleId: c._id, inviteeId: account._id });
         if (!exists) {
