@@ -37,6 +37,8 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   OVERPASS_URL: z.string().url().default('https://overpass-api.de/api/interpreter'),
+  // Android builds with a lower versionCode must update before use (GET /app/config). 0: none.
+  MIN_ANDROID_VERSION_CODE: z.coerce.number().int().min(0).default(0),
 });
 
 export type Env = ReturnType<typeof loadEnv>;

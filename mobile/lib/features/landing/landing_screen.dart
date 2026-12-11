@@ -834,6 +834,10 @@ class _Footer extends StatelessWidget {
           ('Start a trip', onStart),
           (signedIn ? 'Open app' : 'Sign in', onOpenApp),
         ]),
+        linkColumn('Your data', [
+          ('Privacy policy', () => context.go('/privacy')),
+          ('Delete account', () => context.go('/delete-account')),
+        ]),
       ],
     );
 

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -264,6 +265,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onPressed: () => ref.read(authProvider.notifier).logout(),
               icon: const Icon(LucideIcons.logOut),
               label: const Text('Sign out'),
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () => context.go('/privacy'),
+              icon: const Icon(LucideIcons.fileText),
+              label: const Text('Privacy policy'),
+            ),
+            TextButton.icon(
+              onPressed: () => context.go('/delete-account'),
+              icon: const Icon(LucideIcons.userX),
+              label: const Text('Delete account'),
             ),
           ],
         ),

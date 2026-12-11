@@ -11,6 +11,7 @@ import { errorHandler } from './lib/errors.js';
 import { newUuid } from './lib/ids.js';
 import { logger } from './lib/logger.js';
 import { isSafetyRoute, limiterKey } from './lib/rateLimitRules.js';
+import { appConfigRouter } from './modules/app/app.routes.js';
 import { authRouter, meRouter } from './modules/auth/auth.routes.js';
 import { checkinsRouter } from './modules/checkins/checkins.routes.js';
 import { circlesRouter } from './modules/circles/circles.routes.js';
@@ -118,6 +119,7 @@ export function createApp(): express.Express {
     app.use('/demo/login', strict(60));
   }
 
+  app.use('/app', appConfigRouter);
   app.use('/auth', authRouter);
   app.use('/me/sos', emergencySosRouter);
   app.use('/me/sos-recipients', sosRecipientsRouter);

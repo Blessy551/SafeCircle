@@ -43,3 +43,9 @@ export const updateMeSchema = z.object({
 export const verifyPinSchema = z.object({
   pin: z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits'),
 });
+
+/** The PIN is optional only for an account that never set one; the service checks. */
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1).max(200),
+  pin: z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits').optional(),
+});

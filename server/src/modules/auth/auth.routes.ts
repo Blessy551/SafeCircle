@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { type AuthRequest, requireAuth } from './auth.middleware.js';
+import { deleteAccount } from './accountDeletion.service.js';
 import {
+  deleteAccountSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
@@ -85,6 +87,17 @@ meRouter.get('/', requireAuth, async (req: AuthRequest, res, next) => {
   try {
     const user = await authService.getMe(req.userId!);
     res.json({ user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Deletes the account and everything tied to it. The duress PIN answers the same and deletes nothing. */
+meRouter.delete('/', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const data = deleteAccountSchema.parse(req.body ?? {});
+    await deleteAccount(req.userId!, data);
+    res.status(204).send();
   } catch (err) {
     next(err);
   }

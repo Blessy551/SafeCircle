@@ -9,6 +9,7 @@ import 'core/layout/breakpoints.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/app_shell.dart';
 import 'core/widgets/trip_runtime.dart';
+import 'features/account/delete_account_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/checkin/checkin_screen.dart';
 import 'features/circle/circle_screen.dart';
@@ -19,11 +20,13 @@ import 'features/family/notifications_screen.dart';
 import 'features/fakecall/fake_call_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/landing/landing_screen.dart';
+import 'features/legal/privacy_screen.dart';
 import 'features/places/places_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/sos/sos_countdown_screen.dart';
 import 'features/trip/live_trip_screen.dart';
 import 'features/trip/start_trip_screen.dart';
+import 'features/update/app_update.dart';
 import 'services/foreground/foreground_service.dart';
 
 Future<void> main() async {
@@ -38,6 +41,7 @@ Future<void> main() async {
     debugPrint('Could not open the SOS phone cache: $e');
   }
   await container.read(authProvider.notifier).init();
+  await checkForcedUpdate(container);
   await _prewarmFonts();
 
   runApp(
@@ -92,9 +96,14 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
       initialLocation: kIsWeb ? '/' : '/home',
       refreshListenable: _authChanges,
       redirect: (context, state) {
+        final path = state.matchedLocation;
+        // An Android build that is too old shows only the update screen, and SOS.
+        if (ref.read(updateRequiredProvider)) return updateAllowedPaths.contains(path) ? null : '/update';
+        if (path == '/update') return '/home';
         final auth = ref.read(authProvider);
         if (auth.loading) return null;
-        if (state.matchedLocation == '/') return null;
+        // Readable without an account: the landing page, the privacy policy and account deletion.
+        if (path == '/' || path == '/privacy' || path == '/delete-account') return null;
         final loggingIn = state.matchedLocation == '/login';
         if (!auth.authenticated && !loggingIn) return '/login';
         if (auth.authenticated && loggingIn) return '/home';
@@ -119,6 +128,9 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
           ],
         ),
         GoRoute(path: '/sos-countdown', builder: (_, __) => const SosCountdownScreen()),
+        GoRoute(path: '/update', builder: (_, __) => const UpdateRequiredScreen()),
+        GoRoute(path: '/privacy', builder: (_, __) => const PrivacyScreen()),
+        GoRoute(path: '/delete-account', builder: (_, __) => const DeleteAccountScreen()),
         GoRoute(path: '/checkin', builder: (_, __) => const CheckinScreen()),
         GoRoute(path: '/fake-call', builder: (_, __) => const FakeCallScreen()),
         // Family groups became circles.
@@ -148,6 +160,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
   @override
   Widget build(BuildContext context) {
     ref.listen(authProvider, (_, __) => _authChanges.value++);
+    ref.listen(updateRequiredProvider, (_, __) => _authChanges.value++);
     final highContrast = ref.watch(highContrastProvider);
 
     return MaterialApp.router(
