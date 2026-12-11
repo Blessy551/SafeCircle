@@ -24,7 +24,6 @@ class AppStrings {
   String get sosLabel => 'SOS';
   String get markArrivedSafe => "I've arrived";
   String get shareLinks => 'Share links';
-  String get hoursNotListed => 'Hours not listed';
   String get navigate => 'Navigate';
 
   String get checkinYes => "I'm safe";
