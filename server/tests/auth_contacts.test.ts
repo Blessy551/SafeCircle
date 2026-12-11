@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import { UserModel } from '../src/modules/auth/auth.model.js';
 import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
@@ -27,7 +28,23 @@ describe('Auth, Profile, Circles, and Contacts', () => {
       email: 'riya@example.com',
       phone: '+919876543210',
       password: 'password123',
+      ageConfirmed: true,
     });
+
+    // Without confirming 18 or older there is no account
+    for (const ageConfirmed of [undefined, false]) {
+      const young = await request(app).post('/auth/register').send({
+        name: 'Kid',
+        email: 'kid@example.com',
+        phone: '+919876543210',
+        password: 'password123',
+        ageConfirmed,
+      });
+      expect(young.status).toBe(400);
+      expect(young.body.error.code).toBe('AGE_NOT_CONFIRMED');
+      expect(young.body.error.message).toBe('You must be 18 or older to use SafeCircle.');
+    }
+    expect(await UserModel.countDocuments({ email: 'kid@example.com' })).toBe(0);
     expect(dup.status).toBe(409);
     expect(dup.body.error.code).toBe('EMAIL_IN_USE');
 

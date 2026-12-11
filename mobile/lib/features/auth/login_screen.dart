@@ -19,6 +19,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _busy = false;
   String? _error;
   String? _confirmError;
+  bool _isAdult = false;
+  String? _ageError;
 
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
@@ -41,6 +43,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       setState(() => _confirmError = 'The passwords do not match.');
       return;
     }
+    if (_isRegister && !_isAdult) {
+      setState(() => _ageError = 'You must be 18 or older to use SafeCircle.');
+      return;
+    }
     final email = _emailCtrl.text.trim();
     final password = _passCtrl.text;
     setState(() {
@@ -55,6 +61,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           email,
           _phoneCtrl.text.trim(),
           password,
+          ageConfirmed: _isAdult,
         );
         _openVerify(email, password, codeJustSent: true);
       } else {
@@ -179,6 +186,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             textInputAction: TextInputAction.done,
                             onChanged: _onPasswordChanged,
                             onSubmitted: (_) => _busy ? null : _submit(),
+                          ),
+                          const SizedBox(height: 8),
+                          // Its own Material, so the tap ripple shows above the card.
+                          Material(
+                            type: MaterialType.transparency,
+                            child: CheckboxListTile(
+                              value: _isAdult,
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              title: const Text('I am 18 or older'),
+                              subtitle: _ageError == null
+                                  ? null
+                                  : Text(_ageError!,
+                                      style: const TextStyle(color: AppTokens.ink, fontWeight: FontWeight.w700)),
+                              onChanged: (v) => setState(() {
+                                _isAdult = v ?? false;
+                                _ageError = null;
+                              }),
+                            ),
                           ),
                         ],
                         const SizedBox(height: 18),

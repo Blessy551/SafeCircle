@@ -15,7 +15,7 @@ export async function registerUser(
   app: Express,
   user: { name: string; email: string; phone: string; password: string },
 ) {
-  await request(app).post('/auth/register').send(user).expect(201);
+  await request(app).post('/auth/register').send({ ageConfirmed: true, ...user }).expect(201);
   await UserModel.updateOne({ email: user.email.toLowerCase() }, { $set: { emailVerified: true } });
   return request(app).post('/auth/login').send({ email: user.email, password: user.password });
 }
