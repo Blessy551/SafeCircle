@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/app_config.dart';
@@ -17,7 +17,9 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  static const _refreshTimeout = Duration(seconds: 10);
+  /// How long one /auth/refresh call may take. Shorter in tests.
+  @visibleForTesting
+  Duration refreshTimeout = const Duration(seconds: 10);
 
   String? _accessToken;
   String? _refreshToken;
@@ -166,7 +168,7 @@ class ApiClient {
               headers: {'Content-Type': 'application/json'},
               body: jsonEncode({'refreshToken': refreshToken}),
             )
-            .timeout(_refreshTimeout);
+            .timeout(refreshTimeout);
       } on TimeoutException {
         debugPrint('Session refresh timed out (attempt ${attempt + 1}).');
         continue;
@@ -188,7 +190,9 @@ class ApiClient {
       debugPrint('Session refresh answered ${res.statusCode}; keeping the session.');
       return false;
     }
-    await _expire();
+    // Only the server saying the refresh token is bad ends the session. A slow server does not:
+    // keep the tokens and try again on the next request.
+    debugPrint('Session refresh timed out twice; keeping the session.');
     return false;
   }
 
