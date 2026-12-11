@@ -74,7 +74,11 @@ class _SosButtonState extends State<SosButton> with SingleTickerProviderStateMix
       ),
     );
 
+    // container: the button gets its own node. Without it, over the trip runtime's Stack (which
+    // sits above the navigator) the label and tap action merged into the node for the whole
+    // screen, so a screen reader announced every page as the SOS button.
     return Semantics(
+      container: true,
       button: true,
       label: 'Send SOS alert to your circle',
       excludeSemantics: true,
