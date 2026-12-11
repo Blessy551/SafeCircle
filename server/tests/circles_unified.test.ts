@@ -8,11 +8,11 @@ import { UserModel } from '../src/modules/auth/auth.model.js';
 import { CircleInviteModel } from '../src/modules/circles/circleInvites.model.js';
 import { CircleModel } from '../src/modules/circles/circles.model.js';
 import { NotificationModel } from '../src/modules/family/family.model.js';
-import { registerUser, setupTestDb } from './setup.js';
+import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
 
-const app = createApp();
+const app = withEmailOnlyFixture(createApp());
 beforeAll(() => registerAgents());
 
 const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -154,6 +154,36 @@ describe('circles', () => {
     await request(app).post(`/circles/${circle.id}/leave`).set(auth(mom.token));
     await request(app).post(`/circles/${circle.id}/leave`).set(auth(bhai.token));
     expect(await CircleModel.findById(circle.id)).toBeNull();
+  });
+
+  it("drops the leaving owner's email-only people, so they never hear about the new owner's trips", async () => {
+    const riya = await person('Riya');
+    const mom = await person('Mom');
+    const circle = await create(riya);
+    await join(mom, circle.code);
+    await request(app)
+      .post(`/circles/${circle.id}/contacts`)
+      .set(auth(riya.token))
+      .send({ name: 'Amma', email: 'amma@example.com', phone: '+919800000000', relationship: 'Parent' });
+    expect((await CircleModel.findById(circle.id))!.emailOnly).toHaveLength(1);
+
+    expect((await request(app).post(`/circles/${circle.id}/leave`).set(auth(riya.token))).status).toBe(204);
+    const after = await CircleModel.findById(circle.id);
+    expect(String(after!.ownerId)).toBe(mom.id);
+    expect(after!.emailOnly).toHaveLength(0);
+  });
+
+  it('keeps the email-only people when a member who is not the owner leaves', async () => {
+    const riya = await person('Riya');
+    const mom = await person('Mom');
+    const circle = await create(riya);
+    await join(mom, circle.code);
+    await request(app)
+      .post(`/circles/${circle.id}/contacts`)
+      .set(auth(riya.token))
+      .send({ name: 'Amma', email: 'amma@example.com', phone: '+919800000000', relationship: 'Parent' });
+    await request(app).post(`/circles/${circle.id}/leave`).set(auth(mom.token));
+    expect((await CircleModel.findById(circle.id))!.emailOnly).toHaveLength(1);
   });
 
   it('deletes a circle only for the owner with the safe PIN', async () => {
