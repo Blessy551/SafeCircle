@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,8 +78,8 @@ class _SignedIn extends AuthNotifier {
 }
 
 /// Opens the form for [userId] and drops the pin.
-Future<void> _open(WidgetTester tester, _FakeApi api, {String userId = 'u1'}) async {
-  tester.view.physicalSize = const Size(1366, 1400);
+Future<void> _open(WidgetTester tester, _FakeApi api, {String userId = 'u1', Size size = const Size(1366, 1400)}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(const SizedBox());
@@ -175,6 +176,34 @@ void main() {
       expect(find.text('No travel time found. Set your arrival time yourself.'), findsOneWidget);
       expect(await _start(tester, api), inInclusiveRange(29, 30));
       expect(api.trips.last.containsKey('travelMode'), isFalse);
+    });
+
+    testWidgets('screen readers reach every arrival time before the circles, two-column layout', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _open(tester, _FakeApi(), size: const Size(1280, 1400));
+
+      // Labels in the order a screen reader moves through them.
+      final order = <String>[];
+      void walk(SemanticsNode node) {
+        final label = node.getSemanticsData().label;
+        if (label.isNotEmpty) order.add(label);
+        for (final child in node.debugListChildrenInOrder(DebugSemanticsDumpOrder.traversalOrder)) {
+          walk(child);
+        }
+      }
+
+      var root = tester.getSemantics(find.byType(StartTripScreen));
+      while (root.parent != null) {
+        root = root.parent!;
+      }
+      walk(root);
+      int at(String text) => order.indexWhere((l) => l.contains(text));
+      final times = ['15 min', '30 min', '45 min', '1 hour', 'Pick a time'].map(at).toList();
+      final firstCircle = at('Family, 2 members');
+      expect(times, everyElement(greaterThanOrEqualTo(0)), reason: '$order');
+      expect(firstCircle, greaterThanOrEqualTo(0), reason: '$order');
+      expect(times, everyElement(lessThan(firstCircle)), reason: '$order');
+      handle.dispose();
     });
   });
 }

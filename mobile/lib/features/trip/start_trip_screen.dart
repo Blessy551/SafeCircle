@@ -812,26 +812,34 @@ class _FormCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: AppTheme.cardDecoration(highContrast: ref.watch(highContrastProvider)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            alignment: WrapAlignment.spaceBetween,
-            children: [Text(title, style: t.titleLarge), if (trailing != null) trailing!],
+    // Each card is its own node and focus group, so screen readers and Tab finish one card before
+    // the next. As one node, the cards' controls were sorted by position across the two columns.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: FocusTraversalGroup(
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: AppTheme.cardDecoration(highContrast: ref.watch(highContrastProvider)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [Text(title, style: t.titleLarge), if (trailing != null) trailing!],
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 4),
+                Text(subtitle!, style: t.bodyMedium?.copyWith(fontSize: 15)),
+              ],
+              const SizedBox(height: 14),
+              ...children,
+            ],
           ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 4),
-            Text(subtitle!, style: t.bodyMedium?.copyWith(fontSize: 15)),
-          ],
-          const SizedBox(height: 14),
-          ...children,
-        ],
+        ),
       ),
     );
   }

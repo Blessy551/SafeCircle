@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
+import '../circle/circle_parts.dart' show memberCountText;
 
 /// One person who will follow the trip: an account (`user`) or an email-only person.
 typedef TripFollower = ({String id, String name, bool isAccount});
@@ -92,8 +93,11 @@ class _TripCirclePickerState extends State<TripCirclePicker> {
           children: [
             for (final c in widget.circles)
               FilterChip(
-                label: Text('${c['name']}  ${(c['members'] as List).length}'),
-                tooltip: '${c['name']}, ${(c['members'] as List).length} members',
+                label: Text(
+                  '${c['name']}  ${(c['members'] as List).length}',
+                  semanticsLabel: '${c['name']}, ${memberCountText((c['members'] as List).length)}',
+                ),
+                tooltip: '${c['name']}, ${memberCountText((c['members'] as List).length)}',
                 selected: widget.selected.contains(c['id']),
                 selectedColor: AppTokens.mint,
                 checkmarkColor: AppTokens.navy,

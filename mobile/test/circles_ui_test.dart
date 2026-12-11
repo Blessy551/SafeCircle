@@ -99,8 +99,13 @@ void main() {
     });
 
     testWidgets('refuses circles that only have me in them', (tester) async {
-      await pick(tester, [_circle('c1', 'Just me')], {'c1'});
+      final handle = tester.ensureSemantics();
+      await pick(tester, [_circle('c1', 'Just me'), _circle('c2', 'Family', others: [_mom])], {'c1'});
       expect(find.text('These circles only have you in them. Invite someone first.'), findsOneWidget);
+      // One member is "1 member", not "1 members".
+      expect(find.bySemanticsLabel(RegExp(r'^Just me, 1 member$')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Family, 2 members$')), findsOneWidget);
+      handle.dispose();
     });
 
     testWidgets('counts each person once across circles, email-only included', (tester) async {
