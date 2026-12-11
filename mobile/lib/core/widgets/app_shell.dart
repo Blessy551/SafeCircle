@@ -26,7 +26,7 @@ _Dest? _destFor(String location) {
 String _titleFor(String location) => switch (_destFor(location)) {
       _Dest.trip => location.startsWith('/live-trip') ? 'Live trip' : 'Start trip',
       _Dest.following => 'Following',
-      _Dest.circle => 'My circle',
+      _Dest.circle => 'Circles',
       _Dest.places => 'Safe places',
       _Dest.settings => 'Settings',
       _ => 'SafeCircle',
@@ -167,7 +167,7 @@ class _CompactHeader extends StatelessWidget {
               ),
             ),
           ),
-          _HeaderLink(label: 'Circle', icon: LucideIcons.users, selected: circleSelected, onTap: onCircle),
+          _HeaderLink(label: 'Circles', icon: LucideIcons.users, selected: circleSelected, onTap: onCircle),
           _HeaderLink(label: 'Settings', icon: LucideIcons.settings, selected: settingsSelected, onTap: onSettings),
         ],
       ),

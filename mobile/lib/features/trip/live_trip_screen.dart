@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/config/app_config.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/empty_state.dart';
@@ -16,6 +17,24 @@ import '../../services/location/location_service.dart';
 import '../../services/trip_socket/trip_socket.dart';
 import 'trip_actions.dart';
 import 'trip_status_card.dart';
+
+
+/// "Shared with: Family, Flatmates". An SOS goes to every circle, so then it says so. Under duress
+/// the server shows the traveller the circles they picked, and this renders just that.
+String? sharedWithText({
+  required List<String> circleIds,
+  required List<Map<String, dynamic>> circles,
+  required String? status,
+}) {
+  // Never let an odd answer from the server break the live trip screen.
+  final known = [for (final c in circles) if (c['id'] is String) c];
+  final mine = [for (final c in known) c['id'] as String];
+  if (circleIds.isEmpty && status != 'sos') return null;
+  if (status == 'sos' || (mine.isNotEmpty && mine.every(circleIds.contains))) return 'Shared with: All your circles';
+  final names = [for (final c in known) if (circleIds.contains(c['id'])) '${c['name'] ?? 'Circle'}'];
+  if (names.isEmpty) return 'Shared with: ${circleIds.length == 1 ? '1 circle' : '${circleIds.length} circles'}';
+  return 'Shared with: ${names.join(', ')}';
+}
 
 class LiveTripScreen extends ConsumerStatefulWidget {
   const LiveTripScreen({super.key});
@@ -158,6 +177,11 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     final dest = trip['destination'] as Map<String, dynamic>;
     final destLatLng = LatLng((dest['lat'] as num).toDouble(), (dest['lng'] as num).toDouble());
     final links = List<Map<String, dynamic>>.from((trip['shareLinks'] as List?) ?? []);
+    final sharedWith = sharedWithText(
+      circleIds: [for (final id in (trip['circleIds'] as List?) ?? const []) '$id'],
+      circles: ref.watch(circlesProvider).valueOrNull ?? const [],
+      status: live.status ?? trip['status'] as String?,
+    );
     final myPos = gps.position != null
         ? LatLng(gps.position!.latitude, gps.position!.longitude)
         : live.position ?? _startPos;
@@ -191,6 +215,10 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
         arrivedLabel: s.markArrivedSafe,
         onArrived: _markArrivedSafe,
       ),
+      if (sharedWith != null) ...[
+        const SizedBox(height: 8),
+        Text(sharedWith, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+      ],
     ];
     final secondary = <Widget>[
       _GpsCard(

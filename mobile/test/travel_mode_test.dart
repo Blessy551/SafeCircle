@@ -53,15 +53,19 @@ class _FakeApi extends ApiClient {
     return switch (path) {
       '/circles' => {
           'circles': [
-            {'_id': 'c1', 'name': 'Family'},
+            {
+              'id': 'c1',
+              'name': 'Family',
+              'code': 'ABC234',
+              'isOwner': true,
+              'members': [
+                {'userId': 'u1', 'name': 'Me', 'isYou': true, 'isOwner': true},
+                {'userId': 'u-meera', 'name': 'Meera', 'isYou': false, 'isOwner': false},
+              ],
+            },
           ],
         },
-      '/family/groups' => {'groups': <Object>[]},
-      _ => {
-          'contacts': [
-            {'_id': 'k1', 'name': 'Meera', 'email': 'm@x.io', 'phone': '+910000000001', 'role': 'watcher'},
-          ],
-        },
+      _ => <String, dynamic>{},
     };
   }
 }
@@ -148,6 +152,7 @@ void main() {
       expect(api.profiles, ['foot', 'car']);
       expect(await _start(tester, api), inInclusiveRange(59, 65));
       expect(api.trips.last['travelMode'], 'bus');
+      expect(api.trips.last['circleIds'], ['c1']);
 
       await _open(tester, _FakeApi());
       expect(find.textContaining('by bus'), findsOneWidget);

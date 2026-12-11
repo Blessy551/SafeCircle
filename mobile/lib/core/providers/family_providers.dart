@@ -76,7 +76,8 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
         _ref.invalidate(tripActivityProvider);
         if (fresh.any((n) => (n['kind'] as String? ?? '').startsWith('circle_'))) {
           _ref.invalidate(circleInvitesProvider);
-          _ref.invalidate(sharedCirclesProvider);
+          _ref.invalidate(circlesProvider);
+          _ref.invalidate(contactsDirectoryProvider);
         }
       }
     } catch (e) {
@@ -108,7 +109,7 @@ final notificationsProvider = StateNotifierProvider<NotificationsNotifier, Notif
 /// Short written status, never color alone.
 String personStatusText(Map<String, dynamic> person) {
   final trip = person['trip'] as Map<String, dynamic>?;
-  if (trip == null) return 'No trip right now';
+  if (trip == null) return 'No trip shared with you';
   final label = trip['statusLabel'] as String? ?? '';
   final dest = (trip['destination'] as Map?)?['label'] ?? '';
   return trip['open'] == true ? '$label to $dest' : '$label at $dest';
@@ -129,7 +130,25 @@ final circleInvitesProvider = FutureProvider.autoDispose<List<Map<String, dynami
   return List<Map<String, dynamic>>.from(res['invites'] as List);
 });
 
-final sharedCirclesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
-  final res = await ref.watch(apiClientProvider).request('GET', '/circles/shared');
+/// Every circle the user is in. Owners also get `emailOnly` and `pendingInvites`.
+final circlesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  if (!ref.watch(authProvider).authenticated) return [];
+  final res = await ref.read(apiClientProvider).request('GET', '/circles');
   return List<Map<String, dynamic>>.from(res['circles'] as List);
 });
+
+/// Everyone the user shares at least one circle with, each once, with the circles they share.
+final contactsDirectoryProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+  if (!ref.watch(authProvider).authenticated) return [];
+  final res = await ref.read(apiClientProvider).request('GET', '/contacts');
+  return List<Map<String, dynamic>>.from(res['contacts'] as List);
+});
+
+/// After joining, leaving or changing a circle: everything that depends on who is in which.
+void refreshCircles(WidgetRef ref) {
+  ref.invalidate(circlesProvider);
+  ref.invalidate(circleInvitesProvider);
+  ref.invalidate(contactsDirectoryProvider);
+  ref.invalidate(familyStatusProvider);
+  ref.invalidate(tripActivityProvider);
+}

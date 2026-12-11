@@ -133,7 +133,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
       _quietStatus = switch (r.outcome) {
         SosOutcome.delivered => r.alerted.isEmpty ? 'Quiet SOS sent.' : 'Quiet SOS sent to ${r.alerted.join(', ')}.',
         SosOutcome.queued => 'No signal. Quiet SOS will send as soon as you are back online.',
-        SosOutcome.noContacts => 'Nobody is in your circle or family yet. Call 112 if you are in danger.',
+        SosOutcome.noContacts => 'Nobody is in your circles yet. Call 112 if you are in danger.',
       };
     });
   }

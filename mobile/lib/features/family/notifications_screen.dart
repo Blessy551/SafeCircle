@@ -51,7 +51,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             ? Padding(
                 padding: const EdgeInsets.all(20),
                 child: Text(
-                  'Nothing yet. You will see a notice here when someone in your family starts a trip.',
+                  'Nothing yet. You will see a notice here when someone shares a trip with your circles.',
                   style: t.bodyMedium,
                 ),
               )

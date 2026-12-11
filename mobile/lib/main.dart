@@ -12,7 +12,7 @@ import 'core/widgets/trip_runtime.dart';
 import 'features/auth/login_screen.dart';
 import 'features/checkin/checkin_screen.dart';
 import 'features/circle/circle_screen.dart';
-import 'features/family/family_groups_screen.dart';
+import 'features/circle/circle_detail_screen.dart';
 import 'features/family/trip_activity_screen.dart';
 import 'features/family/family_person_screen.dart';
 import 'features/family/notifications_screen.dart';
@@ -116,7 +116,12 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
         GoRoute(path: '/sos-countdown', builder: (_, __) => const SosCountdownScreen()),
         GoRoute(path: '/checkin', builder: (_, __) => const CheckinScreen()),
         GoRoute(path: '/fake-call', builder: (_, __) => const FakeCallScreen()),
-        GoRoute(path: '/family', builder: (_, __) => const FamilyGroupsScreen()),
+        // Family groups became circles.
+        GoRoute(path: '/family', redirect: (_, __) => '/circle'),
+        GoRoute(
+          path: '/circle/:id',
+          builder: (_, state) => CircleDetailScreen(circleId: state.pathParameters['id']!),
+        ),
         GoRoute(path: '/activity', redirect: (_, __) => '/following'),
         GoRoute(
           path: '/family/person/:userId',

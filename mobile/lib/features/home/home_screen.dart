@@ -25,7 +25,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Family status changes often during a trip; keep the cards fresh while Home is open.
+    // Circle members' status changes often during a trip; keep the cards fresh while Home is open.
     _refresh = Timer.periodic(const Duration(seconds: 15), (_) => ref.invalidate(familyStatusProvider));
   }
 
@@ -267,7 +267,7 @@ class _FamilySection extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Expanded(child: SectionTitle('Family')),
+            const Expanded(child: SectionTitle('Circles')),
             TextButton(
               onPressed: () => context.go('/following'),
               child: const Text(
@@ -276,7 +276,7 @@ class _FamilySection extends StatelessWidget {
               ),
             ),
             TextButton(
-              onPressed: () => context.push('/family'),
+              onPressed: () => context.go('/circle'),
               child: const Text(
                 'Manage',
                 style: TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w800, fontSize: 16),
@@ -293,7 +293,7 @@ class _FamilySection extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Could not load your family\'s trips. ${people.error}', style: t.bodyMedium),
+                  Text('Could not load your circles\'s trips. ${people.error}', style: t.bodyMedium),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: onRetry,
@@ -310,13 +310,13 @@ class _FamilySection extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
-              onTap: () => context.push('/family'),
+              onTap: () => context.go('/circle'),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
                   people.isLoading
-                      ? 'Loading family...'
-                      : 'Nobody shares trips with you yet. Create a family or join one with a code.',
+                      ? 'Loading your circles...'
+                      : 'Nobody shares trips with you yet. Make a circle or join one with a code.',
                   style: t.bodyMedium,
                 ),
               ),

@@ -13,14 +13,14 @@ class AppStrings {
       'No internet. Your alert will send as soon as you are back online. A message to your circle is ready to send.';
 
   String get navHome => 'Home';
-  String get navCircle => 'Circle';
+  String get navCircle => 'Circles';
   String get navPlaces => 'Places';
   String get navSettings => 'Settings';
 
   String get startTrip => 'Start trip';
   String get fakeCall => 'Fake call';
   String get findSafePlaces => 'Find safe places';
-  String get myCircle => 'My circle';
+  String get myCircle => 'My circles';
   String get sosLabel => 'SOS';
   String get markArrivedSafe => "I've arrived";
   String get shareLinks => 'Share links';

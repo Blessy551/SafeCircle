@@ -11,4 +11,7 @@ class WebBridge {
   static void playAlertTone() {}
 
   static void vibrate(int milliseconds) {}
+
+  /// No share sheet here; callers copy the text instead.
+  static Future<bool> shareText(String text) async => false;
 }

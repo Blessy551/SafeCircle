@@ -60,6 +60,20 @@ class WebBridge {
     }
   }
 
+  /// Opens the phone's share sheet (Web Share API). False when the browser has none or the
+  /// person closed it, so the caller can copy the text instead.
+  static Future<bool> shareText(String text) async {
+    try {
+      final nav = web.window.navigator as JSObject;
+      if (!nav.has('share')) return false;
+      final data = JSObject()..setProperty('text'.toJS, text.toJS);
+      await nav.callMethod<JSPromise<JSAny?>>('share'.toJS, data).toDart;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static void vibrate(int milliseconds) {
     try {
       final nav = web.window.navigator as JSObject;

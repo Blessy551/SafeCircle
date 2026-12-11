@@ -14,7 +14,7 @@ import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/map_credit.dart';
 
-/// Live view of one family member's trip, refreshed every few seconds.
+/// Live view of a circle member's trip, refreshed every few seconds.
 class FamilyPersonScreen extends ConsumerStatefulWidget {
   final String userId;
 
@@ -63,7 +63,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
     }
   }
 
-  /// Tells the traveller and the rest of the family how you are helping.
+  /// Tells the traveller and the rest of the circle how you are helping.
   Future<void> _respond(String action) async {
     setState(() {
       _responding = true;
@@ -92,7 +92,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
   Widget build(BuildContext context) {
     final data = _data;
     final t = Theme.of(context).textTheme;
-    final name = data?['name'] as String? ?? 'Family member';
+    final name = data?['name'] as String? ?? 'Circle member';
     final trip = data?['trip'] as Map<String, dynamic>?;
     final phone = data?['phone'] as String?;
     // Their duress PIN was used: a call could tell whoever is with them that help is coming.
@@ -260,7 +260,7 @@ class _RespondCard extends StatelessWidget {
         children: [
           Text(urgent ? 'Let $name know you are helping' : 'Respond to $name', style: t.titleMedium),
           const SizedBox(height: 4),
-          Text('$name and the rest of the family will see your answer.', style: t.bodyMedium),
+          Text('$name and everyone else following this trip will see your answer.', style: t.bodyMedium),
           const SizedBox(height: 12),
           for (final entry in _labels.entries) ...[
             entry.key == mine

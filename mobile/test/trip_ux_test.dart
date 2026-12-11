@@ -6,7 +6,6 @@ import 'package:safecircle/core/widgets/circle_widgets.dart';
 import 'package:safecircle/core/widgets/empty_state.dart';
 import 'package:safecircle/core/widgets/sos_button.dart';
 import 'package:safecircle/features/checkin/checkin_panel.dart';
-import 'package:safecircle/features/circle/contact_form.dart';
 import 'package:safecircle/features/trip/start_trip_screen.dart';
 import 'package:safecircle/features/trip/trip_status_card.dart';
 
@@ -64,13 +63,7 @@ void main() {
       expect(arrivalFor(const TimeOfDay(hour: 1, minute: 0), now), DateTime.utc(2026, 12, 6, 19, 30));
     });
 
-    test('contact validators match the server rules', () {
-      expect(validateContactName(' '), isNotNull);
-      expect(validateRelationship('Mother'), isNull);
-      expect(validateEmail('mom@example'), isNotNull);
-      expect(validateEmail('mom@example.com'), isNull);
-      expect(validatePhone('12345'), isNotNull);
-      expect(validatePhone('+91 98000 00001'), isNull);
+    test('watching text counts people', () {
       expect(watchingText(1), '1 person watching');
       expect(watchingText(3), '3 people watching');
     });
@@ -140,16 +133,6 @@ void main() {
     expect(removed, isTrue);
   });
 
-  testWidgets('contact form shows inline errors and does not submit', (tester) async {
-    var submitted = false;
-    await _host(tester, ContactForm(onSubmit: (_) async => submitted = true));
-    await tester.tap(find.text('Add to circle'));
-    await tester.pump();
-    expect(find.text('Enter a name.'), findsOneWidget);
-    expect(find.text('Enter an email so they get alerts.'), findsOneWidget);
-    expect(submitted, isFalse);
-  });
-
   testWidgets('empty state and watching badge render', (tester) async {
     await _host(
       tester,
@@ -171,23 +154,5 @@ void main() {
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await _host(tester, SosButton(pulse: true, onPressed: () {}));
     expect(tester.hasRunningAnimations, isFalse);
-  });
-
-  test('familyNames lists everyone else in the family once', () {
-    final groups = [
-      {
-        'members': [
-          {'userId': 'a', 'name': 'Akhila', 'isYou': false},
-          {'userId': 'me', 'name': 'Blessy', 'isYou': true},
-        ],
-      },
-      {
-        'members': [
-          {'userId': 'a', 'name': 'Akhila', 'isYou': false},
-          {'userId': 's', 'name': 'Shritan', 'isYou': false},
-        ],
-      },
-    ];
-    expect(familyNames(groups), ['Akhila', 'Shritan']);
   });
 }

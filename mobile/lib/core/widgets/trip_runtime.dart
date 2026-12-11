@@ -247,7 +247,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       if (!next.authenticated) ref.read(activeTripProvider.notifier).state = null;
     });
     ref.listen<NotificationsState>(notificationsProvider, (_, next) {
-      // "On the way" notices are about the user's own trip: show the toast, not the family banner.
+      // "On the way" notices are about the user's own trip: show the toast, not the circle banner.
       for (final n in next.fresh.where((n) => n['kind'] == 'on_the_way')) {
         _showAckToast(n['text'] as String? ?? '');
       }
@@ -433,7 +433,7 @@ class _AckToast extends StatelessWidget {
   }
 }
 
-/// A family member started a trip, pressed SOS, missed a check-in or arrived.
+/// Someone in your circles started a trip, pressed SOS, missed a check-in or arrived.
 class _FamilyNoticeBanner extends StatelessWidget {
   final Map<String, dynamic> notice;
   final VoidCallback onView;
