@@ -10,6 +10,7 @@ import { corsOptions } from './lib/cors.js';
 import { errorHandler } from './lib/errors.js';
 import { newUuid } from './lib/ids.js';
 import { logger } from './lib/logger.js';
+import { isSafetyRoute, limiterKey } from './lib/rateLimitRules.js';
 import { authRouter, meRouter } from './modules/auth/auth.routes.js';
 import { checkinsRouter } from './modules/checkins/checkins.routes.js';
 import { circlesRouter } from './modules/circles/circles.routes.js';
@@ -62,6 +63,8 @@ export function createApp(): express.Express {
         limit: 100,
         standardHeaders: 'draft-7',
         legacyHeaders: false,
+        skip: isSafetyRoute,
+        keyGenerator: limiterKey,
         message: {
           error: {
             code: 'RATE_LIMITED',
@@ -97,7 +100,9 @@ export function createApp(): express.Express {
           error: { code: 'RATE_LIMITED', message: 'Too many attempts. Please wait 15 minutes and try again.' },
         },
       });
-    app.use(['/auth/login', '/auth/register'], strict(20));
+    // Per IP, and campus Wi-Fi puts many students behind one public IP, so this is looser than
+    // a per-person limit would be while still slowing password guessing.
+    app.use(['/auth/login', '/auth/register'], strict(50));
     app.use(['/auth/verify-email', '/auth/resend-code'], strict(30));
     app.use('/family/groups/join', strict(10));
     // Name search is a directory lookup, so cap how fast anyone can sweep it.

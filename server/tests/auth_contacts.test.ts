@@ -47,12 +47,12 @@ describe('Auth, Profile, Circles, and Contacts', () => {
     expect(rotated.body.accessToken).toBeTruthy();
     expect(rotated.body.refreshToken).not.toBe(oldRefresh);
 
-    // Reusing old refresh token fails and revokes session
+    // Reusing the old token right away is the 30 s grace window (parallel pollers, two tabs);
+    // reuse after the window revokes every session (tests/session_limits.test.ts).
     const reuse = await request(app).post('/auth/refresh').send({
       refreshToken: oldRefresh,
     });
-    expect(reuse.status).toBe(401);
-    expect(reuse.body.error.code).toBe('INVALID_REFRESH_TOKEN');
+    expect(reuse.status).toBe(200);
 
     // Profile GET & PUT
     const me = await request(app)

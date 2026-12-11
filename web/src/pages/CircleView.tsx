@@ -170,9 +170,15 @@ export function CircleView() {
     });
     socketRef.current = socket;
 
+    // Live only once the server confirms the join; until then the 10 s polling keeps going.
     socket.on('connect', () => {
-      setSocketConnected(true);
-      socket.emit('join_trip', { shareToken: token, pin: submittedPin || undefined });
+      socket.emit(
+        'join_trip',
+        { shareToken: token, pin: submittedPin || undefined },
+        (res: { ok: boolean; code?: string } | undefined) => {
+          setSocketConnected(res?.ok === true);
+        },
+      );
     });
 
     socket.on('disconnect', () => {
@@ -252,7 +258,7 @@ export function CircleView() {
     };
   }, [screen.kind, token]);
 
-  // 10s polling fallback when socket is down
+  // 10s polling fallback until the socket has joined the trip
   useEffect(() => {
     if (screen.kind !== 'ready' || socketConnected) return;
     const id = setInterval(() => {

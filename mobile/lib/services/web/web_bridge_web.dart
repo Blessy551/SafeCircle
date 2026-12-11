@@ -35,6 +35,8 @@ class WebBridge {
     );
   }
 
+  static bool get pageVisible => web.document.visibilityState != 'hidden';
+
   /// Three short tones generated in the page, no audio file needed.
   static void playAlertTone() {
     try {

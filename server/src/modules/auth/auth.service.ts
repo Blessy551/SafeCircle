@@ -4,7 +4,7 @@ import { env } from '../../config/env.js';
 import { DEMO_DOMAIN, isDemoEmail } from '../../lib/demo.js';
 import { AppError } from '../../lib/errors.js';
 import { newUuid, sha256 } from '../../lib/ids.js';
-import { type IUser, UserModel } from './auth.model.js';
+import { type IRefreshTokenEntry, type IUser, UserModel } from './auth.model.js';
 import { checkCode, sendCode } from './emailCode.service.js';
 
 const BCRYPT_ROUNDS = 10;
@@ -12,6 +12,8 @@ const ACCESS_TTL_SEC = 15 * 60;
 const REFRESH_TTL_SEC = 30 * 24 * 60 * 60;
 const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCK_MS = 15 * 60 * 1000;
+/** A rotated refresh token still works this long, so parallel refreshes do not look like theft. */
+export const REFRESH_REUSE_GRACE_MS = 30 * 1000;
 
 export interface SafeUser {
   id: string;
@@ -125,10 +127,12 @@ export async function issueSession(userId: string): Promise<Session> {
     throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');
   }
   const now = new Date();
-  user.refreshTokens = user.refreshTokens.filter((t) => t.expiresAt > now);
+  user.refreshTokens = user.refreshTokens.filter(
+    (t) => t.expiresAt > now && (!t.replacedAt || now.getTime() - t.replacedAt.getTime() < REFRESH_REUSE_GRACE_MS),
+  );
   const accessToken = signAccessToken(String(user._id));
   const refresh = signRefreshToken(String(user._id));
-  user.refreshTokens.push({ tokenHash: sha256(refresh.token), expiresAt: refresh.expiresAt });
+  user.refreshTokens.push({ tokenHash: sha256(refresh.token), expiresAt: refresh.expiresAt, replacedAt: null });
   await user.save();
   return { user: toSafeUser(user), accessToken, refreshToken: refresh.token };
 }
@@ -161,29 +165,51 @@ export async function refreshTokens(
 
   const tokenHash = sha256(rawRefreshToken);
   const now = new Date();
-  const matchIdx = user.refreshTokens.findIndex(
-    (t) => t.tokenHash === tokenHash && t.expiresAt > now,
-  );
+  const match = user.refreshTokens.find((t) => t.tokenHash === tokenHash && t.expiresAt > now);
+  const withinGrace = (t: IRefreshTokenEntry) =>
+    !t.replacedAt || now.getTime() - t.replacedAt.getTime() < REFRESH_REUSE_GRACE_MS;
 
-  if (matchIdx === -1) {
-    // Reuse or revoked token detected: invalidate all refresh tokens for safety
-    user.refreshTokens = [];
-    await user.save();
+  if (!match || !withinGrace(match)) {
+    // Unknown token, or one rotated long ago: treat it as stolen and end every session.
+    await UserModel.updateOne({ _id: user._id }, { $set: { refreshTokens: [] } });
     throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Session is no longer valid. Please sign in again.');
   }
 
-  user.refreshTokens.splice(matchIdx, 1);
-  user.refreshTokens = user.refreshTokens.filter((t) => t.expiresAt > now);
+  // Each step is atomic, so parallel refreshes with the same token (several pollers, two tabs)
+  // all keep the new token they were given. A token rotated moments ago still gets a fresh pair.
+  if (!match.replacedAt) {
+    await UserModel.updateOne(
+      { _id: user._id },
+      { $set: { 'refreshTokens.$[t].replacedAt': now } },
+      { arrayFilters: [{ 't.tokenHash': tokenHash, 't.replacedAt': null }] },
+    );
+  }
 
   const accessToken = signAccessToken(String(user._id));
   const nextRefresh = signRefreshToken(String(user._id));
-  user.refreshTokens.push({
-    tokenHash: sha256(nextRefresh.token),
-    expiresAt: nextRefresh.expiresAt,
-  });
-
-  await user.save();
+  await UserModel.updateOne(
+    { _id: user._id },
+    { $push: { refreshTokens: { tokenHash: sha256(nextRefresh.token), expiresAt: nextRefresh.expiresAt, replacedAt: null } } },
+  );
+  await pruneRefreshTokens(String(user._id), now);
   return { accessToken, refreshToken: nextRefresh.token };
+}
+
+/** Drops expired tokens and tokens rotated more than the grace window ago. */
+async function pruneRefreshTokens(userId: string, now: Date): Promise<void> {
+  await UserModel.updateOne(
+    { _id: userId },
+    {
+      $pull: {
+        refreshTokens: {
+          $or: [
+            { expiresAt: { $lte: now } },
+            { replacedAt: { $lte: new Date(now.getTime() - REFRESH_REUSE_GRACE_MS) } },
+          ],
+        },
+      },
+    },
+  );
 }
 
 export async function logout(rawRefreshToken: string): Promise<void> {

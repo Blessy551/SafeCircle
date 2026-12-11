@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../services/web/web_bridge.dart';
 import 'app_providers.dart';
 
 /// Everyone who shares their trips with the user, with their current or latest trip.
@@ -26,16 +28,22 @@ class NotificationsState {
   const NotificationsState({this.unread = 0, this.items = const [], this.fresh = const []});
 }
 
-/// Polls /notifications while signed in. Trip starts, SOS, missed check-ins and
-/// arrivals of family members show up here within a few seconds.
+/// Polls /notifications while signed in and the tab is visible. Trip starts, SOS, missed
+/// check-ins and arrivals of family members show up here within about 15 seconds.
 class NotificationsNotifier extends StateNotifier<NotificationsState> {
   final Ref _ref;
   Timer? _timer;
   final Set<String> _seen = {};
   bool _primed = false;
 
+  static const _interval = Duration(seconds: 15);
+
   NotificationsNotifier(this._ref) : super(const NotificationsState()) {
     _ref.listen<AuthState>(authProvider, (_, next) => _sync(next.authenticated), fireImmediately: true);
+    // Catch up as soon as a hidden tab comes back.
+    WebBridge.onPageVisible(() {
+      if (mounted && _timer != null) unawaited(refresh());
+    });
   }
 
   void _sync(bool authenticated) {
@@ -46,10 +54,13 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     state = const NotificationsState();
     if (!authenticated) return;
     unawaited(refresh());
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(refresh()));
+    _timer = Timer.periodic(_interval, (_) {
+      if (WebBridge.pageVisible) unawaited(refresh());
+    });
   }
 
   Future<void> refresh() async {
+    if (!_ref.read(authProvider).authenticated) return;
     try {
       final res = await _ref.read(apiClientProvider).request('GET', '/notifications');
       final items = List<Map<String, dynamic>>.from((res['notifications'] as List?) ?? []);
@@ -68,8 +79,9 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
           _ref.invalidate(sharedCirclesProvider);
         }
       }
-    } catch (_) {
-      // Offline; try again on the next tick.
+    } catch (e) {
+      // Offline or a server error; the next tick tries again. A dead session signs out via ApiClient.
+      debugPrint('Notifications poll failed: $e');
     }
   }
 

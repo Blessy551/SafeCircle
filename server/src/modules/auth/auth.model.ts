@@ -3,6 +3,8 @@ import mongoose, { type Document, Schema } from 'mongoose';
 export interface IRefreshTokenEntry {
   tokenHash: string;
   expiresAt: Date;
+  /** Set when the token was rotated. It stays usable for a short grace window. */
+  replacedAt?: Date | null;
 }
 
 /** The code emailed to prove the address. Removed once the account is verified. */
@@ -37,6 +39,7 @@ const refreshTokenSchema = new Schema<IRefreshTokenEntry>(
   {
     tokenHash: { type: String, required: true },
     expiresAt: { type: Date, required: true },
+    replacedAt: { type: Date, default: null },
   },
   { _id: false },
 );

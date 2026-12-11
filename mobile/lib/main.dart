@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,6 +68,19 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
   /// itself is created once instead of on every rebuild.
   final _authChanges = ValueNotifier<int>(0);
   late final GoRouter _router = _buildRouter();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  StreamSubscription<void>? _expiredSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // The router sends the user to /login on its own; this says why.
+    _expiredSub = ref.read(apiClientProvider).sessionExpired.listen((_) {
+      _messengerKey.currentState?.showSnackBar(
+        const SnackBar(content: Text('Your session expired. Sign in again.')),
+      );
+    });
+  }
 
   GoRouter _buildRouter() {
     return GoRouter(
@@ -115,6 +129,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
 
   @override
   void dispose() {
+    _expiredSub?.cancel();
     _router.dispose();
     _authChanges.dispose();
     super.dispose();
@@ -128,6 +143,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
     return MaterialApp.router(
       title: 'SafeCircle',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: _messengerKey,
       theme: AppTheme.light(highContrast: highContrast),
       routerConfig: _router,
       builder: (context, child) => Theme(
