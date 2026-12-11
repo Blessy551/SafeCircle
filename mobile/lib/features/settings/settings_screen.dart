@@ -91,6 +91,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  /// Signing out drops anything unsent. An SOS still waiting for signal is the one thing worth
+  /// stopping for, so the user confirms that first.
+  Future<void> _signOut() async {
+    if (ref.read(outboxServiceProvider).hasPendingSos) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Sign out?'),
+          content: const Text('An SOS is still waiting to send. Signing out cancels it.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Stay signed in')),
+            TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Sign out')),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+    }
+    await signOutAndClearDevice(ref);
+  }
+
   Future<void> _deleteRoutes() async {
     setState(() {
       _deletingRoutes = true;
@@ -262,7 +282,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             OutlinedButton.icon(
-              onPressed: () => ref.read(authProvider.notifier).logout(),
+              onPressed: _signOut,
               icon: const Icon(LucideIcons.logOut),
               label: const Text('Sign out'),
             ),

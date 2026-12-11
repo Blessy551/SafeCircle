@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:hive_flutter/hive_flutter.dart';
 import '../api/api_client.dart';
 
@@ -77,6 +78,16 @@ class OutboxService {
   }
 
   int get pendingCount => _box?.length ?? 0;
+
+  /// Drops everything still waiting to send, SOS included. Only for an explicit sign-out,
+  /// after the user was warned; an expired session keeps the outbox.
+  Future<void> clear() async {
+    try {
+      await _box?.clear();
+    } catch (e) {
+      debugPrint('Could not clear the outbox: $e');
+    }
+  }
 
   Future<void> enqueue(OutboxEntry entry) async {
     final box = _box ?? await Hive.openBox<Map>(_boxName);

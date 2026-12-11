@@ -162,6 +162,13 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   return AuthNotifier(ref.watch(apiClientProvider));
 });
 
+/// The user chose to sign out: nothing unsent stays on the phone. Callers warn first when
+/// [OutboxService.hasPendingSos] is true.
+Future<void> signOutAndClearDevice(WidgetRef ref) async {
+  await ref.read(outboxServiceProvider).clear();
+  await ref.read(authProvider.notifier).logout();
+}
+
 final activeTripProvider = StateProvider<Map<String, dynamic>?>((ref) => null);
 final shakeSensitivityProvider = StateProvider<double>((ref) => 2.7);
 

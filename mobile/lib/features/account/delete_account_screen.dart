@@ -58,7 +58,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         'password': _password.text,
         if (pin.isNotEmpty) 'pin': pin,
       });
-      await auth.logout();
+      await signOutAndClearDevice(ref);
       if (mounted) setState(() => _done = true);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
