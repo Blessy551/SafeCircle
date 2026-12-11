@@ -4,6 +4,7 @@ import { renderEmailContent, renderSmsBody } from '../alerts/templates.js';
 import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
+import { formatIst } from '../lib/time.js';
 import { decryptToken } from '../lib/tokenCrypto.js';
 import { UserModel } from '../modules/auth/auth.model.js';
 import { followerAlertRecipients } from '../modules/family/family.service.js';
@@ -82,7 +83,7 @@ export async function handleAlertRequested(payload: {
     ? `https://www.openstreetmap.org/?mlat=${lastLoc.lat.toFixed(5)}&mlon=${lastLoc.lng.toFixed(5)}#map=16/${lastLoc.lat.toFixed(5)}/${lastLoc.lng.toFixed(5)}`
     : env.WEB_BASE_URL;
 
-  const timeStr = new Date().toISOString().slice(11, 16) + ' UTC';
+  const timeStr = formatIst(new Date());
   const summary =
     payload.summary ??
     (await writeAlertSummary({

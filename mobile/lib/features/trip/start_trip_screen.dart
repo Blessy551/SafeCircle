@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../core/time/ist.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -38,9 +39,11 @@ List<String> familyNames(List<Map<String, dynamic>> groups) {
 }
 const _noteMax = 280;
 
-/// Arrival time for a clock time picked today; if it already passed, tomorrow.
+/// Arrival for an IST clock time picked today (in IST); if it already passed, tomorrow.
+/// Returns a UTC moment, whatever the device's time zone.
 DateTime arrivalFor(TimeOfDay time, DateTime now) {
-  var at = DateTime(now.year, now.month, now.day, time.hour, time.minute);
+  final today = toIst(now);
+  var at = fromIstWallClock(today.year, today.month, today.day, time.hour, time.minute);
   if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
   return at;
 }
@@ -352,11 +355,13 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   }
 
   Future<void> _pickTime() async {
-    final initial = TimeOfDay.fromDateTime(DateTime.now().add(const Duration(minutes: 30)));
+    // The picker shows IST wall-clock time.
+    final soon = toIst(DateTime.now().add(const Duration(minutes: 30)));
+    final initial = TimeOfDay(hour: soon.hour, minute: soon.minute);
     final picked = await showTimePicker(
       context: context,
       initialTime: _customTime ?? initial,
-      helpText: 'Expected arrival time',
+      helpText: 'Expected arrival time (IST)',
     );
     if (picked != null) {
       setState(() {
@@ -747,7 +752,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                     const Text('Expected arrival',
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTokens.navy)),
                     Text(
-                      TimeOfDay.fromDateTime(arrival).format(context),
+                      formatIst(arrival),
                       style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: AppTokens.ink, height: 1.2),
                     ),
                     if (_customTime == null && _etaMinutes == null && _route != null)
@@ -774,7 +779,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                 }),
               ),
             _EtaChip(
-              label: _customTime == null ? 'Pick a time' : 'At ${_customTime!.format(context)}',
+              label: _customTime == null ? 'Pick a time' : 'At ${_customTime!.format(context)} IST',
               icon: LucideIcons.calendarClock,
               selected: _customTime != null,
               onTap: _pickTime,

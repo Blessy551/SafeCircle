@@ -120,7 +120,8 @@ String agoText(String? iso) {
   final d = DateTime.now().difference(t.toLocal());
   if (d.inSeconds < 60) return 'just now';
   if (d.inMinutes < 60) return '${d.inMinutes} min ago';
-  return '${d.inHours} h ago';
+  if (d.inHours < 24) return '${d.inHours} h ago';
+  return '${d.inDays} d ago';
 }
 
 final circleInvitesProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {

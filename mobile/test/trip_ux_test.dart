@@ -51,10 +51,17 @@ void main() {
       expect(etaCountdownText(const Duration(minutes: -7)), 'Arrival time passed 7 min ago');
     });
 
-    test('a picked clock time that already passed means tomorrow', () {
-      final now = DateTime(2026, 12, 6, 22, 0);
-      expect(arrivalFor(const TimeOfDay(hour: 22, minute: 30), now), DateTime(2026, 12, 6, 22, 30));
-      expect(arrivalFor(const TimeOfDay(hour: 6, minute: 0), now), DateTime(2026, 12, 7, 6, 0));
+    test('a picked clock time is IST, and one that already passed means tomorrow', () {
+      // A device clock in UTC: 16:30 UTC is 22:00 IST.
+      final now = DateTime.utc(2026, 12, 6, 16, 30);
+      expect(arrivalFor(const TimeOfDay(hour: 22, minute: 30), now), DateTime.utc(2026, 12, 6, 17, 0));
+      expect(arrivalFor(const TimeOfDay(hour: 6, minute: 0), now), DateTime.utc(2026, 12, 7, 0, 30));
+    });
+
+    test('just after IST midnight, "today" is the IST date, not the UTC one', () {
+      // 19:00 UTC on 6 Dec is 00:30 IST on 7 Dec. 1:00 AM means 30 minutes from now.
+      final now = DateTime.utc(2026, 12, 6, 19, 0);
+      expect(arrivalFor(const TimeOfDay(hour: 1, minute: 0), now), DateTime.utc(2026, 12, 6, 19, 30));
     });
 
     test('contact validators match the server rules', () {

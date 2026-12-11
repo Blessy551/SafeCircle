@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../core/time/ist.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_providers.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -117,7 +118,7 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
               _StatusPill(status: status),
               if (eta != null)
                 Text(
-                  'Arrive by ${TimeOfDay.fromDateTime(eta).format(context)}',
+                  'Arrive by ${formatIst(eta)}',
                   style: t.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
                 ),
             ],
