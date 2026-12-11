@@ -1,5 +1,12 @@
 # SafeCircle
 
+## Heads up after this merge
+
+- **main is ahead of production** until the deploy and the two database migrations have run. Only Shritan deploys; do not run `infra/deploy.ps1` or `infra/deploy.sh` yourself.
+- **Local development:** if your local database has data from before this merge, run both migrations from `server/`, in this order, with your `server/.env`:
+  `node --env-file=.env scripts/migrate-circles.mjs`, then `node --env-file=.env scripts/migrate-trips-circles.mjs` (add `--dry-run` first to preview). Or start with a fresh, empty database.
+- **App changes:** the family screens are gone. Circles and Contacts are now tabs, and each circle has its own page (members, join code, invites, email-only people).
+
 A safety companion for students. Start a trip, share it live with the people you trust, and if something goes wrong, SafeCircle tells them for you.
 
 SafeCircle runs as a **website** (Flutter web) with a lightweight **circle view** that your trusted people open from an alert link. No install and no account are needed on their side.
