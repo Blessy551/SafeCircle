@@ -1,7 +1,16 @@
 version: "3.9"
 
+# Docker's json-file logs grow without limit by default. Keep at most 3 files of 10 MB per
+# service, so logs (which can hold request paths and times) only cover the last few days.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   mongo:
+    logging: *logging
     image: mongo:7
     restart: unless-stopped
     volumes:
@@ -9,6 +18,7 @@ services:
     # NOT exposed to host — only reachable by api
 
   api:
+    logging: *logging
     build:
       context: ./server
       dockerfile: Dockerfile
@@ -20,6 +30,7 @@ services:
       - mongo
 
   caddy:
+    logging: *logging
     image: caddy:2-alpine
     restart: unless-stopped
     ports:
