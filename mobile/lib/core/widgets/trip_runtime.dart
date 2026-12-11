@@ -311,7 +311,9 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       // countdown or a check-in; there the call is dropped.
       if (!next.ringPending || next.ringCount == prev?.ringCount || _path == '/fake-call') return;
       if (_path == '/sos-countdown' || _path == '/checkin' || ref.read(checkinDueProvider)) {
-        ref.read(fakeCallProvider.notifier).takeRing();
+        ref.read(fakeCallProvider.notifier)
+          ..takeRing()
+          ..clearNotification();
         return;
       }
       widget.router.go('/fake-call');

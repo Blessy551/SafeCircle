@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../services/notifications/fake_call_notification.dart';
 
 /// The delays the user can pick. 0 rings at once.
 const fakeCallDelays = <(Duration, String)>[
@@ -29,10 +30,14 @@ class FakeCallState {
 /// service runs. No exact alarms and no full-screen intent (Play restricts both).
 class FakeCallScheduler extends StateNotifier<FakeCallState> {
   final DateTime Function() _now;
+  final FakeCallNotifier? _notifier;
+  final bool Function() _inBackground;
   Timer? _timer;
 
-  FakeCallScheduler({DateTime Function()? now})
+  FakeCallScheduler({DateTime Function()? now, FakeCallNotifier? notifier, bool Function()? inBackground})
       : _now = now ?? DateTime.now,
+        _notifier = notifier,
+        _inBackground = inBackground ?? appInBackground,
         super(const FakeCallState());
 
   void schedule(Duration delay, String caller) {
@@ -45,14 +50,14 @@ class FakeCallScheduler extends StateNotifier<FakeCallState> {
     _timer?.cancel();
     _timer = null;
     state = FakeCallState(ringCount: state.ringCount);
+    _notifier?.cancel();
   }
 
-  // TODO(A7): when the app is not on screen, also show a heads-up notification on the
-  // "safecircle_fake_call" channel (ringtone, vibration) that opens /fake-call. Needs
-  // flutter_local_notifications, pending approval of that dependency.
+  /// Off screen, the call also rings as a heads-up notification that opens the app.
   void _ring() {
     _timer = null;
     state = FakeCallState(caller: state.caller, ringCount: state.ringCount + 1, ringPending: true);
+    if (_inBackground()) _notifier?.showRinging(state.caller);
   }
 
   /// The fake-call screen took the ring. Returns the caller, or null if nothing was pending.
@@ -63,6 +68,9 @@ class FakeCallScheduler extends StateNotifier<FakeCallState> {
     return caller;
   }
 
+  /// The ringing screen was answered or declined: the notification has done its job.
+  void clearNotification() => _notifier?.cancel();
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -70,7 +78,12 @@ class FakeCallScheduler extends StateNotifier<FakeCallState> {
   }
 }
 
-final fakeCallProvider = StateNotifierProvider<FakeCallScheduler, FakeCallState>((ref) => FakeCallScheduler());
+/// Set up in main() on Android; null elsewhere and in tests.
+final fakeCallNotifierProvider = Provider<FakeCallNotifier?>((ref) => null);
+
+final fakeCallProvider = StateNotifierProvider<FakeCallScheduler, FakeCallState>(
+  (ref) => FakeCallScheduler(notifier: ref.watch(fakeCallNotifierProvider)),
+);
 
 /// "4 min 30 s" or "45 seconds".
 String fakeCallCountdownText(Duration left) {

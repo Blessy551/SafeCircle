@@ -1,5 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safecircle/features/fakecall/fake_call_scheduler.dart';
+import 'package:safecircle/services/notifications/fake_call_notification.dart';
+
+class _Notifier implements FakeCallNotifier {
+  final shown = <String>[];
+  var cancels = 0;
+  @override
+  Future<void> showRinging(String caller) async => shown.add(caller);
+  @override
+  Future<void> cancel() async => cancels++;
+}
 
 // testWidgets runs timers on fake time, so tester.pump(duration) moves the clock.
 void main() {
@@ -19,6 +29,32 @@ void main() {
     expect(s.takeRing(), 'Mom');
     expect(s.takeRing(), isNull);
     expect(s.state.dueAt, isNull);
+  });
+
+  testWidgets('rings as a notification only while the app is off screen', (tester) async {
+    final n = _Notifier();
+    var background = true;
+    final s = FakeCallScheduler(notifier: n, inBackground: () => background);
+    s.schedule(const Duration(minutes: 1), 'Mom');
+    await tester.pump(const Duration(minutes: 1));
+    expect(n.shown, ['Mom']);
+    s.takeRing();
+    s.clearNotification();
+    expect(n.cancels, 1);
+
+    background = false;
+    s.schedule(const Duration(minutes: 1), 'Dad');
+    await tester.pump(const Duration(minutes: 1));
+    expect(n.shown, ['Mom'], reason: 'on screen the ringing screen is enough');
+
+    s.schedule(const Duration(minutes: 1), 'Dad');
+    s.cancel();
+    expect(n.cancels, 2);
+  });
+
+  test('the notification reads like a call', () {
+    expect(fakeCallNotificationTitle('Mom'), 'Mom');
+    expect(fakeCallNotificationTitle(''), 'Incoming call');
   });
 
   testWidgets('cancel stops the call', (tester) async {

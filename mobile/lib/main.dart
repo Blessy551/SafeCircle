@@ -27,13 +27,19 @@ import 'features/sos/sos_countdown_screen.dart';
 import 'features/trip/live_trip_screen.dart';
 import 'features/trip/start_trip_screen.dart';
 import 'features/update/app_update.dart';
+import 'features/fakecall/fake_call_scheduler.dart';
 import 'services/foreground/foreground_service.dart';
+import 'services/notifications/fake_call_notification.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   ForegroundTripService.init();
 
-  final container = ProviderContainer();
+  final fakeCallNotifier = LocalFakeCallNotifier();
+  await fakeCallNotifier.init();
+  final container = ProviderContainer(
+    overrides: [fakeCallNotifierProvider.overrideWithValue(fakeCallNotifier)],
+  );
   await container.read(outboxServiceProvider).init();
   try {
     await container.read(sosRecipientsCacheProvider).init();
