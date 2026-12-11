@@ -4,6 +4,7 @@ import '../../services/api/api_client.dart';
 import '../../services/location/location_service.dart';
 import '../../services/outbox/outbox_service.dart';
 import '../../services/shake/shake_service.dart';
+import '../../services/sos/sos_recipients_cache.dart';
 import '../../services/web/web_bridge.dart';
 import '../l10n/app_strings.dart';
 
@@ -25,6 +26,10 @@ final gpsStateProvider = StreamProvider<GpsState>((ref) async* {
 });
 
 final shakeServiceProvider = Provider<ShakeService>((ref) => ShakeService());
+
+final sosRecipientsCacheProvider = Provider<SosRecipientsCache>(
+  (ref) => SosRecipientsCache(ref.watch(apiClientProvider)),
+);
 
 final highContrastProvider = StateProvider<bool>((ref) => false);
 final languageProvider = StateProvider<AppLanguage>((ref) => AppLanguage.en);

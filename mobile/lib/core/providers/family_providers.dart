@@ -78,6 +78,7 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
           _ref.invalidate(circleInvitesProvider);
           _ref.invalidate(circlesProvider);
           _ref.invalidate(contactsDirectoryProvider);
+          unawaited(_ref.read(sosRecipientsCacheProvider).refresh());
         }
       }
     } catch (e) {
@@ -151,4 +152,6 @@ void refreshCircles(WidgetRef ref) {
   ref.invalidate(contactsDirectoryProvider);
   ref.invalidate(familyStatusProvider);
   ref.invalidate(tripActivityProvider);
+  // Who an SOS reaches changed; the offline SMS fallback needs the new numbers.
+  unawaited(ref.read(sosRecipientsCacheProvider).refresh());
 }
