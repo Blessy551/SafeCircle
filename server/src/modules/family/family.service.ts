@@ -6,6 +6,7 @@ import { UserModel } from '../auth/auth.model.js';
 import { CheckinModel } from '../checkins/checkins.model.js';
 import { CircleModel } from '../circles/circles.model.js';
 import { coMemberIds, memberIds } from '../circles/circles.service.js';
+import { circleIdsOf, tripViewerIds } from '../trips/followers.service.js';
 import { type KnownLocation, lastKnownLocation, recentRoute } from '../locations/positions.service.js';
 import { SosEventModel } from '../sos/sosEvents.model.js';
 import { type ITrip, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
@@ -15,42 +16,45 @@ import { NotificationModel, type NotificationKind, type TripNotificationKind } f
 
 const RECENT_MS = 12 * 60 * 60 * 1000;
 
-type Via = 'circle';
+const VIA = ['circle'] as const;
 
-/** Users who may follow `userId`: everyone who shares a circle with them. */
-export async function followersOf(userId: string): Promise<string[]> {
-  return coMemberIds(userId);
-}
-
-/** People `userId` may follow, with how they are linked. The inverse of followersOf. */
-export async function followedBy(userId: string): Promise<Map<string, Set<Via>>> {
-  return new Map((await coMemberIds(userId)).map((id) => [id, new Set<Via>(['circle'])]));
-}
-
-async function assertCanFollow(viewerId: string, personId: string): Promise<void> {
-  if (!(await followedBy(viewerId)).has(personId)) {
+/** Only people the viewer shares a circle with are in their directory at all. */
+async function assertInDirectory(viewerId: string, personId: string): Promise<void> {
+  if (!(await coMemberIds(viewerId)).includes(personId)) {
     throw new AppError(404, 'PERSON_NOT_FOUND', 'This person does not share their trips with you.');
   }
 }
 
+/**
+ * A viewer sees a trip only when they are in one of its circles (after an SOS, that is every
+ * circle of the traveller). Each query below filters on this, so the database enforces it.
+ */
+const sharedWith = (circleIds: unknown[]) => ({ circleIds: { $in: circleIds } });
+
 /** A trip under duress comes first: the traveller may have been made to start a new one. */
-async function openTripFor(personId: string) {
-  const open = { userId: personId, status: { $in: OPEN_STATUSES } };
+async function openTripFor(personId: string, viewerCircles: unknown[]) {
+  const open = { userId: personId, status: { $in: OPEN_STATUSES }, ...sharedWith(viewerCircles) };
   return (
     (await TripModel.findOne({ ...open, duress: { $ne: null } }).sort({ startedAt: -1 })) ??
     (await TripModel.findOne(open).sort({ startedAt: -1 }))
   );
 }
 
-async function currentTripFor(personId: string) {
-  const open = await openTripFor(personId);
+/**
+ * The person's current trip as far as the viewer may see it. A trip shared only with circles the
+ * viewer is not in does not exist for them: they get null, never its destination or location.
+ */
+async function currentTripFor(personId: string, viewerCircles: unknown[]) {
+  const open = await openTripFor(personId, viewerCircles);
   if (open) return open;
-  return TripModel.findOne({ userId: personId, endedAt: { $gte: new Date(Date.now() - RECENT_MS) } }).sort({
-    endedAt: -1,
-  });
+  return TripModel.findOne({
+    userId: personId,
+    endedAt: { $gte: new Date(Date.now() - RECENT_MS) },
+    ...sharedWith(viewerCircles),
+  }).sort({ endedAt: -1 });
 }
 
-function tripSummary(trip: NonNullable<Awaited<ReturnType<typeof currentTripFor>>>, last: KnownLocation | null) {
+function tripSummary(trip: ITrip, last: KnownLocation | null) {
   return {
     id: String(trip._id),
     status: trip.status,
@@ -65,18 +69,18 @@ function tripSummary(trip: NonNullable<Awaited<ReturnType<typeof currentTripFor>
   };
 }
 
-/** Status card data for everyone the user follows. */
+/** Status card data for everyone the user shares a circle with. */
 export async function familyStatus(userId: string) {
-  const people = await followedBy(userId);
-  const users = await UserModel.find({ _id: { $in: [...people.keys()] } }).select('name');
+  const [people, viewerCircles] = await Promise.all([coMemberIds(userId), circleIdsOf(userId)]);
+  const users = await UserModel.find({ _id: { $in: people } }).select('name');
   const result = await Promise.all(
     users.map(async (u) => {
-      const trip = await currentTripFor(String(u._id));
+      const trip = await currentTripFor(String(u._id), viewerCircles);
       const last = trip ? await lastKnownLocation(trip) : null;
       return {
         userId: String(u._id),
         name: u.name,
-        via: [...(people.get(String(u._id)) ?? [])],
+        via: [...VIA],
         trip: trip ? tripSummary(trip, last) : null,
       };
     }),
@@ -90,9 +94,9 @@ export async function familyStatus(userId: string) {
 /** One person's current trip with the route so far, for the in-app map. */
 export async function personTrip(viewerId: string, personId: string) {
   if (!mongoose.Types.ObjectId.isValid(personId)) throw new AppError(400, 'INVALID_ID', 'Invalid person id.');
-  await assertCanFollow(viewerId, personId);
+  await assertInDirectory(viewerId, personId);
   const user = await UserModel.findById(personId).select('name phone');
-  const trip = await currentTripFor(personId);
+  const trip = await currentTripFor(personId, await circleIdsOf(viewerId));
   if (!user || !trip) return { name: user?.name ?? 'Member', phone: user?.phone ?? null, trip: null, path: [], responses: [] };
   const [points, last, acks] = await Promise.all([
     recentRoute(trip),
@@ -130,7 +134,7 @@ export async function notifyFollowers(tripId: string, kind: TripNotificationKind
   const trip = await TripModel.findById(tripId);
   if (!trip) return;
   const owner = await UserModel.findById(trip.userId).select('name');
-  const followers = await followersOf(String(trip.userId));
+  const followers = await tripViewerIds(trip);
   if (followers.length === 0) return;
   const name = owner?.name ?? 'Someone in your family';
   const silent = kind === 'sos' && Boolean(trip.duress);
@@ -150,6 +154,24 @@ export async function notifyFollowers(tripId: string, kind: TripNotificationKind
         upsert: true,
       },
     })),
+  );
+}
+
+/** Reminds the traveller that their SOS is still open. Never under duress: it would show the SOS. */
+export async function notifySosStillOpen(tripId: string): Promise<void> {
+  const trip = await TripModel.findById(tripId).select('userId duress');
+  if (!trip || trip.duress) return;
+  await NotificationModel.updateOne(
+    { userId: trip.userId, kind: 'sos_still_open', tripId: trip._id },
+    {
+      $setOnInsert: {
+        fromUserId: trip.userId,
+        text: 'Your SOS is still open. If you are safe, end it from the trip screen with your PIN.',
+        readAt: null,
+        createdAt: new Date(),
+      },
+    },
+    { upsert: true },
   );
 }
 
@@ -230,23 +252,6 @@ export async function markAllRead(userId: string): Promise<void> {
   await NotificationModel.updateMany({ userId, readAt: null }, { $set: { readAt: new Date() } });
 }
 
-/**
- * Accounts that should get an email and SMS when `ownerId` needs help: their family-group members
- * and the people who share a circle with them. Anyone already reached as a circle contact (same
- * email) is left out so nobody gets it twice.
- */
-export async function followerAlertRecipients(
-  ownerId: string,
-  alreadyReachedEmails: Set<string>,
-): Promise<Array<{ userId: string; name: string; email: string; phone: string }>> {
-  const ids = await coMemberIds(ownerId);
-  if (ids.length === 0) return [];
-  const users = await UserModel.find({ _id: { $in: ids } }).select('name email phone');
-  return users
-    .filter((u) => !alreadyReachedEmails.has(u.email))
-    .map((u) => ({ userId: String(u._id), name: u.name, email: u.email, phone: u.phone }));
-}
-
 const FAN_OUT_TEXT: Record<ResponseKind, (responder: string, owner: string) => string> = {
   on_my_way: (r, o) => `${r} is on the way to ${o}.`,
   checking: (r, o) => `${r} is checking on ${o}.`,
@@ -269,8 +274,8 @@ const YOU_TEXT: Record<ResponseKind, (owner: string) => string> = {
  */
 export async function respondToPerson(viewerId: string, personId: string, kind: ResponseKind) {
   if (!mongoose.Types.ObjectId.isValid(personId)) throw new AppError(400, 'INVALID_ID', 'Invalid person id.');
-  await assertCanFollow(viewerId, personId);
-  const trip = await openTripFor(personId);
+  await assertInDirectory(viewerId, personId);
+  const trip = await openTripFor(personId, await circleIdsOf(viewerId));
   if (!trip) throw new AppError(409, 'NO_OPEN_TRIP', 'This person has no trip in progress, so there is nothing to respond to.');
   const viewer = await UserModel.findById(viewerId).select('name');
   if (!viewer) throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');
@@ -300,7 +305,7 @@ export async function notifyFamilyOfResponse(
   const trip = await TripModel.findById(tripId);
   if (!trip) return;
   const owner = await UserModel.findById(trip.userId).select('name');
-  const recipients = (await followersOf(String(trip.userId))).filter((id) => id !== responderId);
+  const recipients = (await tripViewerIds(trip)).filter((id) => id !== responderId);
   if (recipients.length === 0) return;
   const text = FAN_OUT_TEXT[kind](responderName, owner?.name ?? 'them');
   const { kind: noticeKind } = RESPONSE_NOTICE[kind];
@@ -341,8 +346,7 @@ export interface ActivityEvent {
  * hours, with what happened on it (started, SOS, missed check-in, who responded, how it ended).
  */
 export async function activityFeed(userId: string) {
-  const people = await followedBy(userId);
-  const ids = [...people.keys()];
+  const [ids, viewerCircles] = await Promise.all([coMemberIds(userId), circleIdsOf(userId)]);
   if (ids.length === 0) return { trips: [] };
 
   const since = new Date(Date.now() - ACTIVITY_WINDOW_MS);
@@ -350,6 +354,7 @@ export async function activityFeed(userId: string) {
     UserModel.find({ _id: { $in: ids } }).select('name'),
     TripModel.find({
       userId: { $in: ids },
+      ...sharedWith(viewerCircles),
       $or: [{ status: { $in: OPEN_STATUSES } }, { startedAt: { $gte: since } }],
     })
       .sort({ startedAt: -1 })
@@ -393,7 +398,7 @@ export async function activityFeed(userId: string) {
       events.sort((a, b) => b.at.getTime() - a.at.getTime());
       const last = await lastKnownLocation(trip);
       return {
-        person: { userId: String(trip.userId), name: who, via: [...(people.get(String(trip.userId)) ?? [])] },
+        person: { userId: String(trip.userId), name: who, via: [...VIA] },
         trip: tripSummary(trip, last),
         events,
       };

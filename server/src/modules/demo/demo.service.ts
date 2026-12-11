@@ -117,7 +117,7 @@ async function ensureUser(info: { name: string; email: string; phone: string }):
   return String(user._id);
 }
 
-async function ensureDemoData(): Promise<{ userId: string; circleId: string; ids: Record<string, string> }> {
+async function ensureDemoData(): Promise<{ userId: string; circleIds: string[]; ids: Record<string, string> }> {
   const ids: Record<string, string> = {};
   for (const [key, info] of Object.entries(APP_USERS)) ids[key] = await ensureUser(info);
   const userId = ids.student;
@@ -125,9 +125,9 @@ async function ensureDemoData(): Promise<{ userId: string; circleId: string; ids
   // Ananya and Rohan share the family circle. Meera follows Ananya through Ananya's own circle,
   // where Kiran (no account) gets email alerts only.
   const member = (id: string, via: 'owner' | 'code') => ({ userId: id, joinedAt: new Date(), via });
-  const family = await CircleModel.findOne({ code: DEMO_FAMILY_CODE });
+  let family = await CircleModel.findOne({ code: DEMO_FAMILY_CODE });
   if (!family) {
-    await CircleModel.create({
+    family = await CircleModel.create({
       name: FAMILY_NAME,
       ownerId: userId,
       code: DEMO_FAMILY_CODE,
@@ -150,7 +150,8 @@ async function ensureDemoData(): Promise<{ userId: string; circleId: string; ids
       })),
     });
   }
-  return { userId, circleId: String(circle._id), ids };
+  // Demo trips are shared with both circles, so Rohan and Meera both follow them.
+  return { userId, circleIds: [String(circle._id), String(family._id)], ids };
 }
 
 export async function linksForTrip(trip: ITrip) {
@@ -174,13 +175,11 @@ async function deleteDemoTrips(userId: string, onlyOpen: boolean): Promise<void>
   }
 }
 
-async function freshTrip(userId: string, circleId: string): Promise<ITrip> {
+async function freshTrip(userId: string, circleIds: string[], buddyUserId: string): Promise<ITrip> {
   await deleteDemoTrips(userId, true);
-  const circle = await CircleModel.findById(circleId);
-  const buddy = circle?.emailOnly.find((e) => e.email === CONTACTS.find((c) => c.role === 'responder')?.email);
   const { trip } = await startTrip(userId, {
-    circleId,
-    buddyContactId: buddy ? String(buddy._id) : null,
+    circleIds,
+    buddyUserId,
     origin: ORIGIN,
     destination: DESTINATION,
     expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
@@ -236,13 +235,13 @@ async function waitForStatus(tripId: string, target: TripStatus, timeoutMs = 300
 }
 
 export async function demoLogin(persona: PersonaId) {
-  const { userId, circleId, ids } = await ensureDemoData();
+  const { userId, circleIds, ids } = await ensureDemoData();
   if (persona !== 'friend') {
     return { opens: 'app' as const, ...(await issueSession(ids[persona])) };
   }
 
   const open = await TripModel.findOne({ userId, status: { $in: OPEN_STATUSES } }).sort({ startedAt: -1 });
-  const trip: ITrip = open ?? (await freshTrip(userId, circleId));
+  const trip: ITrip = open ?? (await freshTrip(userId, circleIds, ids.parent));
   const link = (await linksForTrip(trip)).find((l) => l.persona === persona);
   if (!link) {
     throw new AppError(500, 'DEMO_LINK_MISSING', 'Could not find the demo link. Try the reset scenario.');
@@ -251,26 +250,26 @@ export async function demoLogin(persona: PersonaId) {
 }
 
 /** Any demo account may run scenarios; they always act on the demo student's trips. */
-async function assertDemoUser(callerId: string): Promise<{ userId: string; circleId: string }> {
+async function assertDemoUser(callerId: string): Promise<{ userId: string; circleIds: string[]; parentId: string }> {
   const user = await UserModel.findById(callerId);
   if (!user || !user.email.endsWith(`@${DEMO_DOMAIN}`)) {
     throw new AppError(403, 'NOT_DEMO_USER', 'Test scenarios only run on demo accounts.');
   }
-  const { userId, circleId } = await ensureDemoData();
-  return { userId, circleId };
+  const { userId, circleIds, ids } = await ensureDemoData();
+  return { userId, circleIds, parentId: ids.parent };
 }
 
 export async function runScenario(callerId: string, scenarioId: string) {
   const scenario = SCENARIOS.find((s) => s.id === scenarioId);
   if (!scenario) throw new AppError(404, 'SCENARIO_NOT_FOUND', 'Unknown test scenario.');
-  const { userId, circleId } = await assertDemoUser(callerId);
+  const { userId, circleIds, parentId } = await assertDemoUser(callerId);
 
   if (scenarioId === 'reset') {
     await deleteDemoTrips(userId, false);
     return { scenario: scenario.id, message: 'Demo trips deleted.', isOwnTrip: callerId === userId, trip: null, links: [] };
   }
 
-  const trip = await freshTrip(userId, circleId);
+  const trip = await freshTrip(userId, circleIds, parentId);
   const tripId = String(trip._id);
 
   switch (scenarioId) {

@@ -21,7 +21,7 @@ import { locationsRouter } from './modules/locations/locations.routes.js';
 import { placesRouter } from './modules/places/places.routes.js';
 import { routesRouter } from './modules/routes/routes.routes.js';
 import { sharePublicRouter, tripShareLinksRouter } from './modules/share/share.routes.js';
-import { emergencySosRouter, sosRouter } from './modules/sos/sos.routes.js';
+import { emergencySosRouter, sosRecipientsRouter, sosRouter } from './modules/sos/sos.routes.js';
 import { tripsRouter } from './modules/trips/trips.routes.js';
 
 export function createApp(): express.Express {
@@ -113,6 +113,7 @@ export function createApp(): express.Express {
 
   app.use('/auth', authRouter);
   app.use('/me/sos', emergencySosRouter);
+  app.use('/me/sos-recipients', sosRecipientsRouter);
   app.use('/me', meRouter);
   app.use('/me/routes', routesRouter);
   app.use('/places', placesRouter);

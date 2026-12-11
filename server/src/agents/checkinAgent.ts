@@ -80,7 +80,7 @@ export function registerCheckinAgent(): void {
 
     const windowMs = trip.checkinWindowMs ?? LADDER_CONFIG.checkinWindowMs;
     const dueAt = new Date(Date.now() + windowMs);
-    if (trip.buddyContactId) {
+    if (trip.buddyUserId) {
       await scheduleTimer('checkin_buddy', tripId, dueAt, { checkinId });
     } else {
       await scheduleTimer('checkin_alert', tripId, dueAt, { checkinId });
@@ -92,11 +92,11 @@ export function registerCheckinAgent(): void {
     const trip = await TripModel.findById(tripId);
     if (!trip || trip.status !== 'checkin_due') return;
 
-    if (trip.buddyContactId) {
+    if (trip.buddyUserId) {
       eventBus.emit('alert.requested', {
         tripId,
         reason: 'buddy_nudge',
-        contactId: String(trip.buddyContactId),
+        contactId: String(trip.buddyUserId),
         windowKey: `buddy-${String(timer.payload?.checkinId ?? '1')}`,
       });
     }

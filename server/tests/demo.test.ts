@@ -112,9 +112,8 @@ describe('demo personas and scenarios', () => {
     const me = await request(app).get('/me').set(auth(token));
     expect(me.body.user.hasSafePin).toBe(false);
     const circles = await request(app).get('/circles').set(auth(token));
-    const circleId = circles.body.circles[0]._id as string;
     const res = await request(app).post('/trips').set(auth(token)).send({
-      circleId,
+      circleIds: [circles.body.circles[0].id as string],
       destination: { lat: 12.9716, lng: 77.5946, label: 'Library' },
       expectedArrival: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     });

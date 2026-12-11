@@ -6,16 +6,17 @@ export type AlertReason =
   | 'buddy_nudge'
   | 'all_clear'
   | 'trip_started'
-  | 'still_unconfirmed';
+  | 'still_unconfirmed'
+  | 'sos_reminder';
 export type AlertChannel = 'email' | 'sms';
 export type AlertStatus = 'pending' | 'retry' | 'sent' | 'failed' | 'skipped';
 
 export interface IAlert extends Document {
   tripId: Types.ObjectId;
   reason: AlertReason;
-  /** The circle contact this alert is for. Unset for a family-group member, who has `userId`. */
+  /** The email-only person this alert is for (a Contact id on alerts from before circles were merged). */
   contactId?: Types.ObjectId | null;
-  /** The family-group member this alert is for (an account, not a circle contact). */
+  /** The account this alert is for. */
   userId?: Types.ObjectId | null;
   channel: AlertChannel;
   to: string;
@@ -38,7 +39,7 @@ const alertSchema = new Schema<IAlert>(
     tripId: { type: Schema.Types.ObjectId, ref: 'Trip', required: true, index: true },
     reason: {
       type: String,
-      enum: ['sos', 'missed_checkin', 'buddy_nudge', 'all_clear', 'trip_started', 'still_unconfirmed'],
+      enum: ['sos', 'missed_checkin', 'buddy_nudge', 'all_clear', 'trip_started', 'still_unconfirmed', 'sos_reminder'],
       required: true,
     },
     contactId: { type: Schema.Types.ObjectId, ref: 'Contact', default: null },

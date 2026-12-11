@@ -3,6 +3,7 @@ import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { emitToTrip } from '../../realtime/socket.js';
 import { type ITrip, TripModel } from '../trips/trips.model.js';
+import { keepLinksAlive } from '../trips/trips.service.js';
 import { type ILocationPoint, LocationModel } from './locations.model.js';
 import { newestPoint } from './positions.service.js';
 
@@ -79,6 +80,10 @@ export async function recordLocations(
   }
 
   if (inserted > 0) {
+    // New points: the trip is not stale, and its links stay valid for another 12 h.
+    await TripModel.updateOne({ _id: trip._id }, { $set: { lastActivityAt: new Date() } });
+    await keepLinksAlive(String(trip._id));
+
     // A batch that was stuck offline can be older than what followers already see.
     const newest = await newestPoint(trip);
     if (newest && sorted.some((p) => p.pointId === newest.pointId)) emitPosition(trip, newest);

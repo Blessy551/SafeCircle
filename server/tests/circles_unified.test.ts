@@ -184,9 +184,6 @@ describe('circles', () => {
     expect(momEntry.phone).toBe('+919876543210');
     expect((await request(app).get('/contacts').set(auth((await person('Stranger')).token))).body.contacts).toEqual([]);
   });
-
-  // Prompt 7 revokes a removed or leaving member's share links on open trips and kicks their sockets.
-  it.todo('revokes the live links of a member who leaves or is removed');
 });
 
 describe('migrate-circles', () => {

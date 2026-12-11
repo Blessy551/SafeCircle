@@ -5,23 +5,18 @@ import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { sha256 } from '../../lib/ids.js';
 import { decryptToken } from '../../lib/tokenCrypto.js';
-import { emitToTrip } from '../../realtime/socket.js';
+import { disconnectShareLinks, emitToTrip } from '../../realtime/socket.js';
 import { UserModel } from '../auth/auth.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
 import { newestPoint, recentRoute } from '../locations/positions.service.js';
-import { isShownOpen, TripModel } from '../trips/trips.model.js';
+import { isShownOpen, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from './responderAck.model.js';
-import { type IShareLink, ShareLinkModel } from './share.model.js';
+import { type IShareLink, LINK_TTL_MS, recipientIdOf, ShareLinkModel } from './share.model.js';
 
 const PIN_LOCK_MINUTES = 15;
 const MAX_PIN_ATTEMPTS = 5;
 
-/**
- * The owner's live share links for an open trip, with each contact's URL.
- * Revoked and expired links are left out, and an ended trip returns none, so tokens
- * are never handed out for a trip that is over.
- */
 /** Links made before circles were merged name a legacy Contact. */
 async function legacyContacts(ids: unknown[]) {
   if (ids.length === 0) return new Map<string, { name: string; role: string }>();
@@ -29,6 +24,11 @@ async function legacyContacts(ids: unknown[]) {
   return new Map(contacts.map((c) => [String(c._id), { name: c.name, role: c.role }]));
 }
 
+/**
+ * The owner's live share links for an open trip, with each recipient's URL.
+ * Revoked and expired links are left out, and an ended trip returns none, so tokens
+ * are never handed out for a trip that is over.
+ */
 export async function listTripShareLinks(userId: string, tripId: string) {
   if (!mongoose.Types.ObjectId.isValid(tripId)) {
     throw new AppError(400, 'INVALID_ID', 'Invalid trip id.');
@@ -55,7 +55,7 @@ export async function listTripShareLinks(userId: string, tripId: string) {
     const lastView = l.views.length > 0 ? l.views[l.views.length - 1].at : null;
     return [
       {
-        contactId: String(l.contactId),
+        contactId: recipientIdOf(l),
         contactName: l.recipientName ?? contact?.name ?? 'Contact',
         role: contact?.role ?? 'watcher',
         url: `${env.WEB_BASE_URL}/t/${token}`,
@@ -81,13 +81,18 @@ export async function revokeShareLink(
   }
 
   const link = await ShareLinkModel.findOneAndUpdate(
-    { tripId: trip._id, contactId, revokedAt: null },
+    {
+      tripId: trip._id,
+      revokedAt: null,
+      $or: [{ recipientUserId: contactId }, { emailOnlyId: contactId }, { contactId }],
+    },
     { $set: { revokedAt: new Date() } },
     { new: true },
   );
   if (!link) {
     throw new AppError(404, 'SHARE_LINK_NOT_FOUND', 'Share link not found.');
   }
+  disconnectShareLinks([String(link._id)]);
 }
 
 export async function resolveAndValidateShareLink(
@@ -104,6 +109,11 @@ export async function resolveAndValidateShareLink(
   }
 
   const now = new Date();
+  if (link.expiresAt <= now && (await TripModel.exists({ _id: link.tripId, status: { $in: OPEN_STATUSES } }))) {
+    // An open trip's links never expire, even if nothing has moved it along for 12 hours.
+    link.expiresAt = new Date(now.getTime() + LINK_TTL_MS);
+    await ShareLinkModel.updateOne({ _id: link._id }, { $set: { expiresAt: link.expiresAt } });
+  }
   if (link.expiresAt <= now) {
     throw new AppError(
       410,
@@ -262,10 +272,12 @@ async function recordResponse(rawToken: string, pinHeader: string | undefined, k
   if (!name) {
     throw new AppError(404, 'CONTACT_NOT_FOUND', 'This contact is no longer in the circle.');
   }
+  // An account answering from its link and from the app is one responder.
+  const responderId = recipientIdOf(link);
 
   const now = new Date();
   const ack = await ResponderAckModel.findOneAndUpdate(
-    { tripId: link.tripId, contactId: link.contactId },
+    { tripId: link.tripId, contactId: responderId },
     { $set: { contactName: name, kind, at: now } },
     { upsert: true, new: true },
   );
@@ -280,7 +292,7 @@ async function recordResponse(rawToken: string, pinHeader: string | undefined, k
   }
   eventBus.emit('share.acknowledged', {
     tripId: String(link.tripId),
-    contactId: String(link.contactId),
+    contactId: responderId,
     contactName: name,
     kind,
   });

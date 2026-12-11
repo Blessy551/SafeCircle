@@ -10,7 +10,8 @@ export type NotificationKind =
   | 'circle_left'
   | 'on_the_way'
   | 'contact_checking'
-  | 'contact_reached';
+  | 'contact_reached'
+  | 'sos_still_open';
 
 /** In-app notice for someone who follows another person's trips, or for a change to a circle. */
 export interface INotification extends Document {
@@ -43,6 +44,7 @@ const notificationSchema = new Schema<INotification>(
         'on_the_way',
         'contact_checking',
         'contact_reached',
+        'sos_still_open',
       ],
       required: true,
     },

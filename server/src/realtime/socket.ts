@@ -13,6 +13,8 @@ let io: SocketIOServer | null = null;
 // told the same thing.
 const ownerRoom = (tripId: unknown) => `trip:${tripId}:owner`;
 const watcherRoom = (tripId: unknown) => `trip:${tripId}:watchers`;
+// Each share-link socket also sits in a room of its own, so revoking the link can kick it.
+const linkRoom = (linkId: unknown) => `link:${linkId}`;
 
 type TripEvent = 'location' | 'status' | 'ack' | 'alert';
 type TripRef = Pick<ITrip, '_id' | 'duress'>;
@@ -22,7 +24,10 @@ export type JoinAck = { ok: true } | { ok: false; code: string };
 type JoinPayload = { tripId?: string; token?: string; shareToken?: string; pin?: string } | undefined;
 
 /** Puts the socket in the traveller's or the watchers' room and says whether that worked. */
-export async function joinTrip(socket: { join(room: string): unknown }, payload: JoinPayload): Promise<JoinAck> {
+export async function joinTrip(
+  socket: { join(room: string): unknown; data: { shareLinkId?: string } },
+  payload: JoinPayload,
+): Promise<JoinAck> {
   try {
     if (payload?.token) {
       let decoded: { sub?: string; type?: string };
@@ -44,6 +49,8 @@ export async function joinTrip(socket: { join(room: string): unknown }, payload:
         payload.shareToken,
         typeof payload.pin === 'string' ? payload.pin : undefined,
       );
+      socket.data.shareLinkId = String(link._id);
+      await socket.join(linkRoom(link._id));
       await socket.join(watcherRoom(link.tripId));
       return { ok: true };
     }
@@ -66,6 +73,15 @@ export function initSocket(server: http.Server): SocketIOServer {
   });
 
   return io;
+}
+
+/**
+ * Disconnects every socket that joined through these share links. Called when a link is revoked,
+ * so a removed person stops getting live updates at once; emits do not re-check links.
+ */
+export function disconnectShareLinks(linkIds: string[]): void {
+  if (!io || linkIds.length === 0) return;
+  io.in(linkIds.map(linkRoom)).disconnectSockets(true);
 }
 
 export function emitToWatchers(trip: TripRef, event: TripEvent, data: unknown): void {

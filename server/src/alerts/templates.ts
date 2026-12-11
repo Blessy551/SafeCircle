@@ -52,6 +52,8 @@ export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string
       return clampSms(
         `SafeCircle final alert: ${ctx.name} is still unconfirmed at ${ctx.time}. Please call them. Live: ${ctx.link}`,
       );
+    case 'sos_reminder':
+      return clampSms(`SafeCircle: the SOS from ${ctx.name} is still open at ${ctx.time}. Live: ${ctx.link}`);
   }
 }
 
@@ -270,6 +272,19 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
       return email(
         `SafeCircle: ${ctx.name} started a trip`,
         { heading: `${ctx.name} started a trip`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
+        lines,
+      );
+    }
+    case 'sos_reminder': {
+      const buttons = [live('Open live trip', 'sos'), ...maps, ...(ctx.silent ? [] : call), call112];
+      const lines = [
+        `The SOS from ${ctx.name} is still open at ${ctx.time}, and nothing has changed on it for 24 hours.`,
+        ctx.silent ? 'Do not call or text them.' : 'Please check that they are safe.',
+        noLocation,
+      ];
+      return email(
+        `SafeCircle: SOS from ${ctx.name} is still open`,
+        { heading: `SOS from ${ctx.name} is still open`, tone: 'sos', paragraphs: lines.filter(Boolean) as string[], buttons },
         lines,
       );
     }

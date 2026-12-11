@@ -5,7 +5,7 @@ import { registerFamilyAgent } from './familyAgent.js';
 import { registerRiskAgent, setExpectedCellsResolver } from './riskAgent.js';
 import { registerTimerHandler } from '../timers/worker.js';
 import { getExpectedCellsForTrip, recordTripRouteProfile } from '../modules/routes/routes.service.js';
-import { expireTrip, isTransitionConflict } from '../modules/trips/trips.service.js';
+import { checkStaleTrip, expireTrip, isTransitionConflict } from '../modules/trips/trips.service.js';
 import { stopDemoMover } from '../modules/demo/demo.mover.js';
 
 let registered = false;
@@ -22,6 +22,8 @@ export function registerAgents(): void {
 
   eventBus.on('trip.arrived', (payload) => recordTripRouteProfile(payload.tripId));
   eventBus.on('trip.ended', (payload) => stopDemoMover(payload.tripId));
+
+  registerTimerHandler('trip_stale', (timer) => checkStaleTrip(String(timer.tripId)));
 
   registerTimerHandler('trip_expire', async (timer) => {
     try {

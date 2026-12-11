@@ -28,7 +28,7 @@ beforeEach(async () => {
   const trip = await request(app)
     .post('/trips')
     .set(riya)
-    .send({ destination: { ...later, label: 'Library' }, expectedArrival: minutesAgo(-30) });
+    .send({ circleIds: [circle.id], destination: { ...later, label: 'Library' }, expectedArrival: minutesAgo(-30) });
   expect(trip.status).toBe(201);
   tripId = trip.body.trip._id;
 });

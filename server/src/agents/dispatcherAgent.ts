@@ -7,11 +7,9 @@ import { logger } from '../lib/logger.js';
 import { formatIst } from '../lib/time.js';
 import { decryptToken } from '../lib/tokenCrypto.js';
 import { UserModel } from '../modules/auth/auth.model.js';
-import { followerAlertRecipients } from '../modules/family/family.service.js';
-import { CircleModel } from '../modules/circles/circles.model.js';
-import { type CircleRecipient, circleRecipients } from '../modules/circles/circles.service.js';
 import { lastKnownLocation } from '../modules/locations/positions.service.js';
-import { ShareLinkModel } from '../modules/share/share.model.js';
+import { recipientIdOf, ShareLinkModel } from '../modules/share/share.model.js';
+import { tripRecipients } from '../modules/trips/followers.service.js';
 import { TripModel } from '../modules/trips/trips.model.js';
 import { emitToTrip } from '../realtime/socket.js';
 import { eventBus } from './eventBus.js';
@@ -23,27 +21,21 @@ const SMS_REASONS = new Set<AlertReason>([
   'buddy_nudge',
   'trip_started',
   'still_unconfirmed',
+  'sos_reminder',
 ]);
 
-/**
- * Reasons that also go to the traveller's family group and circle-mates. Trip starts are left out: family
- * members already get an in-app notice, and an SMS for every trip would be noise. The same set
- * covers the all-clear, so nobody is told about an emergency and never that it ended.
- */
-const FAMILY_REASONS = new Set<AlertReason>(['sos', 'missed_checkin', 'still_unconfirmed', 'all_clear']);
-
-/** Where family members open the app. Their live view needs an account, not a share link. */
+/** Where an account opens the app, used only if their personal link is missing. */
 function appLink(): string {
   return `${new URL(env.WEB_BASE_URL).origin}/`;
 }
 
-/** Each contact's personal link for this trip, rebuilt from the encrypted token. */
+/** Each recipient's personal link for this trip, rebuilt from the encrypted token. */
 async function loadShareUrls(tripId: string): Promise<Map<string, string>> {
-  const links = await ShareLinkModel.find({ tripId });
+  const links = await ShareLinkModel.find({ tripId, revokedAt: null });
   const urls = new Map<string, string>();
   for (const link of links) {
     const token = link.tokenEnc ? decryptToken(link.tokenEnc) : null;
-    if (token) urls.set(String(link.contactId), `${env.WEB_BASE_URL}/t/${token}`);
+    if (token) urls.set(recipientIdOf(link), `${env.WEB_BASE_URL}/t/${token}`);
   }
   return urls;
 }
@@ -61,18 +53,11 @@ export async function handleAlertRequested(payload: {
   const user = await UserModel.findById(trip.userId).select('name phone');
   const userName = user?.name ?? 'Your friend';
 
-  // The trip's circle: its other members, and its email-only people if the traveller owns it.
-  const circle = trip.circleId ? await CircleModel.findById(trip.circleId) : null;
-  let contacts: CircleRecipient[] = circle ? await circleRecipients(circle, String(trip.userId)) : [];
-  if (payload.contactId) contacts = contacts.filter((c) => c.id === payload.contactId);
-
-  // A family member who is also a circle contact already gets that contact's alert.
-  const familyMembers =
-    FAMILY_REASONS.has(payload.reason) && !payload.contactId
-      ? await followerAlertRecipients(String(trip.userId), new Set(contacts.map((c) => c.email)))
-      : [];
-
-  if (contacts.length === 0 && familyMembers.length === 0) return;
+  // The trip's circles, once per person (after an SOS that is every circle of the traveller).
+  // A buddy nudge goes to the buddy alone.
+  let recipients = await tripRecipients(trip);
+  if (payload.contactId) recipients = recipients.filter((r) => r.id === payload.contactId);
+  if (recipients.length === 0) return;
 
   const shareUrls = await loadShareUrls(String(trip._id));
 
@@ -110,79 +95,40 @@ export async function handleAlertRequested(payload: {
     idempotencyKey: string;
   }> = [];
 
-  for (const contact of contacts) {
-    const link = shareUrls.get(contact.id) ?? appLink();
+  for (const r of recipients) {
     const ctx = {
       name: userName,
       time: timeStr,
-      link,
+      link: shareUrls.get(r.id) ?? appLink(),
       location,
       phone,
       summary,
       silent,
       endReason,
     };
-
-    const email = renderEmailContent(payload.reason, ctx);
-    docs.push({
-      tripId: trip._id,
-      reason: payload.reason,
-      contactId: new mongoose.Types.ObjectId(contact.id),
-      channel: 'email',
-      to: contact.email,
-      subject: email.subject,
-      body: email.text,
-      html: email.html,
-      status: 'pending',
-      attempts: 0,
-      nextAttemptAt: new Date(),
-      idempotencyKey: `${trip._id}:${payload.reason}:${contact.id}:${windowKey}:email`,
-    });
-
-    if (SMS_REASONS.has(payload.reason)) {
-      docs.push({
-        tripId: trip._id,
-        reason: payload.reason,
-        contactId: new mongoose.Types.ObjectId(contact.id),
-        channel: 'sms',
-        to: contact.phone,
-        body: renderSmsBody(payload.reason, ctx),
-        status: 'pending',
-        attempts: 0,
-        nextAttemptAt: new Date(),
-        idempotencyKey: `${trip._id}:${payload.reason}:${contact.id}:${windowKey}:sms`,
-      });
-    }
-  }
-
-  for (const member of familyMembers) {
-    const ctx = { name: userName, time: timeStr, link: appLink(), location, phone, summary, silent, endReason };
-    const email = renderEmailContent(payload.reason, ctx);
+    const id = new mongoose.Types.ObjectId(r.id);
     const base = {
       tripId: trip._id,
       reason: payload.reason,
-      userId: new mongoose.Types.ObjectId(member.userId),
+      ...(r.kind === 'user' ? { userId: id } : { contactId: id }),
       status: 'pending' as const,
       attempts: 0,
       nextAttemptAt: new Date(),
     };
+    const key = `${trip._id}:${payload.reason}:${r.kind === 'user' ? 'user' : 'eo'}-${r.id}:${windowKey}`;
+
+    const email = renderEmailContent(payload.reason, ctx);
     docs.push({
       ...base,
       channel: 'email',
-      to: member.email,
+      to: r.email,
       subject: email.subject,
       body: email.text,
       html: email.html,
-      idempotencyKey: `${trip._id}:${payload.reason}:user-${member.userId}:${windowKey}:email`,
+      idempotencyKey: `${key}:email`,
     });
-    if (SMS_REASONS.has(payload.reason)) {
-      docs.push({
-        ...base,
-        channel: 'sms',
-        to: member.phone,
-        body: renderSmsBody(payload.reason, ctx),
-        idempotencyKey: `${trip._id}:${payload.reason}:user-${member.userId}:${windowKey}:sms`,
-      });
+    if (SMS_REASONS.has(payload.reason) && r.phone) {
+      docs.push({ ...base, channel: 'sms', to: r.phone, body: renderSmsBody(payload.reason, ctx), idempotencyKey: `${key}:sms` });
     }
   }
 
@@ -205,7 +151,7 @@ export async function handleAlertRequested(payload: {
 export function registerDispatcherAgent(): void {
   eventBus.on('alert.requested', (payload) => handleAlertRequested(payload));
 
-  // Everyone in the circle hears that a trip started, with their own live link.
+  // Everyone in the trip's circles hears that it started, with their own live link.
   eventBus.on('trip.started', (payload) =>
     handleAlertRequested({ tripId: payload.tripId, reason: 'trip_started', windowKey: 'start' }),
   );

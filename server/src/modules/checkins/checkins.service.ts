@@ -62,7 +62,10 @@ export async function answerCheckin(
       // The SOS stays on. Only what the traveller sees moves on, as it would normally.
       const shown = await TripModel.findOneAndUpdate(
         { _id: trip._id, 'duress.shownStatus': 'checkin_due' },
-        { $set: { 'duress.shownStatus': 'active', expectedArrival: newExpectedArrival }, $inc: { extensions: 1 } },
+        {
+          $set: { 'duress.shownStatus': 'active', expectedArrival: newExpectedArrival, lastActivityAt: new Date() },
+          $inc: { extensions: 1 },
+        },
         { new: true },
       );
       return { trip: shown ?? trip };
@@ -100,7 +103,8 @@ export async function answerCheckin(
     { tripId: trip._id, checkinId: input.checkinId },
     { $set: { respondedAt: new Date(), result: 'help' } },
   );
-  await cancelTimersForTrip(tripId);
+  // The check-in ladder stops; the stale timer stays, so a forgotten SOS still gets its reminder.
+  await cancelTimersForTrip(tripId, ['eta_due', 'checkin_reprompt', 'checkin_buddy', 'checkin_alert', 'alert_repeat']);
 
   const sosRes = await triggerSos(userId, tripId, {
     sosId: `checkin-help-${input.checkinId}`,

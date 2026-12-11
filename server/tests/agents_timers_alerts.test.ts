@@ -44,13 +44,16 @@ async function setupTripFixture(withBuddy = true) {
     .send({ name: 'Circle' });
   const circleId = circleRes.body.circle.id as string;
 
+  // The buddy must be an account in the trip's circle; the fixture adds an account as a member.
+  const buddyEmail = `buddy-${newUuid()}@example.com`;
+  await registerUser(app, { name: 'Buddy', email: buddyEmail, phone: '+919800000011', password: 'password123' });
   const c1 = await request(app)
     .post(`/circles/${circleId}/contacts`)
     .set('Authorization', `Bearer ${token}`)
     .send({
       name: 'Buddy',
       relationship: 'Friend',
-      email: 'buddy@example.com',
+      email: buddyEmail,
       phone: '+919800000011',
       role: 'responder',
     });
@@ -71,7 +74,7 @@ async function setupTripFixture(withBuddy = true) {
     .set('Authorization', `Bearer ${token}`)
     .send({
       circleId,
-      buddyContactId: withBuddy ? c1.body.contact._id : undefined,
+      buddyUserId: withBuddy ? c1.body.contact._id : undefined,
       origin: { lat: 12.95, lng: 77.58 },
       destination: { lat: 12.97, lng: 77.60, label: 'Campus' },
       expectedArrival: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
