@@ -1,6 +1,6 @@
 # SafeCircle: rules for the coding agent
 
-Read these before any task: `docs/01-requirements-and-system-design.md`, then the spec for the part you are building (`docs/02-backend-spec.md` or `docs/03-ui-spec.md`).
+Read these before any task: `01-requirements-and-system-design.md`, then the spec for the part you are building (`02-backend-spec.md` or `03-ui-spec.md`).
 
 Rules
 - Do the task in the prompt only. Do not add features, refactor unrelated code, or rewrite the docs.

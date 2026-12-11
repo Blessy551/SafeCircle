@@ -285,7 +285,7 @@ export async function respondToPerson(viewerId: string, personId: string, kind: 
     { $set: { contactName: viewer.name, kind, at: new Date() } },
     { upsert: true, new: true },
   );
-  emitToTrip(trip, 'ack', { contactName: ack.contactName, kind: ack.kind, at: ack.at.toISOString() });
+  emitToTrip(trip, 'ack', { contactId: viewerId, contactName: ack.contactName, kind: ack.kind, at: ack.at.toISOString() });
   eventBus.emit('follower.responded', {
     tripId: String(trip._id),
     responderId: viewerId,

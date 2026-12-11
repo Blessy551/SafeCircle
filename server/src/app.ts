@@ -78,8 +78,15 @@ export function createApp(): express.Express {
   app.get('/health', async (_req, res) => {
     let mongoStatus = 'disconnected';
     if (mongoose.connection.readyState === 1 && mongoose.connection.db) {
-      await mongoose.connection.db.command({ ping: 1 });
-      mongoStatus = 'ok';
+      try {
+        await mongoose.connection.db.command({ ping: 1 });
+        mongoStatus = 'ok';
+      } catch (err) {
+        // A failed ping must answer, not hang or crash: the deploy check reads this.
+        logger.warn({ err }, 'Health check: Mongo ping failed');
+        res.status(503).json({ status: 'error', mongo: 'error', ts: new Date().toISOString() });
+        return;
+      }
     }
     res.json({
       status: 'ok',

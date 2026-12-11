@@ -244,6 +244,8 @@ export async function getShareView(
     })),
     role: contact?.role ?? 'watcher',
     contactName: link.recipientName ?? contact?.name ?? 'Circle member',
+    /** The person this link is for, so the page can tell which response is theirs. */
+    viewerId: recipientIdOf(link),
     lastOpenedAt: now.toISOString(),
   };
 }
@@ -285,6 +287,7 @@ async function recordResponse(rawToken: string, pinHeader: string | undefined, k
   const trip = await TripModel.findById(link.tripId).select('duress');
   if (trip) {
     emitToTrip(trip, 'ack', {
+      contactId: responderId,
       contactName: ack.contactName,
       kind: ack.kind,
       at: ack.at.toISOString(),
