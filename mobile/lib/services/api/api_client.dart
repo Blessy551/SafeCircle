@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/app_config.dart';
+import 'token_store.dart';
 
 class ApiException implements Exception {
   final int statusCode;
@@ -17,6 +17,10 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
+  ApiClient({TokenStore? tokenStore}) : _tokens = tokenStore ?? TokenStore.forPlatform();
+
+  final TokenStore _tokens;
+
   /// How long one /auth/refresh call may take. Shorter in tests.
   @visibleForTesting
   Duration refreshTimeout = const Duration(seconds: 10);
@@ -33,9 +37,9 @@ class ApiClient {
   Stream<void> get sessionExpired => _sessionExpired.stream;
 
   Future<void> loadTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    _accessToken = prefs.getString('accessToken');
-    _refreshToken = prefs.getString('refreshToken');
+    final (access, refresh) = await _tokens.read();
+    _accessToken = access;
+    _refreshToken = refresh;
   }
 
   String? get accessToken => _accessToken;
@@ -45,17 +49,13 @@ class ApiClient {
   Future<void> saveTokens(String access, String refresh) async {
     _accessToken = access;
     _refreshToken = refresh;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('accessToken', access);
-    await prefs.setString('refreshToken', refresh);
+    await _tokens.write(access, refresh);
   }
 
   Future<void> clearTokens() async {
     _accessToken = null;
     _refreshToken = null;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('accessToken');
-    await prefs.remove('refreshToken');
+    await _tokens.clear();
   }
 
   Future<Map<String, dynamic>> request(
@@ -146,10 +146,7 @@ class ApiClient {
 
   Future<bool> _renew(String? rejectedToken) async {
     // Another tab may already have rotated the tokens; then just use its new ones.
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-    final storedAccess = prefs.getString('accessToken');
-    final storedRefresh = prefs.getString('refreshToken');
+    final (storedAccess, storedRefresh) = await _tokens.read();
     if (storedAccess != null && storedAccess.isNotEmpty && storedAccess != rejectedToken) {
       _accessToken = storedAccess;
       _refreshToken = storedRefresh;
