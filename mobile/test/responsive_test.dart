@@ -182,16 +182,17 @@ void main() {
     _expectNoOverflow(tester, '/login');
   });
 
-  testWidgets('phone: compact header and bottom bar with Home, Trip, Places, SOS', (tester) async {
+  testWidgets('phone: compact header and bottom bar with Home, Trip, Circles, Places, SOS', (tester) async {
     await _openApp(tester, _phone);
     expect(find.byType(AppShell), findsOneWidget);
     expect(find.bySemanticsLabel('Home'), findsOneWidget);
     expect(find.bySemanticsLabel('Trip'), findsOneWidget);
+    expect(find.bySemanticsLabel('Circles'), findsOneWidget);
     expect(find.bySemanticsLabel('Places'), findsOneWidget);
     expect(find.bySemanticsLabel('Send SOS alert to your circle'), findsOneWidget);
-    // Circles and Settings stay one tap away in the header.
-    expect(find.widgetWithText(TextButton, 'Circles'), findsOneWidget);
+    // Settings stays one tap away in the header; Following is one tap from Home.
     expect(find.widgetWithText(TextButton, 'Settings'), findsOneWidget);
+    expect(find.bySemanticsLabel('Following'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Trip'));
     await _settle(tester);

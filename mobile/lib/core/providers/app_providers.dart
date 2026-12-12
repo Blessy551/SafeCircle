@@ -107,8 +107,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await _signIn('/auth/verify-email', {'email': email, 'password': password, 'code': code});
   }
 
-  Future<void> resendCode(String email, String password) async {
-    await _api.request('POST', '/auth/resend-code', body: {'email': email, 'password': password}, auth: false);
+  /// Returns the code itself only from a local development server with no email service.
+  Future<String?> resendCode(String email, String password) async {
+    final res = await _api.request('POST', '/auth/resend-code', body: {'email': email, 'password': password}, auth: false);
+    return res['devCode'] as String?;
   }
 
   Future<void> _signIn(String path, Map<String, dynamic> body) async {
@@ -126,8 +128,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   /// Creates the account. The server emails a code; [verifyEmail] then signs in.
   /// [ageConfirmed] is the "I am 18 or older" checkbox; the server refuses an account without it.
-  Future<void> register(String name, String email, String phone, String password, {required bool ageConfirmed}) async {
-    await _api.request(
+  /// Returns the code itself only from a local development server with no email service.
+  Future<String?> register(String name, String email, String phone, String password, {required bool ageConfirmed}) async {
+    final res = await _api.request(
       'POST',
       '/auth/register',
       body: {
@@ -139,6 +142,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       },
       auth: false,
     );
+    return res['devCode'] as String?;
   }
 
   /// Saves profile changes. The answer holds the new profile, so nothing is fetched again.

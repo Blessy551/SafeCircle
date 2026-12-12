@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/app_config.dart';
+import '../../core/lifecycle/app_on_screen.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -32,12 +33,19 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
   bool _mapReady = false;
   bool _responding = false;
   String? _respondError;
+  bool _loading = false;
+
+  /// Where the map was last moved to. It only follows a new position, so a viewer who
+  /// panned away is not pulled back on every refresh.
+  LatLng? _followed;
 
   @override
   void initState() {
     super.initState();
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 6), (_) => _load());
+    _timer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (appOnScreen()) _load();
+    });
   }
 
   @override
@@ -47,6 +55,9 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
   }
 
   Future<void> _load() async {
+    // On a slow connection the next tick must not start a second request.
+    if (_loading) return;
+    _loading = true;
     try {
       final res = await ref.read(apiClientProvider).request('GET', '/family/people/${widget.userId}/trip');
       if (!mounted) return;
@@ -56,10 +67,16 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
       });
       final last = (res['trip'] as Map?)?['lastLocation'] as Map?;
       if (last != null && _mapReady) {
-        _map.move(LatLng((last['lat'] as num).toDouble(), (last['lng'] as num).toDouble()), _map.camera.zoom);
+        final at = LatLng((last['lat'] as num).toDouble(), (last['lng'] as num).toDouble());
+        if (at != _followed) {
+          _followed = at;
+          _map.move(at, _map.camera.zoom);
+        }
       }
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
+    } finally {
+      _loading = false;
     }
   }
 
@@ -164,7 +181,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                               : trip['lastLocation'] != null
                                   ? 'Last update ${agoText((trip['lastLocation'] as Map)['ts'] as String?)}'
                                   : 'Waiting for the first location.',
-                          style: const TextStyle(color: Color(0xFFD6E0EC), fontSize: 15),
+                          style: const TextStyle(color: AppTokens.onNavyMuted, fontSize: 15),
                         ),
                         if (silent) ...[
                           const SizedBox(height: 14),

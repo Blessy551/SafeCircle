@@ -84,9 +84,7 @@ class ApiClient {
 
     if (res.statusCode == 204) return {};
 
-    final decoded = res.body.isNotEmpty
-        ? jsonDecode(res.body) as Map<String, dynamic>
-        : <String, dynamic>{};
+    final decoded = _decode(res);
 
     if (res.statusCode >= 400) {
       final err = decoded['error'] as Map<String, dynamic>?;
@@ -100,7 +98,25 @@ class ApiClient {
     return decoded;
   }
 
-  /// Callers that opt in to a [timeout] get an [ApiException] when it passes.
+  /// A body that is not a JSON object (a proxy error page while the server restarts, a cut-off
+  /// reply) becomes an [ApiException], so screens show a sentence instead of a parser error.
+  Map<String, dynamic> _decode(http.Response res) {
+    if (res.body.isEmpty) return <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } on FormatException {
+      // Falls through to the error below.
+    }
+    throw ApiException(
+      res.statusCode,
+      'BAD_RESPONSE',
+      'SafeCircle is not answering properly right now. Please try again in a minute.',
+    );
+  }
+
+  /// Callers that opt in to a [timeout] get an [ApiException] when it passes. No connection
+  /// also becomes an [ApiException], with a message a person can act on.
   Future<http.Response> _sendWithin(
     Duration? timeout,
     String method,
@@ -109,11 +125,13 @@ class ApiClient {
     Map<String, dynamic>? body,
   ) async {
     final pending = _send(method, uri, headers, body);
-    if (timeout == null) return pending;
     try {
-      return await pending.timeout(timeout);
+      return await (timeout == null ? pending : pending.timeout(timeout));
     } on TimeoutException {
       throw ApiException(408, 'TIMEOUT', 'The server took too long to answer. Please try again.');
+    } on http.ClientException catch (e) {
+      debugPrint('Request to ${uri.path} failed: $e');
+      throw ApiException(0, 'NETWORK', 'Could not reach SafeCircle. Check your connection and try again.');
     }
   }
 

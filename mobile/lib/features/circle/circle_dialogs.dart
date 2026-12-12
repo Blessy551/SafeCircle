@@ -47,6 +47,31 @@ Future<Map<String, dynamic>?> showNewCircleDialog(BuildContext context, WidgetRe
   );
 }
 
+/// Asks for a new name and renames the circle (owners only). Returns the circle, or null if cancelled.
+Future<Map<String, dynamic>?> showRenameCircleDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  required String circleId,
+  required String currentName,
+}) {
+  return showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (_) => _TextActionDialog(
+      title: 'Rename circle',
+      label: 'Circle name',
+      initialValue: currentName,
+      maxLength: 60,
+      confirmLabel: 'Save',
+      validate: (v) => v.isEmpty ? 'Give the circle a name.' : null,
+      action: (name) async {
+        final res = await ref.read(apiClientProvider).request('PATCH', '/circles/$circleId', body: {'name': name});
+        refreshCircles(ref);
+        return res['circle'] as Map<String, dynamic>;
+      },
+    ),
+  );
+}
+
 /// Joins a circle by its code. [join] throws with the server's message, which the dialog shows.
 Future<Map<String, dynamic>?> showJoinCodeDialog(
   BuildContext context, {
@@ -100,6 +125,7 @@ class _TextActionDialog extends StatefulWidget {
   final String? hint;
   final int maxLength;
   final bool upperCase;
+  final String? initialValue;
   final String confirmLabel;
   final String? Function(String value) validate;
   final Future<Map<String, dynamic>> Function(String value) action;
@@ -113,6 +139,7 @@ class _TextActionDialog extends StatefulWidget {
     required this.action,
     this.hint,
     this.upperCase = false,
+    this.initialValue,
   });
 
   @override
@@ -120,7 +147,7 @@ class _TextActionDialog extends StatefulWidget {
 }
 
 class _TextActionDialogState extends State<_TextActionDialog> {
-  final _ctrl = TextEditingController();
+  late final _ctrl = TextEditingController(text: widget.initialValue);
   String? _error;
   bool _busy = false;
 

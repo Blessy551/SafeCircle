@@ -53,7 +53,7 @@ class _SosButtonState extends State<SosButton> with SingleTickerProviderStateMix
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: AppTokens.background,
-        border: Border.all(color: AppTokens.sosRed, width: 3),
+        border: Border.all(color: AppTokens.sosCoral, width: 3),
         boxShadow: const [
           BoxShadow(color: AppTokens.shadow, offset: Offset(0, 6), blurRadius: 16),
         ],
@@ -99,7 +99,7 @@ class _SosButtonState extends State<SosButton> with SingleTickerProviderStateMix
                         height: 84,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: AppTokens.sosRed.withValues(alpha: 0.28 * (1 - t)),
+                          color: AppTokens.sosCoral.withValues(alpha: 0.35 * (1 - t)),
                         ),
                       ),
                     ),

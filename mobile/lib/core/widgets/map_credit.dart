@@ -21,7 +21,7 @@ class MapCredit extends StatelessWidget {
             onTap: () => launchUrl(Uri.parse('https://www.openstreetmap.org/copyright')),
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Text('00A9 OpenStreetMap contributors', style: TextStyle(fontSize: 12, color: AppTokens.ink)),
+              child: Text('\u00A9 OpenStreetMap contributors', style: TextStyle(fontSize: 12, color: AppTokens.ink)),
             ),
           ),
         ),

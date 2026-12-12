@@ -68,7 +68,7 @@ export async function register(input: {
   phone: string;
   password: string;
   ageConfirmed?: boolean;
-}): Promise<{ email: string }> {
+}): Promise<{ email: string; devCode?: string }> {
   // SafeCircle is for adults only.
   if (input.ageConfirmed !== true) {
     throw new AppError(400, 'AGE_NOT_CONFIRMED', 'You must be 18 or older to use SafeCircle.');
@@ -85,12 +85,12 @@ export async function register(input: {
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
   const details = { name: input.name, phone: input.phone, passwordHash };
   if (existing) {
-    await sendCode(existing, details);
-    return { email: existing.email };
+    const devCode = await sendCode(existing, details);
+    return { email: existing.email, ...(devCode ? { devCode } : {}) };
   }
   const user = await UserModel.create({ ...details, email: input.email.toLowerCase(), emailVerified: false });
-  await sendCode(user);
-  return { email: user.email };
+  const devCode = await sendCode(user);
+  return { email: user.email, ...(devCode ? { devCode } : {}) };
 }
 
 async function checkPassword(input: { email: string; password: string }): Promise<IUser> {
@@ -121,8 +121,10 @@ export async function verifyEmail(input: { email: string; password: string; code
   return issueSession(String(user._id));
 }
 
-export async function resendCode(input: { email: string; password: string }): Promise<void> {
-  await sendCode(await checkPassword(input));
+/** `devCode` only in local development without an email service (see codeShownInApp). */
+export async function resendCode(input: { email: string; password: string }): Promise<{ devCode?: string }> {
+  const devCode = await sendCode(await checkPassword(input));
+  return devCode ? { devCode } : {};
 }
 
 /** Signs in a user without checking anything. The caller must have done that. */

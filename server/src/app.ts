@@ -8,7 +8,7 @@ const pinoHttp = (pinoHttpModule as unknown as { default?: typeof pinoHttpModule
 import { env } from './config/env.js';
 import { corsOptions } from './lib/cors.js';
 import { errorHandler } from './lib/errors.js';
-import { newUuid } from './lib/ids.js';
+import { requestIdFrom } from './lib/ids.js';
 import { logger } from './lib/logger.js';
 import { isSafetyRoute, limiterKey } from './lib/rateLimitRules.js';
 import { appConfigRouter } from './modules/app/app.routes.js';
@@ -36,7 +36,7 @@ export function createApp(): express.Express {
   app.use(
     (pinoHttp as unknown as (opts: Record<string, unknown>) => express.RequestHandler)({
       logger,
-      genReqId: (req: express.Request) => (req.headers['x-request-id'] as string) || newUuid(),
+      genReqId: (req: express.Request) => requestIdFrom(req.headers['x-request-id']),
       redact: {
         paths: [
           'req.headers.authorization',

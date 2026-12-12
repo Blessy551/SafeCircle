@@ -32,7 +32,8 @@ String _titleFor(String location) => switch (_destFor(location)) {
       _ => 'SafeCircle',
     };
 
-/// Phones: compact header plus a bottom bar (Home, Trip, Places, SOS).
+/// Phones: compact header with Settings, plus a bottom bar (Home, Trip, Circles, Places, SOS).
+/// Following is one tap from Home.
 /// Tablet and desktop: one top bar with every section as a labeled tab.
 class AppShell extends ConsumerWidget {
   final String location;
@@ -77,9 +78,7 @@ class AppShell extends ConsumerWidget {
             children: [
               _CompactHeader(
                 title: _titleFor(location),
-                circleSelected: current == _Dest.circle,
                 settingsSelected: current == _Dest.settings,
-                onCircle: () => go(_Dest.circle),
                 onSettings: () => go(_Dest.settings),
               ),
               Expanded(child: child),
@@ -87,7 +86,7 @@ class AppShell extends ConsumerWidget {
           ),
         ),
         bottomNavigationBar: _BottomBar(
-          items: [tabs[0], tabs[1], tabs[2], tabs[4]],
+          items: [tabs[0], tabs[1], tabs[3], tabs[4]],
           current: current,
           onSelect: go,
           onSos: sos,
@@ -130,16 +129,12 @@ class _BrandIcon extends StatelessWidget {
 
 class _CompactHeader extends StatelessWidget {
   final String title;
-  final bool circleSelected;
   final bool settingsSelected;
-  final VoidCallback onCircle;
   final VoidCallback onSettings;
 
   const _CompactHeader({
     required this.title,
-    required this.circleSelected,
     required this.settingsSelected,
-    required this.onCircle,
     required this.onSettings,
   });
 
@@ -167,7 +162,6 @@ class _CompactHeader extends StatelessWidget {
               ),
             ),
           ),
-          _HeaderLink(label: 'Circles', icon: LucideIcons.users, selected: circleSelected, onTap: onCircle),
           _HeaderLink(label: 'Settings', icon: LucideIcons.settings, selected: settingsSelected, onTap: onSettings),
         ],
       ),
@@ -360,10 +354,10 @@ class _SosItemState extends State<_SosItem> with SingleTickerProviderStateMixin 
                   child: Transform.scale(
                     scale: 1 + 0.3 * t,
                     child: Container(
-                      width: 72,
+                      width: 64,
                       height: 56,
                       decoration: BoxDecoration(
-                        color: AppTokens.sosRed.withValues(alpha: widget.pulse ? 0.25 * (1 - t) : 0),
+                        color: AppTokens.sosCoral.withValues(alpha: widget.pulse ? 0.35 * (1 - t) : 0),
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),
@@ -378,7 +372,7 @@ class _SosItemState extends State<_SosItem> with SingleTickerProviderStateMixin 
                 customBorder: const StadiumBorder(),
                 onTap: widget.onTap,
                 child: const SizedBox(
-                  width: 72,
+                  width: 64,
                   height: 56,
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -419,9 +413,9 @@ class _TopBar extends StatelessWidget {
           const _BrandIcon(),
           if (showBrandName) ...[
             const SizedBox(width: 10),
-            const Text(
+            Text(
               'SafeCircle',
-              style: TextStyle(fontFamily: 'Nunito', fontSize: 20, fontWeight: FontWeight.w800, color: AppTokens.ink),
+              style: AppFonts.heading(const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppTokens.ink)),
             ),
           ],
           const SizedBox(width: 16),

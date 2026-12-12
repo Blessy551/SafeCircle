@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { sendEmail } from '../../alerts/alertWorker.js';
 import { renderVerificationEmail } from '../../alerts/templates.js';
+import { type Env, env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { type IUser, UserModel } from './auth.model.js';
@@ -11,6 +12,15 @@ const MAX_CODE_ATTEMPTS = 5;
 const RESEND_GAP_MS = 60 * 1000;
 const RESEND_WINDOW_MS = 60 * 60 * 1000;
 const MAX_RESENDS = 5;
+
+/**
+ * Local development with no email service (ALERT_PROVIDER=console): the email only goes to the
+ * server log, so the code is also handed back to the app to show on screen. Never in production
+ * or tests, where a code must only ever reach the inbox.
+ */
+export function codeShownInApp(e: Pick<Env, 'NODE_ENV' | 'ALERT_PROVIDER'> = env): boolean {
+  return e.NODE_ENV === 'development' && e.ALERT_PROVIDER === 'console';
+}
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
@@ -22,11 +32,12 @@ const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
  * `changes` is saved in that write too, for someone who registers again before verifying.
  *
  * The email skips the alert queue, which would keep the code readable in the database.
+ * Returns the code only when [codeShownInApp] allows it.
  */
 export async function sendCode(
   user: IUser,
   changes: Partial<Pick<IUser, 'name' | 'phone' | 'passwordHash'>> = {},
-): Promise<void> {
+): Promise<string | undefined> {
   const code = crypto.randomInt(1_000_000).toString().padStart(6, '0');
   const codeHash = await bcrypt.hash(code, 10);
   const now = new Date();
@@ -67,6 +78,7 @@ export async function sendCode(
     );
     throw new AppError(502, 'EMAIL_NOT_SENT', 'We could not send the email. Check the address and try again.');
   }
+  return codeShownInApp() ? code : undefined;
 }
 
 async function whyNotSent({ _id }: IUser, now: Date): Promise<AppError> {

@@ -14,4 +14,6 @@ RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/scripts ./scripts
 EXPOSE 4000
+# The official image ships an unprivileged user; the API needs no root.
+USER node
 CMD ["node", "dist/server.js"]

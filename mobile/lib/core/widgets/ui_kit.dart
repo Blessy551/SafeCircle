@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-/// A headline with one highlighted word in orange, like "Your trip starts Now".
+/// A headline with one word marked by a yellow highlighter stroke, like "Your trip starts Now".
+/// The word stays in ink: yellow text on the pale page would be too faint to read.
 class AccentHeadline extends StatelessWidget {
   final String lead;
   final String accent;
@@ -11,13 +12,25 @@ class AccentHeadline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.headlineMedium;
-    return Text.rich(
-      TextSpan(
-        style: style,
-        children: [
-          TextSpan(text: '$lead '),
-          TextSpan(text: accent, style: style?.copyWith(color: AppTokens.accent)),
-        ],
+    return Semantics(
+      label: '$lead $accent',
+      excludeSemantics: true,
+      child: Text.rich(
+        TextSpan(
+          style: style,
+          children: [
+            TextSpan(text: '$lead '),
+            TextSpan(
+              // Thin spaces give the highlight a little room on each side.
+              text: '\u2009$accent\u2009',
+              style: style?.copyWith(
+                background: Paint()
+                  ..color = AppTokens.accent
+                  ..style = PaintingStyle.fill,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -37,7 +50,7 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// Mint tile with a title, a short line and a large icon in the corner.
+/// Soft tinted tile with a title, a short line and a large icon in the corner.
 class FeatureTile extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -117,7 +130,7 @@ class FeatureTile extends StatelessWidget {
   }
 }
 
-/// Orange ring with an icon in the middle, used on navy hero cards.
+/// Yellow ring with an icon in the middle, used on navy hero cards.
 class RingBadge extends StatelessWidget {
   final IconData icon;
   final double size;

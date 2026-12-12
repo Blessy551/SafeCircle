@@ -539,7 +539,7 @@ export function CircleView() {
                       {polylinePositions.length > 1 && (
                         <Polyline
                           positions={polylinePositions}
-                          pathOptions={{ color: '#1F3A5F', weight: 4 }}
+                          pathOptions={{ color: '#193540', weight: 4 }}
                         />
                       )}
                       <CircleMarker
@@ -549,7 +549,7 @@ export function CircleView() {
                         ]}
                         radius={10}
                         pathOptions={{
-                          color: '#1F3A5F',
+                          color: '#193540',
                           fillColor: '#B2D8D3',
                           fillOpacity: 0.9,
                           weight: 3,
@@ -569,8 +569,8 @@ export function CircleView() {
                             ]}
                             radius={screen.data.lastLocation.accuracy}
                             pathOptions={{
-                              color: '#1F3A5F',
-                              fillColor: '#F5A341',
+                              color: '#193540',
+                              fillColor: '#F8CF5D',
                               fillOpacity: 0.25,
                               weight: 2,
                             }}
@@ -582,9 +582,9 @@ export function CircleView() {
                             ]}
                             radius={7}
                             pathOptions={{
-                              color: '#1F3A5F',
+                              color: '#193540',
                               fillColor:
-                                screen.data.trip.status === 'sos' ? '#B3261E' : '#F5A341',
+                                screen.data.trip.status === 'sos' ? '#C8473A' : '#F8CF5D',
                               fillOpacity: 1,
                               weight: 2,
                             }}

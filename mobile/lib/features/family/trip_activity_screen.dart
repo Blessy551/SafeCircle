@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../core/lifecycle/app_on_screen.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,7 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (!appOnScreen()) return;
       ref.invalidate(tripActivityProvider);
       ref.invalidate(familyStatusProvider);
     });

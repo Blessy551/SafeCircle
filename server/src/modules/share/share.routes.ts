@@ -29,10 +29,12 @@ tripShareLinksRouter.delete('/:contactId', async (req: AuthRequest, res, next) =
 });
 
 if (env.NODE_ENV !== 'test') {
+  // Per IP: a family on one home Wi-Fi shares this, and the view polls every 10 s while its
+  // socket is down. PIN guessing is held back by the link's own lockout, not by this.
   sharePublicRouter.use(
     rateLimit({
       windowMs: 60 * 1000,
-      limit: 10,
+      limit: 40,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
       message: {

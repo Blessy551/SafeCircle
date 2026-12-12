@@ -37,8 +37,9 @@ authRouter.post('/verify-email', async (req, res, next) => {
 authRouter.post('/resend-code', async (req, res, next) => {
   try {
     const data = loginSchema.parse(req.body);
-    await authService.resendCode(data);
-    res.status(204).send();
+    const result = await authService.resendCode(data);
+    if (result.devCode) res.json(result);
+    else res.status(204).send();
   } catch (err) {
     next(err);
   }
