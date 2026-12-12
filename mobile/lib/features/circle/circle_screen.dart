@@ -9,6 +9,7 @@ import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/circle_widgets.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/page_header.dart';
 import 'circle_dialogs.dart';
 import 'circle_parts.dart';
 
@@ -24,15 +25,25 @@ class CircleScreen extends StatelessWidget {
         children: [
           PageWidth(
             maxWidth: 1100,
-            child: TabBar(
-              labelStyle: AppFonts.heading(const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-              labelColor: AppTokens.navy,
-              unselectedLabelColor: AppTokens.inkMuted,
-              // Yellow is too faint as a thin line on the pale page; navy reads clearly.
-              indicatorColor: AppTokens.navy,
-              indicatorWeight: 3,
-              dividerColor: AppTokens.line,
-              tabs: const [Tab(text: 'Circles'), Tab(text: 'Contacts')],
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(color: const Color(0xFFE6ECEF), borderRadius: BorderRadius.circular(16)),
+                child: TabBar(
+                  labelStyle: AppFonts.heading(const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  labelColor: AppTokens.navy,
+                  unselectedLabelColor: AppTokens.inkMuted,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicator: BoxDecoration(
+                    color: AppTokens.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: const [BoxShadow(color: AppTokens.shadow, blurRadius: 8, offset: Offset(0, 2))],
+                  ),
+                  dividerColor: Colors.transparent,
+                  tabs: const [Tab(text: 'Circles'), Tab(text: 'Contacts')],
+                ),
+              ),
             ),
           ),
           const Expanded(child: TabBarView(children: [CirclesTab(), ContactsTab()])),
@@ -44,7 +55,8 @@ class CircleScreen extends StatelessWidget {
 
 Widget _page(BuildContext context, List<Widget> children) {
   return ListView(
-    padding: EdgeInsets.fromLTRB(16, 16, 16, context.isMobile ? 24 : 120),
+    // Bottom room for the floating bar and SOS button.
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
     children: [
       PageWidth(
         maxWidth: 1100,
@@ -59,23 +71,27 @@ class _CircleActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.center,
+    return Row(
       children: [
-        ElevatedButton.icon(
-          onPressed: () async {
-            final created = await showNewCircleDialog(context, ref);
-            if (created != null && context.mounted) context.push('/circle/${created['id']}');
-          },
-          icon: const Icon(LucideIcons.plus),
-          label: const Text('New circle'),
+        Expanded(
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+            onPressed: () async {
+              final created = await showNewCircleDialog(context, ref);
+              if (created != null && context.mounted) context.push('/circle/${created['id']}');
+            },
+            icon: const Icon(LucideIcons.plus),
+            label: const Text('New circle', overflow: TextOverflow.ellipsis),
+          ),
         ),
-        OutlinedButton.icon(
-          onPressed: () => joinWithCode(context, ref),
-          icon: const Icon(LucideIcons.keyRound),
-          label: const Text('Join with code'),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+            onPressed: () => joinWithCode(context, ref),
+            icon: const Icon(LucideIcons.keyRound),
+            label: const Text('Join with code', overflow: TextOverflow.ellipsis),
+          ),
         ),
       ],
     );
@@ -94,8 +110,16 @@ class CirclesTab extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async => refreshCircles(ref),
       child: _page(context, [
+        const IntroCard(
+          eyebrow: 'Circles and following',
+          title: 'Your safety network',
+          body: 'Follow live trips, manage your circles, and reach your trusted contacts.',
+        ),
+        const SizedBox(height: 16),
+        const _FollowingCard(),
+        const SizedBox(height: 16),
         const _InvitesSection(),
-        const Align(alignment: Alignment.centerLeft, child: _CircleActions()),
+        const _CircleActions(),
         const SizedBox(height: 16),
         AsyncListSection(
           value: circles,
@@ -356,6 +380,55 @@ class _ContactRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Navy card that leads to Following: who is on a trip now, or that nobody is.
+class _FollowingCard extends ConsumerWidget {
+  const _FollowingCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = ref.watch(familyStatusProvider).valueOrNull ?? const <Map<String, dynamic>>[];
+    final onTrip = [
+      for (final p in list)
+        if ((p['trip'] as Map?)?['open'] == true) p
+    ];
+    final first = onTrip.isEmpty ? null : onTrip.first;
+    final name = ((first?['name'] as String?) ?? '').split(' ').first;
+    final title = first == null
+        ? 'Nobody is on a trip'
+        : onTrip.length == 1
+            ? '$name is on a trip'
+            : '$name and ${onTrip.length - 1} more on trips';
+    final body = first == null ? 'Trips your circles share with you show up here.' : personStatusText(first);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppTheme.heroDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Eyebrow('Following', color: AppTokens.onNavyMuted),
+          const SizedBox(height: 6),
+          Text(title,
+              style: AppFonts.heading(const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white))),
+          const SizedBox(height: 4),
+          Text(body, style: const TextStyle(fontSize: 14, color: AppTokens.onNavyMuted)),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => context.go('/following'),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTokens.sky,
+              foregroundColor: AppTokens.navy,
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            child: const Text('Open following'),
+          ),
+        ],
       ),
     );
   }

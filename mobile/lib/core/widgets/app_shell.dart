@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../layout/breakpoints.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import 'page_header.dart';
 import 'sos_button.dart';
 
 /// Shell paths that put the bottom nav on screen on phones.
@@ -24,16 +25,16 @@ _Dest? _destFor(String location) {
 }
 
 String _titleFor(String location) => switch (_destFor(location)) {
-      _Dest.trip => location.startsWith('/live-trip') ? 'Live trip' : 'Start trip',
+      _Dest.trip => location.startsWith('/live-trip') ? 'Live trip' : 'Trips',
       _Dest.following => 'Following',
-      _Dest.circle => 'Circles',
-      _Dest.places => 'Safe places',
+      _Dest.circle => 'Circle',
+      _Dest.places => 'Places',
       _Dest.settings => 'Settings',
       _ => 'SafeCircle',
     };
 
-/// Phones: compact header with Settings, plus a bottom bar (Home, Trip, Circles, Places, SOS).
-/// Following is one tap from Home.
+/// Phones: a page header, a floating navy bar (Home, Trips, Circle, Places, Settings)
+/// and a round SOS button above it on every page. Following is one tap from Home.
 /// Tablet and desktop: one top bar with every section as a labeled tab.
 class AppShell extends ConsumerWidget {
   final String location;
@@ -59,10 +60,10 @@ class AppShell extends ConsumerWidget {
     void sos() => context.push('/sos-countdown');
 
     final tabs = [
-      (_Dest.home, s.navHome, LucideIcons.layoutGrid),
-      (_Dest.trip, 'Trip', LucideIcons.navigation),
-      (_Dest.following, 'Following', LucideIcons.route),
-      (_Dest.circle, s.navCircle, LucideIcons.users),
+      (_Dest.home, s.navHome, LucideIcons.house),
+      (_Dest.trip, 'Trips', LucideIcons.route),
+      (_Dest.following, 'Following', LucideIcons.radar),
+      (_Dest.circle, 'Circle', LucideIcons.usersRound),
       (_Dest.places, s.navPlaces, LucideIcons.mapPin),
       (_Dest.settings, s.navSettings, LucideIcons.settings),
     ];
@@ -71,26 +72,25 @@ class AppShell extends ConsumerWidget {
     Widget backHome(Widget page) => current == _Dest.home ? page : BackGoesHome(child: page);
 
     if (mobile) {
+      // Home draws its own greeting header; every other page gets the shared one.
+      final showHeader = current != _Dest.home;
       return backHome(Scaffold(
         body: SafeArea(
           bottom: false,
           child: Column(
             children: [
-              _CompactHeader(
-                title: _titleFor(location),
-                settingsSelected: current == _Dest.settings,
-                onSettings: () => go(_Dest.settings),
-              ),
+              if (showHeader) PageHeader(eyebrow: 'SafeCircle', title: _titleFor(location)),
               Expanded(child: child),
             ],
           ),
         ),
+        // SOS stays one tap away on every main page, floating just above the bar.
+        floatingActionButton: _SosFab(onTap: sos, pulse: tripActive),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         bottomNavigationBar: _BottomBar(
-          items: [tabs[0], tabs[1], tabs[3], tabs[4]],
+          items: [tabs[0], tabs[1], tabs[3], tabs[4], tabs[5]],
           current: current,
           onSelect: go,
-          onSos: sos,
-          tripActive: tripActive,
         ),
       ));
     }
@@ -127,104 +127,29 @@ class _BrandIcon extends StatelessWidget {
   }
 }
 
-class _CompactHeader extends StatelessWidget {
-  final String title;
-  final bool settingsSelected;
-  final VoidCallback onSettings;
-
-  const _CompactHeader({
-    required this.title,
-    required this.settingsSelected,
-    required this.onSettings,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.only(left: 16, right: 8),
-      decoration: const BoxDecoration(
-        color: AppTokens.background,
-        border: Border(bottom: BorderSide(color: AppTokens.line)),
-      ),
-      child: Row(
-        children: [
-          const _BrandIcon(),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).appBarTheme.titleTextStyle,
-              ),
-            ),
-          ),
-          _HeaderLink(label: 'Settings', icon: LucideIcons.settings, selected: settingsSelected, onTap: onSettings),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeaderLink extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _HeaderLink({required this.label, required this.icon, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      selected: selected,
-      child: TextButton.icon(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          foregroundColor: AppTokens.navy,
-          backgroundColor: selected ? AppTokens.mint : null,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          minimumSize: const Size(48, 48),
-          shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-        ),
-        icon: Icon(icon, size: 18),
-        label: Text(label),
-      ),
-    );
-  }
-}
-
+/// Floating navy bar. The current tab sits on a yellow tile.
 class _BottomBar extends StatelessWidget {
   final List<(_Dest, String, IconData)> items;
   final _Dest? current;
   final void Function(_Dest) onSelect;
-  final VoidCallback onSos;
-  final bool tripActive;
 
-  const _BottomBar({
-    required this.items,
-    required this.current,
-    required this.onSelect,
-    required this.onSos,
-    required this.tripActive,
-  });
+  const _BottomBar({required this.items, required this.current, required this.onSelect});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppTokens.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [BoxShadow(color: AppTokens.shadow, offset: Offset(0, -6), blurRadius: 24)],
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 72,
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+        child: Container(
+          height: 68,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: AppTokens.navy,
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: const [BoxShadow(color: Color(0x4D193540), offset: Offset(0, 12), blurRadius: 30)],
+          ),
           child: Row(
             children: [
               for (final (dest, label, icon) in items)
@@ -236,7 +161,6 @@ class _BottomBar extends StatelessWidget {
                     onTap: () => onSelect(dest),
                   ),
                 ),
-              Expanded(child: _SosItem(onTap: onSos, pulse: tripActive)),
             ],
           ),
         ),
@@ -255,56 +179,55 @@ class _BottomItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fg = selected ? AppTokens.navy : AppTokens.onNavyFaint;
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 56,
-              height: 30,
-              decoration: BoxDecoration(
-                color: selected ? AppTokens.mint : Colors.transparent,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Icon(icon, size: 22, color: selected ? AppTokens.navy : AppTokens.inkMuted),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            decoration: BoxDecoration(
+              color: selected ? AppTokens.accent : Colors.transparent,
+              borderRadius: BorderRadius.circular(20),
             ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? AppTokens.ink : AppTokens.inkMuted,
-              ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 21, color: fg),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: fg),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The SOS slot of the bottom bar: red, labeled, and pulsing during a trip.
-class _SosItem extends StatefulWidget {
+/// Round coral SOS button above the bar, pulsing during a trip.
+class _SosFab extends StatefulWidget {
   final VoidCallback onTap;
   final bool pulse;
 
-  const _SosItem({required this.onTap, required this.pulse});
+  const _SosFab({required this.onTap, required this.pulse});
 
   @override
-  State<_SosItem> createState() => _SosItemState();
+  State<_SosFab> createState() => _SosFabState();
 }
 
-class _SosItemState extends State<_SosItem> with SingleTickerProviderStateMixin {
+class _SosFabState extends State<_SosFab> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
 
   void _sync() {
@@ -324,7 +247,7 @@ class _SosItemState extends State<_SosItem> with SingleTickerProviderStateMixin 
   }
 
   @override
-  void didUpdateWidget(_SosItem oldWidget) {
+  void didUpdateWidget(_SosFab oldWidget) {
     super.didUpdateWidget(oldWidget);
     _sync();
   }
@@ -337,55 +260,56 @@ class _SosItemState extends State<_SosItem> with SingleTickerProviderStateMixin 
 
   @override
   Widget build(BuildContext context) {
+    const size = 64.0;
     return Semantics(
       button: true,
       label: 'Send SOS alert to your circle',
       excludeSemantics: true,
-      child: Center(
-        child: Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            AnimatedBuilder(
-              animation: _c,
-              builder: (context, _) {
-                final t = Curves.easeOut.transform(_c.value);
-                return IgnorePointer(
-                  child: Transform.scale(
-                    scale: 1 + 0.3 * t,
-                    child: Container(
-                      width: 64,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: AppTokens.sosCoral.withValues(alpha: widget.pulse ? 0.35 * (1 - t) : 0),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) {
+              final t = Curves.easeOut.transform(_c.value);
+              return IgnorePointer(
+                child: Transform.scale(
+                  scale: 1 + 0.35 * t,
+                  child: Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(
+                      color: AppTokens.sosCoral.withValues(alpha: widget.pulse ? 0.4 * (1 - t) : 0),
+                      shape: BoxShape.circle,
                     ),
                   ),
-                );
-              },
-            ),
-            Material(
-              color: AppTokens.sosRed,
-              shape: const StadiumBorder(),
-              child: InkWell(
-                customBorder: const StadiumBorder(),
-                onTap: widget.onTap,
-                child: const SizedBox(
-                  width: 64,
-                  height: 56,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(LucideIcons.siren, size: 20, color: Colors.white),
-                      Text('SOS', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-                    ],
-                  ),
+                ),
+              );
+            },
+          ),
+          Material(
+            color: AppTokens.sosRed,
+            shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 3)),
+            elevation: 6,
+            shadowColor: const Color(0x66C8473A),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: widget.onTap,
+              child: const SizedBox(
+                width: size,
+                height: size,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(LucideIcons.siren, size: 20, color: Colors.white),
+                    Text('SOS', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -435,7 +359,7 @@ class _TopBar extends StatelessWidget {
                             onPressed: () => onSelect(dest),
                             style: TextButton.styleFrom(
                               foregroundColor: current == dest ? AppTokens.navy : AppTokens.inkMuted,
-                              backgroundColor: current == dest ? AppTokens.mint : null,
+                              backgroundColor: current == dest ? AppTokens.accent : null,
                               minimumSize: const Size(48, 48),
                               padding: const EdgeInsets.symmetric(horizontal: 14),
                               shape: const StadiumBorder(),

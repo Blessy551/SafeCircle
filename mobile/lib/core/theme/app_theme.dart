@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Deep teal-navy leads, sunny yellow for actions, sky blue for tiles and
-/// highlights, cool mist for lines, on a pale mist page. Coral is SOS only.
+/// highlights, a soft lilac as a third tint, on a pale lavender page. Coral fills
+/// SOS and also marks avatars, pins and the unread dot, as in the Figma refresh.
 class AppTokens {
-  static const Color background = Color(0xFFF3F4F8);
+  static const Color background = Color(0xFFF3F0F7);
   static const Color surface = Colors.white;
   static const Color navy = Color(0xFF193540);
   static const Color accent = Color(0xFFF8CF5D);
@@ -14,6 +15,16 @@ class AppTokens {
   /// bright accent would be too faint to see.
   static const Color accentDeep = Color(0xFFA87A12);
   static const Color sky = Color(0xFF4FB3E4);
+
+  /// Darker sky for small labels and links on white (4.6:1).
+  static const Color skyDeep = Color(0xFF2B7699);
+  static const Color skySoft = Color(0xFFE4F4FC);
+  static const Color lilac = Color(0xFFA48AD3);
+  static const Color lilacSoft = Color(0xFFEFEAF7);
+  static const Color yellowSoft = Color(0xFFFFF4CF);
+
+  /// Labels on the navy bottom bar.
+  static const Color onNavyFaint = Color(0xFF9DB3BB);
 
   /// Sky tints. The names stay from the first palette so every screen keeps working.
   static const Color mint = Color(0xFFDDF0FA);
@@ -64,10 +75,11 @@ class AppTheme {
   static BoxDecoration heroDecoration() {
     return BoxDecoration(
       color: AppTokens.navy,
-      gradient: const RadialGradient(
-        center: Alignment(1.1, -1.3),
-        radius: 1.4,
-        colors: [Color(0xFF2B5566), AppTokens.navy],
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        stops: [0, 0.58, 1],
+        colors: [AppTokens.navy, Color(0xFF235263), Color(0xFF2C6980)],
       ),
       borderRadius: BorderRadius.circular(AppTokens.cardRadius),
       boxShadow: const [

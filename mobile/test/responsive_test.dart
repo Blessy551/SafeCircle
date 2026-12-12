@@ -182,30 +182,28 @@ void main() {
     _expectNoOverflow(tester, '/login');
   });
 
-  testWidgets('phone: compact header and bottom bar with Home, Trip, Circles, Places, SOS', (tester) async {
+  testWidgets('phone: page header, navy bar with Home, Trips, Circle, Places, Settings, and SOS', (tester) async {
     await _openApp(tester, _phone);
     expect(find.byType(AppShell), findsOneWidget);
-    expect(find.bySemanticsLabel('Home'), findsOneWidget);
-    expect(find.bySemanticsLabel('Trip'), findsOneWidget);
-    expect(find.bySemanticsLabel('Circles'), findsOneWidget);
-    expect(find.bySemanticsLabel('Places'), findsOneWidget);
-    expect(find.bySemanticsLabel('Send SOS alert to your circle'), findsOneWidget);
-    // Settings stays one tap away in the header; Following is one tap from Home.
-    expect(find.widgetWithText(TextButton, 'Settings'), findsOneWidget);
-    expect(find.bySemanticsLabel('Following'), findsOneWidget);
+    for (final tab in ['Home', 'Trips', 'Circle', 'Places', 'Settings']) {
+      expect(find.bySemanticsLabel(tab), findsOneWidget, reason: tab);
+    }
+    // SOS floats above the bar on every page.
+    expect(find.bySemanticsLabel('Send SOS alert to your circle'), findsWidgets);
 
-    await tester.tap(find.bySemanticsLabel('Trip'));
+    await tester.tap(find.bySemanticsLabel('Trips'));
     await _settle(tester);
     expect(find.text('Where are you going?'), findsOneWidget);
+    expect(find.bySemanticsLabel('Send SOS alert to your circle'), findsOneWidget);
     await _close(tester);
   });
 
   testWidgets('desktop: top bar tabs, no bottom bar', (tester) async {
     await _openApp(tester, _desktop);
-    for (final tab in ['Home', 'Trip', 'Circles', 'Places', 'Settings']) {
+    for (final tab in ['Home', 'Trips', 'Circle', 'Places', 'Settings']) {
       expect(find.widgetWithText(TextButton, tab), findsOneWidget, reason: tab);
     }
-    expect(find.bySemanticsLabel('Trip'), findsNothing);
+    expect(find.bySemanticsLabel('Trips'), findsNothing);
     await _close(tester);
   });
 

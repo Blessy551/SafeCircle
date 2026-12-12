@@ -112,7 +112,7 @@ Future<void> _tap(WidgetTester tester, String text) async {
 
 /// Starts the trip and returns the minutes until the arrival time that was sent.
 Future<int> _start(WidgetTester tester, _FakeApi api) async {
-  await tester.tap(find.widgetWithText(ElevatedButton, 'Start trip'));
+  await tester.tap(find.widgetWithText(FilledButton, 'Start trip'));
   await _settle(tester);
   return DateTime.parse(api.trips.last['expectedArrival'] as String).difference(DateTime.now()).inMinutes;
 }
