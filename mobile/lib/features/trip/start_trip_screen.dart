@@ -11,6 +11,7 @@ import '../../core/config/app_config.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/circle_widgets.dart';
 import '../../services/api/api_client.dart';
@@ -423,20 +424,34 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     if (_loading) return const Center(child: CircularProgressIndicator());
 
     final size = context.screenSize;
-    final startButton = ElevatedButton.icon(
-      style: ElevatedButton.styleFrom(
+    final startButton = FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: AppTokens.navy,
+        foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(60),
-        textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: AppFonts.heading(const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
       ),
       onPressed: _starting ? null : _startTrip,
-      icon: _starting
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2.5, color: AppTokens.ink),
-            )
-          : const Icon(LucideIcons.navigation),
-      label: Text(_starting ? 'Starting trip...' : s.startTrip),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(child: Text(_starting ? 'Starting trip...' : s.startTrip, overflow: TextOverflow.ellipsis)),
+          const SizedBox(width: 10),
+          _starting
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                )
+              : const Icon(LucideIcons.arrowRight, size: 20),
+        ],
+      ),
+    );
+    const intro = IntroCard(
+      eyebrow: 'Trip',
+      title: 'Start a trip',
+      body: 'Choose where you’re going, when you’ll arrive, and who should follow.',
     );
     final error = _error == null
         ? null
@@ -456,18 +471,25 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
 
     final Widget body;
     if (size == ScreenSize.mobile) {
-      // Phones: the map runs edge to edge and takes half the screen, the form follows.
+      // Phones: intro, where to, the map as a rounded card, then when / who / note.
       body = ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        // Bottom room for the floating bar and SOS button.
+        padding: const EdgeInsets.only(bottom: 120),
         children: [
-          SizedBox(height: MediaQuery.sizeOf(context).height * 0.5, child: _destinationMap(framed: false)),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                intro,
+                gap,
                 if (error != null) ...[error, gap],
                 _destinationCard(withMap: false),
+                gap,
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.36,
+                  child: _destinationMap(framed: true),
+                ),
                 gap,
                 _etaCard(),
                 gap,
@@ -491,6 +513,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                intro,
+                gap,
                 if (error != null) ...[error, gap],
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -526,8 +550,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       child: Container(
         decoration: framed
             ? BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppTokens.line, width: 1.5),
+                borderRadius: BorderRadius.circular(AppTokens.cardRadius),
+                boxShadow: const [BoxShadow(color: AppTokens.shadow, offset: Offset(0, 8), blurRadius: 24)],
               )
             : null,
         clipBehavior: framed ? Clip.antiAlias : Clip.none,

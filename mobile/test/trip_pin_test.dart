@@ -194,7 +194,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField).last, 'Blue jacket');
     await _tap(tester, '1 hour');
 
-    final start = find.widgetWithText(ElevatedButton, 'Start trip');
+    final start = find.widgetWithText(FilledButton, 'Start trip');
     await tester.tap(start);
     await _settle(tester);
     expect(

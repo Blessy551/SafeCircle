@@ -304,7 +304,9 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                         ChoiceChip(
                           label: Text(opt.$2),
                           selected: _type == opt.$1,
-                          selectedColor: AppTokens.mintDeep,
+                          showCheckmark: false,
+                          selectedColor: AppTokens.sky,
+                          side: BorderSide(color: _type == opt.$1 ? AppTokens.sky : AppTokens.line),
                           onSelected: (_) {
                             setState(() => _type = opt.$1);
                             _load();
@@ -313,24 +315,29 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => setState(() => _mapMode = false),
-                          icon: const Icon(LucideIcons.list),
-                          label: const Text('List view'),
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(color: const Color(0xFFE6ECEF), borderRadius: BorderRadius.circular(16)),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _ViewToggle(
+                            label: 'List view',
+                            icon: LucideIcons.list,
+                            selected: !_mapMode,
+                            onTap: () => setState(() => _mapMode = false),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => setState(() => _mapMode = true),
-                          icon: const Icon(LucideIcons.map),
-                          label: const Text('Map view'),
+                        Expanded(
+                          child: _ViewToggle(
+                            label: 'Map view',
+                            icon: LucideIcons.map,
+                            selected: _mapMode,
+                            onTap: () => setState(() => _mapMode = true),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -389,10 +396,14 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                                             height: 40,
                                             child: Semantics(
                                               label: p['name'] as String,
-                                              child: const Icon(
-                                                LucideIcons.mapPin,
-                                                color: AppTokens.navy,
-                                                size: 30,
+                                              child: Container(
+                                                decoration: BoxDecoration(
+                                                  color: AppTokens.sky,
+                                                  borderRadius: BorderRadius.circular(12),
+                                                  border: Border.all(color: Colors.white, width: 3),
+                                                  boxShadow: const [BoxShadow(color: AppTokens.shadow, blurRadius: 6, offset: Offset(0, 2))],
+                                                ),
+                                                child: const Icon(LucideIcons.shieldCheck, color: Colors.white, size: 18),
                                               ),
                                             ),
                                           ))
@@ -407,7 +418,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                                 final cols = box.maxWidth >= 600 ? 2 : 1;
                                 final cardWidth = (box.maxWidth - 24 - 12 * (cols - 1)) / cols;
                                 return ListView(
-                                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 120),
                                   children: [
                                     Wrap(
                                       spacing: 12,
@@ -439,23 +450,102 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
     final dist = p['distanceMeters'] as int? ?? 0;
     final lat = (p['lat'] as num?)?.toDouble();
     final lng = (p['lng'] as num?)?.toDouble();
+    final (IconData icon, Color tile, Color tint) = switch (p['type'] as String?) {
+      'hospital' => (LucideIcons.cross, AppTokens.accent, AppTokens.yellowSoft),
+      'shop' => (LucideIcons.store, AppTokens.lilac, AppTokens.lilacSoft),
+      _ => (LucideIcons.shieldCheck, AppTokens.sky, AppTokens.skySoft),
+    };
+    final km = dist >= 1000 ? '${(dist / 1000).toStringAsFixed(1)} km' : '$dist m';
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: AppTheme.cardDecoration(highContrast: highContrast),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.all(14),
+      decoration: highContrast
+          ? AppTheme.cardDecoration(highContrast: true)
+          : BoxDecoration(color: tint, borderRadius: BorderRadius.circular(20)),
+      child: Row(
         children: [
-          Text(p['name'] as String, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 4),
-          Text('${_typeLabel(p['type'] as String?)} | Distance: $dist m'),
-          const SizedBox(height: 10),
-          ElevatedButton.icon(
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(14)),
+            child: Icon(icon, color: tile == AppTokens.accent ? AppTokens.navy : Colors.white, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  p['name'] as String,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppTokens.ink),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${_typeLabel(p['type'] as String?)} · $km',
+                  style: const TextStyle(fontSize: 13, color: AppTokens.inkMuted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
             // No coordinates means no route, so the button is disabled rather than broken.
             onPressed: lat != null && lng != null ? () => _navigateTo(lat, lng) : null,
-            icon: const Icon(LucideIcons.navigation),
-            label: Text(s.navigate),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(48, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              foregroundColor: AppTokens.skyDeep,
+              textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: Text(s.navigate, semanticsLabel: '${s.navigate} to ${p['name']}'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One half of the List view / Map view switch. The chosen half is white.
+class _ViewToggle extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ViewToggle({required this.label, required this.icon, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? AppTokens.surface : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: selected ? AppTokens.navy : AppTokens.inkMuted),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: selected ? AppTokens.navy : AppTokens.inkMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

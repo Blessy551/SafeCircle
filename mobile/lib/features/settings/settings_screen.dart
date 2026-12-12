@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../services/web/web_bridge.dart';
 import 'change_pin_screen.dart';
+import 'edit_profile_dialog.dart';
 import 'pin_setup_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -138,12 +140,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: EdgeInsets.symmetric(
-            vertical: 16,
-            horizontal: MediaQuery.sizeOf(context).width > 752 ? (MediaQuery.sizeOf(context).width - 720) / 2 : 16,
+          // Bottom room for the floating bar and SOS button.
+          padding: EdgeInsets.fromLTRB(
+            MediaQuery.sizeOf(context).width > 752 ? (MediaQuery.sizeOf(context).width - 720) / 2 : 16,
+            8,
+            MediaQuery.sizeOf(context).width > 752 ? (MediaQuery.sizeOf(context).width - 720) / 2 : 16,
+            120,
           ),
           children: [
+            const IntroCard(
+              eyebrow: 'SafeCircle',
+              title: 'Settings',
+              body: 'Safety controls, PINs, learned routes, and your account data.',
+            ),
+            const SizedBox(height: 16),
+            _ProfileCard(
+              name: (user?['name'] as String?) ?? '',
+              email: (user?['email'] as String?) ?? '',
+              onEdit: () async {
+                if (await showEditProfileDialog(context)) _showMessage('Profile saved.');
+              },
+            ),
+            const SizedBox(height: 16),
             _Card(
+              accent: AppTokens.sky,
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.cardDecoration(highContrast: highContrast),
               child: Column(
@@ -191,6 +211,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             _Card(
+              accent: AppTokens.accent,
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.cardDecoration(highContrast: highContrast),
               child: Column(
@@ -216,6 +237,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             _Card(
+              accent: AppTokens.lilac,
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.cardDecoration(highContrast: highContrast),
               child: Column(
@@ -231,6 +253,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             _Card(
+              accent: AppTokens.skyDeep,
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.cardDecoration(highContrast: highContrast),
               child: Column(
@@ -304,6 +327,65 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
+/// Navy card with the person's initials, name and email, and the edit button.
+class _ProfileCard extends StatelessWidget {
+  final String name;
+  final String email;
+  final VoidCallback onEdit;
+
+  const _ProfileCard({required this.name, required this.email, required this.onEdit});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: AppTheme.heroDecoration(),
+      child: Row(
+        children: [
+          InitialsAvatar(name: name.isEmpty ? '?' : name, size: 56, ring: Colors.white),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Eyebrow('Your profile', color: AppTokens.onNavyMuted),
+                const SizedBox(height: 2),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppFonts.heading(const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: Colors.white)),
+                ),
+                Text(
+                  email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, color: AppTokens.onNavyMuted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: onEdit,
+            style: TextButton.styleFrom(
+              backgroundColor: const Color(0x1FFFFFFF),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: const BorderSide(color: Color(0x33FFFFFF)),
+              ),
+              textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            ),
+            child: const Text('Edit profile'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PinRow extends StatelessWidget {
   final String name;
   final String text;
@@ -346,13 +428,27 @@ class _Card extends StatelessWidget {
   final Decoration decoration;
   final Widget child;
 
-  const _Card({required this.padding, required this.decoration, required this.child});
+  /// Colour of the thin strip down the left edge.
+  final Color accent;
+
+  const _Card({required this.padding, required this.decoration, required this.child, required this.accent});
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: decoration,
-      child: Material(type: MaterialType.transparency, child: Padding(padding: padding, child: child)),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppTokens.cardRadius),
+        child: Stack(
+          children: [
+            Material(
+              type: MaterialType.transparency,
+              child: Padding(padding: padding.add(const EdgeInsets.only(left: 4)), child: child),
+            ),
+            Positioned(left: 0, top: 0, bottom: 0, width: 5, child: ColoredBox(color: accent)),
+          ],
+        ),
+      ),
     );
   }
 }
