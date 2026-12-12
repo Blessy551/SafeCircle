@@ -17,7 +17,17 @@ class VerifyEmailScreen extends ConsumerStatefulWidget {
   /// where the last code may be long gone.
   final bool codeJustSent;
 
-  const VerifyEmailScreen({super.key, required this.email, required this.password, required this.codeJustSent});
+  /// Sent back only by a local development server with no email service, where nothing reaches
+  /// the inbox. Shown on screen and filled in. A production server never sends it.
+  final String? devCode;
+
+  const VerifyEmailScreen({
+    super.key,
+    required this.email,
+    required this.password,
+    required this.codeJustSent,
+    this.devCode,
+  });
 
   @override
   ConsumerState<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
@@ -33,6 +43,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   bool _busy = false;
   String? _error;
   String? _info;
+  String? _devCode;
 
   int get _secondsLeft => (_resendAt.difference(DateTime.now()).inMilliseconds / 1000).ceil();
 
@@ -40,6 +51,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
   void initState() {
     super.initState();
     if (widget.codeJustSent) _startCountdown();
+    _showDevCode(widget.devCode);
   }
 
   @override
@@ -83,10 +95,16 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     await _run((auth) => auth.verifyEmail(widget.email, widget.password, code));
   }
 
+  void _showDevCode(String? code) {
+    _devCode = code;
+    if (code != null) _codeCtrl.text = code;
+  }
+
   Future<void> _resend() => _run((auth) async {
-        await auth.resendCode(widget.email, widget.password);
+        final devCode = await auth.resendCode(widget.email, widget.password);
         if (!mounted) return;
         _codeCtrl.clear();
+        _showDevCode(devCode);
         _startCountdown();
         _info = 'New code sent. Older codes no longer work.';
       });
@@ -131,6 +149,12 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     Text(widget.email, style: t.titleMedium),
                     const SizedBox(height: 4),
                     Text('Codes expire after 10 minutes. Check your spam folder too.', style: t.bodyMedium),
+                    if (_devCode != null)
+                      _notice(
+                        'Test server: no email service is set up, so no email was sent. '
+                        'Your code is $_devCode and it is filled in below.',
+                        AppTokens.accentSoft,
+                      ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: _codeCtrl,

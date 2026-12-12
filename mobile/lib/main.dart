@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'core/providers/app_providers.dart';
 import 'core/layout/breakpoints.dart';
 import 'core/theme/app_theme.dart';
@@ -46,9 +47,12 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('Could not open the SOS phone cache: $e');
   }
+  await _restoreDisplaySettings(container);
   await container.read(authProvider.notifier).init();
   await checkForcedUpdate(container);
-  await _prewarmFonts();
+  // Only the web landing page uses Inter. The app never waits on a font download, which on a
+  // weak signal would hold back the first screen, and the SOS button, by up to 3 seconds.
+  if (kIsWeb) await _prewarmFonts();
 
   runApp(
     UncontrolledProviderScope(
@@ -57,6 +61,25 @@ Future<void> main() async {
     ),
   );
 }
+
+/// High contrast and shake sensitivity are device settings: kept across launches, so someone
+/// who needs high contrast does not have to turn it on again every time.
+Future<void> _restoreDisplaySettings(ProviderContainer container) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final contrast = prefs.getBool(_highContrastKey);
+    if (contrast != null) container.read(highContrastProvider.notifier).state = contrast;
+    final sensitivity = prefs.getDouble(_shakeSensitivityKey);
+    if (sensitivity != null) container.read(shakeSensitivityProvider.notifier).state = sensitivity;
+    container.listen<bool>(highContrastProvider, (_, v) => unawaited(prefs.setBool(_highContrastKey, v)));
+    container.listen<double>(shakeSensitivityProvider, (_, v) => unawaited(prefs.setDouble(_shakeSensitivityKey, v)));
+  } catch (e) {
+    debugPrint('Could not restore display settings: $e');
+  }
+}
+
+const _highContrastKey = 'settings.highContrast';
+const _shakeSensitivityKey = 'settings.shakeSensitivity';
 
 /// Loads every Inter weight the landing page uses before the first frame, so
 /// text paints once in the right font instead of reflowing when it arrives.

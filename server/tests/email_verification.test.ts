@@ -5,7 +5,7 @@ import { createDefaultProviders, setAlertProviders } from '../src/alerts/alertWo
 import type { AlertPayload } from '../src/alerts/provider.js';
 import { createApp } from '../src/app.js';
 import { UserModel } from '../src/modules/auth/auth.model.js';
-import { markExistingUsersVerified } from '../src/modules/auth/emailCode.service.js';
+import { codeShownInApp, markExistingUsersVerified } from '../src/modules/auth/emailCode.service.js';
 import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
@@ -213,5 +213,15 @@ describe('email verification', () => {
     expect((await login(old)).status).toBe(200);
     expect((await login()).body.error.code).toBe('EMAIL_NOT_VERIFIED');
     expect(await markExistingUsersVerified()).toBe(0);
+  });
+});
+
+describe('code shown in the app', () => {
+  it('only in local development with no email service, never in production or tests', () => {
+    expect(codeShownInApp({ NODE_ENV: 'development', ALERT_PROVIDER: 'console' })).toBe(true);
+    expect(codeShownInApp({ NODE_ENV: 'production', ALERT_PROVIDER: 'console' })).toBe(false);
+    expect(codeShownInApp({ NODE_ENV: 'test', ALERT_PROVIDER: 'console' })).toBe(false);
+    expect(codeShownInApp({ NODE_ENV: 'development', ALERT_PROVIDER: 'smtp' })).toBe(false);
+    expect(codeShownInApp({ NODE_ENV: 'development', ALERT_PROVIDER: 'aws' })).toBe(false);
   });
 });

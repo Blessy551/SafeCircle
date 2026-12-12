@@ -9,18 +9,18 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import 'landing_motion.dart';
 
-/// Landing palette: deep teal on warm off-white.
+/// Landing palette, the same as the app: deep navy with sky tints on the pale mist page.
 class _C {
-  static const teal = Color(0xFF0D7377);
-  static const tealDeep = Color(0xFF0A5558);
-  static const tealSoft = Color(0xFFE2F0EE);
-  static const tealLine = Color(0xFFC6E2DF);
-  static const page = Color(0xFFFAF9F6);
+  static const teal = AppTokens.navy;
+  static const tealDeep = Color(0xFF0E2128);
+  static const tealSoft = AppTokens.mint;
+  static const tealLine = AppTokens.mintDeep;
+  static const page = AppTokens.background;
   static const card = Colors.white;
   static const ink = AppTokens.ink;
   static const muted = AppTokens.inkMuted;
-  static const line = Color(0xFFE8E5DE);
-  static const shadow = Color(0x140D3B3D);
+  static const line = AppTokens.line;
+  static const shadow = AppTokens.shadow;
 }
 
 TextStyle _inter(double size,
@@ -29,7 +29,7 @@ TextStyle _inter(double size,
 }
 
 const _cardShadow = [BoxShadow(color: _C.shadow, offset: Offset(0, 6), blurRadius: 24)];
-const _cardShadowRaised = [BoxShadow(color: Color(0x240D3B3D), offset: Offset(0, 14), blurRadius: 32)];
+const _cardShadowRaised = [BoxShadow(color: Color(0x24193540), offset: Offset(0, 14), blurRadius: 32)];
 const _hoverDuration = Duration(milliseconds: 200);
 
 Duration _stagger(int i) => Duration(milliseconds: 100 * i);
@@ -788,7 +788,7 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.sizeOf(context).width < 600;
-    const linkColor = Color(0xFFCFE6E3);
+    const linkColor = AppTokens.onNavyMuted;
 
     final about = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

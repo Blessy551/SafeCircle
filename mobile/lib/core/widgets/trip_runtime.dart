@@ -335,11 +335,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     final navHasSos = context.isMobile && shellPaths.contains(path);
     final showSos = tripActive && overlayAllowed && !navHasSos;
     final showCheckin = checkinDue && overlayAllowed;
-    final notice = _notice;
-    final ackToast = _noToastPaths.contains(path) ? null : _ackToast;
+    // Banners and toasts wait while they would give the user away; they show once that screen closes.
+    final disguised = _noToastPaths.contains(path);
+    final notice = disguised ? null : _notice;
+    final ackToast = disguised ? null : _ackToast;
 
-    Widget page = widget.child;
-    if (notice != null) page = _withNotice(page, notice);
+    final page = _withNotice(widget.child, notice);
 
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Stack(
@@ -372,10 +373,13 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     );
   }
 
-  Widget _withNotice(Widget page, Map<String, dynamic> notice) {
+  /// The page always sits at the same place in the tree, banner or not. Wrapping it only
+  /// when a banner arrives would rebuild every open screen from scratch, an SOS countdown included.
+  Widget _withNotice(Widget page, Map<String, dynamic>? notice) {
     return Column(
       children: [
-        _FamilyNoticeBanner(
+        if (notice != null)
+          _FamilyNoticeBanner(
             notice: notice,
             onView: () {
               setState(() => _notice = null);
@@ -386,7 +390,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
-            removeTop: true,
+            removeTop: notice != null,
             child: page,
           ),
         ),

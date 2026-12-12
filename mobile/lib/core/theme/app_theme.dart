@@ -1,26 +1,49 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-/// Navy, warm orange and soft mint, on a pale blue-grey page.
+/// Deep teal-navy leads, sunny yellow for actions, sky blue for tiles and
+/// highlights, cool mist for lines, on a pale mist page. Coral is SOS only.
 class AppTokens {
-  static const Color background = Color(0xFFEAF2F2);
+  static const Color background = Color(0xFFF3F4F8);
   static const Color surface = Colors.white;
-  static const Color navy = Color(0xFF1F3A5F);
-  static const Color accent = Color(0xFFF5A341);
-  static const Color accentSoft = Color(0xFFFDE6C4);
-  static const Color mint = Color(0xFFD3EAE7);
-  static const Color mintDeep = Color(0xFFB2D8D3);
-  static const Color ink = Color(0xFF15263C);
-  static const Color inkMuted = Color(0xFF55667A);
-  static const Color line = Color(0xFFD5E2E4);
-  static const Color shadow = Color(0x1A1F3A5F);
-  static const Color sosRed = Color(0xFFB3261E);
+  static const Color navy = Color(0xFF193540);
+  static const Color accent = Color(0xFFF8CF5D);
+  static const Color accentSoft = Color(0xFFFDF1CC);
 
-  /// Confirmations only: "I'm safe" and "I've arrived". White text, 5.4:1.
+  /// Darker yellow for outlines and field errors; 3.8:1 on white, where the
+  /// bright accent would be too faint to see.
+  static const Color accentDeep = Color(0xFFA87A12);
+  static const Color sky = Color(0xFF4FB3E4);
+
+  /// Sky tints. The names stay from the first palette so every screen keeps working.
+  static const Color mint = Color(0xFFDDF0FA);
+  static const Color mintDeep = Color(0xFFB9E0F4);
+  static const Color mist = Color(0xFFCCCEDA);
+  static const Color mistSoft = Color(0xFFE6E7EE);
+  /// Secondary text on navy cards.
+  static const Color onNavyMuted = Color(0xFFCADCE3);
+  static const Color ink = Color(0xFF132A33);
+  static const Color inkMuted = Color(0xFF4E6169);
+  static const Color line = Color(0xFFD9DBE4);
+  static const Color shadow = Color(0x1A193540);
+
+  /// SOS fill with white text (4.7:1). [sosCoral] is the palette coral, for SOS rings and halos.
+  static const Color sosRed = Color(0xFFC8473A);
+  static const Color sosCoral = Color(0xFFEB6C5D);
+
+  /// Confirmations only: "I'm safe" and "I've arrived". White text, 5.0:1.
   static const Color safeGreen = Color(0xFF2E7D57);
   static const Color safeGreenSoft = Color(0xFFDDEFE5);
 
   static const double cardRadius = 24.0;
   static const double outlineWidth = 1.5;
+}
+
+/// Nunito for headings, Atkinson Hyperlegible for body. Fetched once by google_fonts and
+/// cached on the device; until then the platform font stands in.
+class AppFonts {
+  static TextStyle heading(TextStyle style) => GoogleFonts.nunito(textStyle: style);
+  static TextStyle body(TextStyle style) => GoogleFonts.atkinsonHyperlegible(textStyle: style);
 }
 
 class AppTheme {
@@ -41,6 +64,11 @@ class AppTheme {
   static BoxDecoration heroDecoration() {
     return BoxDecoration(
       color: AppTokens.navy,
+      gradient: const RadialGradient(
+        center: Alignment(1.1, -1.3),
+        radius: 1.4,
+        colors: [Color(0xFF2B5566), AppTokens.navy],
+      ),
       borderRadius: BorderRadius.circular(AppTokens.cardRadius),
       boxShadow: const [
         BoxShadow(color: AppTokens.shadow, offset: Offset(0, 10), blurRadius: 28),
@@ -61,7 +89,6 @@ class AppTheme {
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       scaffoldBackgroundColor: AppTokens.background,
-      fontFamily: 'Nunito',
       colorScheme: ColorScheme(
         brightness: Brightness.light,
         primary: AppTokens.navy,
@@ -80,56 +107,53 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: TextStyle(
-          fontFamily: 'Nunito',
+        titleTextStyle: AppFonts.heading(TextStyle(
           fontSize: compact ? 18 : 22,
           fontWeight: FontWeight.w800,
           color: textColor,
-        ),
+        )),
       ),
       textTheme: TextTheme(
-        headlineMedium: TextStyle(
-          fontFamily: 'Nunito',
+        headlineMedium: AppFonts.heading(TextStyle(
           fontSize: compact ? 24 : 28,
           height: 1.25,
           fontWeight: FontWeight.w800,
           color: textColor,
-        ),
-        bodyLarge: TextStyle(
-          fontFamily: 'Atkinson Hyperlegible',
+        )),
+        bodyLarge: AppFonts.body(TextStyle(
           fontSize: 16,
           height: 1.5,
           color: textColor,
-        ),
-        bodyMedium: TextStyle(
-          fontFamily: 'Atkinson Hyperlegible',
+        )),
+        bodyMedium: AppFonts.body(TextStyle(
           fontSize: 16,
           height: 1.5,
           color: secondaryColor,
-        ),
-        titleLarge: TextStyle(
-          fontFamily: 'Nunito',
+        )),
+        titleLarge: AppFonts.heading(TextStyle(
           fontSize: compact ? 18 : 20,
           height: 1.35,
           fontWeight: FontWeight.w800,
           color: textColor,
-        ),
-        titleMedium: TextStyle(
-          fontFamily: 'Nunito',
+        )),
+        titleMedium: AppFonts.heading(TextStyle(
           fontSize: 17,
           height: 1.3,
           fontWeight: FontWeight.w800,
           color: textColor,
-        ),
-        labelLarge: TextStyle(
-          fontFamily: 'Nunito',
+        )),
+        labelLarge: AppFonts.heading(TextStyle(
           fontSize: 17,
           fontWeight: FontWeight.w800,
           color: textColor,
-        ),
+        )),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          foregroundColor: AppTokens.navy,
+          textStyle: AppFonts.heading(const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        ),
       ),
       cardTheme: CardThemeData(
         color: AppTokens.surface,
@@ -142,7 +166,7 @@ class AppTheme {
           foregroundColor: AppTokens.ink,
           minimumSize: const Size(48, 52),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          textStyle: AppFonts.heading(const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           shape: highContrast
               ? const StadiumBorder(side: BorderSide(color: Colors.black, width: 2))
               : pill,
@@ -155,7 +179,7 @@ class AppTheme {
           foregroundColor: textColor,
           minimumSize: const Size(48, 52),
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          textStyle: AppFonts.heading(const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           side: BorderSide(
             color: highContrast ? Colors.black : AppTokens.line,
             width: highContrast ? 2 : 1.5,
@@ -168,7 +192,33 @@ class AppTheme {
         selectedColor: AppTokens.mintDeep,
         side: const BorderSide(color: AppTokens.line),
         shape: const StadiumBorder(),
-        labelStyle: TextStyle(color: textColor, fontWeight: FontWeight.w700),
+        labelStyle: AppFonts.heading(TextStyle(color: textColor, fontWeight: FontWeight.w700)),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppTokens.navy,
+        contentTextStyle: AppFonts.body(const TextStyle(color: Colors.white, fontSize: 16)),
+        actionTextColor: AppTokens.accent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppTokens.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTokens.cardRadius)),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppTokens.navy,
+        linearTrackColor: AppTokens.mistSoft,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? AppTokens.navy : AppTokens.inkMuted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? AppTokens.accent : AppTokens.mistSoft,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? AppTokens.accentDeep : AppTokens.mist,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -189,15 +239,15 @@ class AppTheme {
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: AppTokens.navy, width: 2),
         ),
-        // Red is for SOS only, so field errors use ink text and an amber edge.
+        // Red is for SOS only, so field errors use ink text and a deep yellow edge.
         errorStyle: const TextStyle(color: AppTokens.ink, fontSize: 14, fontWeight: FontWeight.w700),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppTokens.accent, width: 2),
+          borderSide: const BorderSide(color: AppTokens.accentDeep, width: 2),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppTokens.accent, width: 2.5),
+          borderSide: const BorderSide(color: AppTokens.accentDeep, width: 2.5),
         ),
       ),
     );

@@ -12,6 +12,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// The account is unverified until the code 123456 is sent.
 class _FakeApi extends ApiClient {
+  /// What a local development server with no email service sends back.
+  final String? devCode;
+
+  _FakeApi({this.devCode});
+
   final calls = <(String, Map<String, dynamic>?)>[];
 
   Iterable<Map<String, dynamic>?> sent(String path) => calls.where((c) => c.$1 == path).map((c) => c.$2);
@@ -22,7 +27,7 @@ class _FakeApi extends ApiClient {
     calls.add((path, body));
     switch (path) {
       case '/auth/register':
-        return {'email': body!['email']};
+        return {'email': body!['email'], if (devCode != null) 'devCode': devCode};
       case '/auth/login':
         throw ApiException(403, 'EMAIL_NOT_VERIFIED', 'Verify your email address to sign in.');
       case '/auth/verify-email':
@@ -172,5 +177,19 @@ void main() {
     expect(find.textContaining('Send a new code in'), findsOneWidget);
     expect(tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed, isNull);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a test server with no email service shows the code and fills it in', (tester) async {
+    final api = _FakeApi(devCode: '123456');
+    await _open(tester, api);
+    await _fillRegister(tester);
+    await _type(tester, 'Confirm password', 'password123');
+    await _tap(tester, 'I am 18 or older');
+    await _tap(tester, 'Create account');
+    expect(find.textContaining('Your code is 123456'), findsOneWidget);
+    await _tap(tester, 'Verify email');
+    expect(find.byType(HomeScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 9));
   });
 }

@@ -74,6 +74,6 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: FlutterMap(options: const MapOptions(initialCenter: LatLng(12.97, 77.59)), children: const [MapCredit()]),
     ));
-    expect(find.text('00A9 OpenStreetMap contributors').hitTestable(), findsOneWidget);
+    expect(find.text('\u00A9 OpenStreetMap contributors').hitTestable(), findsOneWidget);
   });
 }

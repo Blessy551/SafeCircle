@@ -56,14 +56,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final notifier = ref.read(authProvider.notifier);
       if (_isRegister) {
-        await notifier.register(
+        final devCode = await notifier.register(
           _nameCtrl.text.trim(),
           email,
           _phoneCtrl.text.trim(),
           password,
           ageConfirmed: _isAdult,
         );
-        _openVerify(email, password, codeJustSent: true);
+        _openVerify(email, password, codeJustSent: true, devCode: devCode);
       } else {
         await notifier.login(email, password);
       }
@@ -81,11 +81,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   /// This form stays underneath, still filled in, for "Wrong email? Go back".
-  void _openVerify(String email, String password, {required bool codeJustSent}) {
+  void _openVerify(String email, String password, {required bool codeJustSent, String? devCode}) {
     if (!mounted) return;
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => VerifyEmailScreen(email: email, password: password, codeJustSent: codeJustSent),
+        builder: (_) => VerifyEmailScreen(
+          email: email,
+          password: password,
+          codeJustSent: codeJustSent,
+          devCode: devCode,
+        ),
       ),
     );
   }

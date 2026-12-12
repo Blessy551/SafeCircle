@@ -130,6 +130,11 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
     });
   }
 
+  Future<void> _rename(String currentName) async {
+    final renamed = await showRenameCircleDialog(context, ref, circleId: _id, currentName: currentName);
+    if (renamed != null) _toast('Renamed to ${renamed['name']}.');
+  }
+
   Future<void> _delete(Map<String, dynamic> circle) async {
     final ok = await _withPin(
       title: 'Delete ${circle['name']}?',
@@ -195,7 +200,19 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(children: [Expanded(child: Text(name, style: t.headlineSmall)), if (owner) const Tag('Owner')]),
+              Row(
+                children: [
+                  Expanded(child: Text(name, style: t.headlineSmall)),
+                  if (owner) ...[
+                    TextButton.icon(
+                      onPressed: _busy ? null : () => _rename(name),
+                      icon: const Icon(LucideIcons.pencil, size: 18),
+                      label: const Text('Rename'),
+                    ),
+                    const Tag('Owner'),
+                  ],
+                ],
+              ),
               const SizedBox(height: 12),
               if (_error != null) ...[ErrorNotice(text: _error!), const SizedBox(height: 12)],
               Container(

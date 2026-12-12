@@ -203,7 +203,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF16263B), AppTokens.navy, Color(0xFF0F1B2B)],
+            colors: [Color(0xFF234957), AppTokens.navy, Color(0xFF0E2128)],
           ),
         ),
         child: SafeArea(
@@ -213,7 +213,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
               children: [
                 Text(
                   ringing ? 'Incoming call' : _clock,
-                  style: const TextStyle(color: Color(0xFFD6E0EC), fontSize: 16, letterSpacing: 0.5),
+                  style: const TextStyle(color: AppTokens.onNavyMuted, fontSize: 16, letterSpacing: 0.5),
                 ),
                 const SizedBox(height: 28),
                 CircleAvatar(
@@ -231,7 +231,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
                   style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: Colors.white),
                 ),
                 const SizedBox(height: 6),
-                const Text('Mobile', style: TextStyle(fontSize: 17, color: Color(0xFFD6E0EC))),
+                const Text('Mobile', style: TextStyle(fontSize: 17, color: AppTokens.onNavyMuted)),
                 const Spacer(),
                 if (!ringing)
                   Padding(
@@ -295,7 +295,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
                   child: Text(
                     _quietStatus ?? ref.read(stringsProvider).quietSos,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xFFD6E0EC), fontSize: 14),
+                    style: const TextStyle(color: AppTokens.onNavyMuted, fontSize: 14),
                   ),
                 ),
               ],

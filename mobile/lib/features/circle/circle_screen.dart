@@ -22,14 +22,17 @@ class CircleScreen extends StatelessWidget {
       length: 2,
       child: Column(
         children: [
-          const PageWidth(
+          PageWidth(
             maxWidth: 1100,
             child: TabBar(
-              labelStyle: TextStyle(fontFamily: 'Nunito', fontWeight: FontWeight.w800, fontSize: 16),
+              labelStyle: AppFonts.heading(const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               labelColor: AppTokens.navy,
               unselectedLabelColor: AppTokens.inkMuted,
-              indicatorColor: AppTokens.accent,
-              tabs: [Tab(text: 'Circles'), Tab(text: 'Contacts')],
+              // Yellow is too faint as a thin line on the pale page; navy reads clearly.
+              indicatorColor: AppTokens.navy,
+              indicatorWeight: 3,
+              dividerColor: AppTokens.line,
+              tabs: const [Tab(text: 'Circles'), Tab(text: 'Contacts')],
             ),
           ),
           const Expanded(child: TabBarView(children: [CirclesTab(), ContactsTab()])),
