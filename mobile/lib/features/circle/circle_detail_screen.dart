@@ -354,7 +354,7 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
   }
 }
 
-/// Finds an account by full name and invites it. Nothing is shared until they accept.
+/// Finds an account by name (whole words) and invites it. Nothing is shared until they accept.
 class _AddPeople extends ConsumerStatefulWidget {
   final String circleId;
   final VoidCallback onDone;
@@ -372,6 +372,7 @@ class _AddPeopleState extends ConsumerState<_AddPeople> {
   bool _searching = false;
   String? _error;
   List<Map<String, dynamic>>? _results;
+  bool _matchesYou = false;
   final Set<String> _invited = {};
   String? _invitingId;
 
@@ -388,6 +389,7 @@ class _AddPeopleState extends ConsumerState<_AddPeople> {
     if (name.length < 3) {
       setState(() {
         _results = null;
+        _matchesYou = false;
         _error = null;
       });
       return;
@@ -404,7 +406,10 @@ class _AddPeopleState extends ConsumerState<_AddPeople> {
     try {
       final res = await ref.read(apiClientProvider).request('GET', '/contacts/search?name=${Uri.encodeQueryComponent(name)}');
       if (!mounted || seq != _seq) return;
-      setState(() => _results = List<Map<String, dynamic>>.from(res['accounts'] as List));
+      setState(() {
+        _results = List<Map<String, dynamic>>.from(res['accounts'] as List);
+        _matchesYou = res['matchesYou'] == true;
+      });
     } catch (e) {
       if (mounted && seq == _seq) setState(() => _error = e.toString());
     } finally {
@@ -441,8 +446,9 @@ class _AddPeopleState extends ConsumerState<_AddPeople> {
           autofocus: true,
           onChanged: _onChanged,
           decoration: const InputDecoration(
-            labelText: 'Their full name',
-            helperText: 'Type at least 3 letters. They must have a SafeCircle account.',
+            labelText: 'Their name',
+            helperText: 'First name, last name or both. They must have verified their email.',
+            helperMaxLines: 2,
             prefixIcon: Icon(LucideIcons.search),
           ),
         ),
@@ -451,7 +457,12 @@ class _AddPeopleState extends ConsumerState<_AddPeople> {
         if (results != null && results.isEmpty && !_searching)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('No account with that name. Check the spelling, or send them the join code.', style: t.bodyMedium),
+            child: Text(
+              _matchesYou
+                  ? 'That is your own name. Search for the person you want to add.'
+                  : 'No account with that name. Use whole words, ask them to finish verifying their email, or send them the join code.',
+              style: t.bodyMedium,
+            ),
           ),
         if (results != null)
           for (final a in results)
