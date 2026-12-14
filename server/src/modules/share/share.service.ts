@@ -18,7 +18,7 @@ const PIN_LOCK_MINUTES = 15;
 const MAX_PIN_ATTEMPTS = 5;
 
 /** Links made before circles were merged name a legacy Contact. */
-async function legacyContacts(ids: unknown[]) {
+async function legacyContacts(ids: mongoose.Types.ObjectId[]) {
   if (ids.length === 0) return new Map<string, { name: string; role: string }>();
   const contacts = await ContactModel.find({ _id: { $in: ids } });
   return new Map(contacts.map((c) => [String(c._id), { name: c.name, role: c.role }]));
@@ -45,7 +45,7 @@ export async function listTripShareLinks(userId: string, tripId: string) {
     revokedAt: null,
     expiresAt: { $gt: new Date() },
   });
-  const legacy = await legacyContacts(links.filter((l) => !l.recipientName).map((l) => l.contactId));
+  const legacy = await legacyContacts(links.filter((l) => !l.recipientName).map((l) => l.contactId).filter((id) => id != null));
 
   return links.flatMap((l) => {
     // Links made before tokens were stored encrypted cannot be rebuilt; skip them.

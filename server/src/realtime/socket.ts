@@ -32,7 +32,7 @@ export async function joinTrip(
     if (payload?.token) {
       let decoded: { sub?: string; type?: string };
       try {
-        decoded = jwt.verify(payload.token, env.JWT_SECRET) as { sub?: string; type?: string };
+        decoded = jwt.verify(payload.token, env.JWT_SECRET, { algorithms: ['HS256'] }) as { sub?: string; type?: string };
       } catch (err) {
         return { ok: false, code: err instanceof jwt.TokenExpiredError ? 'TOKEN_EXPIRED' : 'UNAUTHORIZED' };
       }

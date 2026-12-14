@@ -1,3 +1,4 @@
+import { privateField } from '../../lib/locationCrypto.js';
 import mongoose, { type Document, Schema, type Types } from 'mongoose';
 
 export type TripNotificationKind = 'trip_started' | 'sos' | 'missed_checkin' | 'arrived';
@@ -52,7 +53,7 @@ const notificationSchema = new Schema<INotification>(
     // Null for notices that are not about a trip (contact_removed).
     tripId: { type: Schema.Types.ObjectId, ref: 'Trip', default: null },
     contactId: { type: Schema.Types.ObjectId, ref: 'Contact', default: null },
-    text: { type: String, required: true },
+    text: privateField<string>('text', true),
     readAt: { type: Date, default: null },
     // Kept for 30 days.
     createdAt: { type: Date, default: Date.now, expires: 30 * 24 * 60 * 60 },
@@ -70,5 +71,7 @@ notificationSchema.index(
     partialFilterExpression: { tripId: { $type: 'objectId' } },
   },
 );
+
+notificationSchema.set('toJSON', { getters: true, virtuals: false });
 
 export const NotificationModel = mongoose.model<INotification>('Notification', notificationSchema);

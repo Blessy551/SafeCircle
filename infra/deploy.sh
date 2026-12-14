@@ -23,7 +23,7 @@ CIRCLE_SRC="../web"
 
 # --- Derived ---
 DOMAIN="${DUCKDNS_SUB}.duckdns.org"
-SSH_CMD="ssh -i ${SSH_KEY} -o StrictHostKeyChecking=no ${SSH_USER}@${SERVER_IP}"
+SSH_CMD="ssh -i ${SSH_KEY} -o StrictHostKeyChecking=yes -o BatchMode=yes ${SSH_USER}@${SERVER_IP}"
 
 # --- Validate ---
 for var in SERVER_IP DUCKDNS_SUB DUCKDNS_TOKEN; do
@@ -67,6 +67,7 @@ cp -r "${CIRCLE_SRC}/dist" "${BUNDLE_DIR}/circle"
 
 # Docker + Caddy config
 cp docker-compose.prod.yml "${BUNDLE_DIR}/docker-compose.yml"
+cp secure-start.sh "${BUNDLE_DIR}/secure-start.sh"
 cp Caddyfile "${BUNDLE_DIR}/Caddyfile"
 cp server/Dockerfile "${BUNDLE_DIR}/server/Dockerfile"
 
@@ -74,7 +75,7 @@ echo "=== Step 5: Upload to server ==="
 ${SSH_CMD} "mkdir -p ${REMOTE_DIR}"
 
 # Tar, upload, extract
-(cd "${BUNDLE_DIR}" && tar czf - .) | \
+(cd "${BUNDLE_DIR}" && tar --exclude='server/.env*' czf - .) | \
   ${SSH_CMD} "cd ${REMOTE_DIR} && tar xzf -"
 
 echo "=== Step 6: Generate .env (first deploy only) ==="
@@ -82,7 +83,6 @@ ${SSH_CMD} "cd ${REMOTE_DIR} && if [ ! -f .env ]; then
   cat > .env << ENVEOF
 NODE_ENV=production
 PORT=4000
-MONGO_URI=mongodb://mongo:27017/safecircle
 
 JWT_SECRET=\$(openssl rand -hex 32)
 JWT_REFRESH_SECRET=\$(openssl rand -hex 32)
@@ -125,7 +125,7 @@ chmod 600 .env"
 echo "=== Step 7: Start services ==="
 ${SSH_CMD} "cd ${REMOTE_DIR} && \
   export DOMAIN=${DOMAIN} && \
-  docker compose up -d --build"
+  bash secure-start.sh"
 
 echo ""
 echo "=== Done! ==="

@@ -16,7 +16,7 @@ export function requireAuth(req: AuthRequest, _res: Response, next: NextFunction
 
   const token = header.slice('Bearer '.length).trim();
   try {
-    const payload = jwt.verify(token, env.JWT_SECRET) as { sub?: string; type?: string };
+    const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as { sub?: string; type?: string };
     if (!payload.sub || payload.type !== 'access') {
       next(new AppError(401, 'INVALID_TOKEN', 'Your session is invalid. Please sign in again.'));
       return;

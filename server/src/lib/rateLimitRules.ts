@@ -18,7 +18,7 @@ export function limiterKey(req: Pick<Request, 'headers' | 'ip'>): string {
   const header = req.headers.authorization;
   if (typeof header === 'string' && header.startsWith('Bearer ')) {
     try {
-      const decoded = jwt.verify(header.slice(7), env.JWT_SECRET) as { sub?: string; type?: string };
+      const decoded = jwt.verify(header.slice(7), env.JWT_SECRET, { algorithms: ['HS256'] }) as { sub?: string; type?: string };
       if (decoded.sub && decoded.type === 'access') return `user:${decoded.sub}`;
     } catch {
       // Expired or forged token: fall through to the IP key.

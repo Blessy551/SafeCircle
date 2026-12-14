@@ -1,3 +1,4 @@
+import { privateField } from '../../lib/locationCrypto.js';
 import mongoose, { type Document, Schema, type Types } from 'mongoose';
 
 export type TripStatus =
@@ -80,7 +81,7 @@ export function isShownOpen(trip: Pick<ITrip, 'status' | 'duress'>): boolean {
 /** Query for trips the traveller sees as still running. */
 export const SHOWN_OPEN = {
   status: { $in: OPEN_STATUSES },
-  'duress.shownStatus': { $nin: ['hidden', 'arrived', 'cancelled'] },
+  'duress.shownStatus': { $nin: ['hidden', 'arrived', 'cancelled'] satisfies ShownStatus[] },
 };
 
 const tripSchema = new Schema<ITrip>(
@@ -88,19 +89,8 @@ const tripSchema = new Schema<ITrip>(
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     circleIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Circle' }], default: [], index: true },
     buddyUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
-    origin: {
-      type: {
-        lat: { type: Number, required: true },
-        lng: { type: Number, required: true },
-      },
-      default: null,
-      _id: false,
-    },
-    destination: {
-      lat: { type: Number, required: true },
-      lng: { type: Number, required: true },
-      label: { type: String, required: true, trim: true },
-    },
+    origin: { ...privateField<ITrip['origin']>('origin'), default: null },
+    destination: privateField<ITrip['destination']>('destination', true),
     expectedArrival: { type: Date, required: true },
     note: { type: String, trim: true, maxlength: 280, default: null },
     travelMode: { type: String, enum: [...TRAVEL_MODES, null], default: null },
@@ -133,6 +123,7 @@ const tripSchema = new Schema<ITrip>(
     // Trips are only sent as JSON to their owner, so duress is masked here, where no route can
     // forget it. Followers get their own summaries, built from the real fields.
     toJSON: {
+      getters: true, virtuals: false,
       transform: (_doc, ret: Record<string, unknown>) => {
         const duress = ret.duress as TripDuress | null | undefined;
         delete ret.duress;
