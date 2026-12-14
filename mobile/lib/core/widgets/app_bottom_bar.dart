@@ -20,8 +20,9 @@ BarTab? barTabFor(String path) {
   return null;
 }
 
-/// The deep teal bar on every phone screen: Home, Trip, Circles, Places, then a crimson
-/// SOS button, or Call 112 where SOS cannot be sent (signed out, or an SOS already running).
+/// The Space Cadet bar on every phone screen: Home and Trip on the left, a centered
+/// Caput Mortuum SOS circle (or white Call 112 when SOS cannot be sent), then
+/// Circles and Places on the right.
 class AppBottomBar extends StatelessWidget {
   final String path;
   final bool signedIn;
@@ -59,45 +60,60 @@ class AppBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = barTabFor(path);
-    final items = [
+    final leftItems = [
       (BarTab.home, 'Home', LucideIcons.house),
-      (BarTab.trip, 'Trip', LucideIcons.arrowRightLeft),
+      (BarTab.trip, 'Trip', LucideIcons.navigation),
+    ];
+    final rightItems = [
       (BarTab.circles, 'Circles', LucideIcons.usersRound),
       (BarTab.places, 'Places', LucideIcons.mapPin),
     ];
+
+    Widget navItem((BarTab, String, IconData) item) {
+      final (tab, label, icon) = item;
+      return Expanded(
+        child: _Item(
+          label: label,
+          icon: icon,
+          selected: current == tab,
+          onTap: () => _go(context, tab),
+        ),
+      );
+    }
+
     return Material(
       color: AppTokens.navy,
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 64,
+          height: 66,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             child: Row(
               children: [
-                for (final (tab, label, icon) in items)
-                  Expanded(
-                    child: _Item(
-                      label: label,
-                      icon: icon,
-                      selected: current == tab,
-                      onTap: () => _go(context, tab),
-                    ),
-                  ),
-                const SizedBox(width: 6),
-                _showsSos
-                    ? _Pill(
-                        label: 'SOS',
-                        semantics: 'Send SOS alert to your circle',
-                        icon: LucideIcons.triangleAlert,
-                        onTap: () => router.push('/sos-countdown'),
-                      )
-                    : _Pill(
-                        label: 'Call 112',
-                        semantics: 'Call 112, the emergency number',
-                        icon: LucideIcons.phone,
-                        onTap: () => launchUrl(Uri.parse('tel:112')),
-                      ),
+                for (final item in leftItems) navItem(item),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: _showsSos
+                      ? _CenterCircle(
+                          label: 'SOS',
+                          semantics: 'Send SOS alert to your circle',
+                          fill: AppTokens.sosRed,
+                          foreground: Colors.white,
+                          border: Colors.white,
+                          onTap: () => router.push('/sos-countdown'),
+                        )
+                      : _CenterCircle(
+                          label: 'Call\n112',
+                          semantics: 'Call 112, the emergency number',
+                          fill: Colors.white,
+                          foreground: AppTokens.sosRed,
+                          border: AppTokens.sosRed,
+                          compactText: true,
+                          onTap: () => launchUrl(Uri.parse('tel:112')),
+                        ),
+                ),
+                for (final item in rightItems) navItem(item),
               ],
             ),
           ),
@@ -117,7 +133,7 @@ class _Item extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected ? AppTokens.navy : AppTokens.onNavyFaint;
+    final fg = selected ? Colors.white : AppTokens.onNavyFaint;
     return Semantics(
       button: true,
       selected: selected,
@@ -126,21 +142,25 @@ class _Item extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Material(
-          color: selected ? AppTokens.mintDeep : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          color: selected ? AppTokens.navyLight : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
           child: InkWell(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             onTap: onTap,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 18, color: fg),
-                const SizedBox(height: 2),
+                Icon(icon, size: 19, color: selected ? AppTokens.accent : fg),
+                const SizedBox(height: 3),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: fg,
+                  ),
                 ),
               ],
             ),
@@ -151,13 +171,24 @@ class _Item extends StatelessWidget {
   }
 }
 
-class _Pill extends StatelessWidget {
+class _CenterCircle extends StatelessWidget {
   final String label;
   final String semantics;
-  final IconData icon;
+  final Color fill;
+  final Color foreground;
+  final Color border;
+  final bool compactText;
   final VoidCallback onTap;
 
-  const _Pill({required this.label, required this.semantics, required this.icon, required this.onTap});
+  const _CenterCircle({
+    required this.label,
+    required this.semantics,
+    required this.fill,
+    required this.foreground,
+    required this.border,
+    this.compactText = false,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -165,21 +196,38 @@ class _Pill extends StatelessWidget {
       button: true,
       label: semantics,
       excludeSemantics: true,
-      child: Material(
-        color: AppTokens.sosRed,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 16, color: Colors.white),
-                const SizedBox(width: 6),
-                Text(label, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
-              ],
+      child: Transform.translate(
+        offset: const Offset(0, -8),
+        child: Container(
+          width: 60,
+          height: 60,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: fill,
+            border: Border.all(color: border, width: 2.5),
+            boxShadow: const [
+              BoxShadow(color: AppTokens.shadow, offset: Offset(0, 4), blurRadius: 10),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: Center(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: compactText ? 11 : 15,
+                    height: compactText ? 1.05 : 1.0,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: compactText ? 0 : 0.6,
+                  ),
+                ),
+              ),
             ),
           ),
         ),

@@ -13,7 +13,7 @@ import 'landing_motion.dart';
 /// Landing palette, the same as the app: deep teal with mint tints on the pale page.
 class _C {
   static const teal = AppTokens.navy;
-  static const tealDeep = Color(0xFF0E2128);
+  static const tealDeep = Color(0xFF1A2538);
   static const tealSoft = AppTokens.mint;
   static const tealLine = AppTokens.mintDeep;
   static const page = AppTokens.background;
@@ -34,7 +34,7 @@ TextStyle _inter(double size,
 }
 
 const _cardShadow = [BoxShadow(color: _C.shadow, offset: Offset(0, 6), blurRadius: 24)];
-const _cardShadowRaised = [BoxShadow(color: Color(0x24193540), offset: Offset(0, 14), blurRadius: 32)];
+const _cardShadowRaised = [BoxShadow(color: Color(0x2425344F), offset: Offset(0, 14), blurRadius: 32)];
 const _hoverDuration = Duration(milliseconds: 200);
 
 Duration _stagger(int i) => Duration(milliseconds: 100 * i);

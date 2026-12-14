@@ -1,69 +1,71 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// The Safe Circle palette from the Figma design: deep teal leads, with forest green,
-/// royal blue and amber title cards on a pale cool page. Crimson is for SOS and
-/// Call 112 only. Old token names stay so every screen keeps working.
+/// The Safe Circle palette: calm when nothing is wrong, loud when it is.
+/// Four quiet colours carry the whole app (Space Cadet, Slate Gray, Tan, Coffee) on a
+/// warm cream page; Caput Mortuum is held back for SOS alone. Old token names stay so
+/// every screen keeps working.
 class AppTokens {
-  static const Color background = Color(0xFFF3F7F8);
+  static const Color background = Color(0xFFF6F1EA);
   static const Color surface = Colors.white;
 
-  /// Deep teal: primary buttons, the bottom bar, most title cards.
-  static const Color navy = Color(0xFF0A2D38);
-  static const Color navyLight = Color(0xFF0C4854);
+  /// Space Cadet: primary dark surface, navigation bar, primary buttons, key hero cards.
+  static const Color navy = Color(0xFF25344F);
+  static const Color navyLight = Color(0xFF334668);
 
-  /// Amber: Get started, Start trip, the Settings card.
-  static const Color accent = Color(0xFFFCC46C);
-  static const Color accentLight = Color(0xFFFCD89C);
-  static const Color accentSoft = Color(0xFFFEF0D6);
+  /// Tan: warm primary CTAs ("Start a trip", "See on map"), active highlights, progress.
+  static const Color accent = Color(0xFFD5B893);
+  static const Color accentLight = Color(0xFFE3CCB0);
+  static const Color accentSoft = Color(0xFFF3E8D8);
 
-  /// Darker amber for outlines and field errors, readable on white (3.6:1).
-  static const Color accentDeep = Color(0xFFA8741A);
+  /// Darker warm bronze for outlines and field errors, readable on white and cream.
+  static const Color accentDeep = Color(0xFF8C683D);
 
-  /// Royal blue: account, places, check-in and fake call tiles.
-  static const Color sky = Color(0xFF164C82);
-  static const Color skyDeep = Color(0xFF164C82);
-  static const Color skyLight = Color(0xFF23518D);
-  static const Color skySoft = Color(0xFFE3ECF6);
+  /// Slate Gray: secondary text, quiet tiles, route/map accents, secondary hero cards.
+  static const Color sky = Color(0xFF617891);
+  static const Color skyDeep = Color(0xFF4B6078);
+  static const Color skyLight = Color(0xFF7B90A6);
+  static const Color skySoft = Color(0xFFEAEFF4);
 
-  /// Forest green: live trip, safe PIN, Following.
-  static const Color lilac = Color(0xFF085440);
-  static const Color forestLight = Color(0xFF0A6050);
-  static const Color lilacSoft = Color(0xFFDDEEE7);
-  static const Color yellowSoft = Color(0xFFFEF0D6);
+  /// Coffee: warm earth tone for people, avatars, and secondary accents.
+  static const Color coffee = Color(0xFF6F4D38);
+  static const Color lilac = Color(0xFF6F4D38);
+  static const Color forestLight = Color(0xFF845E47);
+  static const Color lilacSoft = Color(0xFFEFE6DF);
+  static const Color yellowSoft = Color(0xFFF3E8D8);
 
-  /// Aqua for the landing hero.
-  static const Color aqua = Color(0xFFACE4E8);
-  static const Color aquaLight = Color(0xFFA8ECE2);
+  /// Warm sand/cream for the landing hero.
+  static const Color aqua = Color(0xFFEBE2D5);
+  static const Color aquaLight = Color(0xFFF3ECE2);
 
-  /// Labels on the bottom bar.
-  static const Color onNavyFaint = Color(0xFFB9CDD0);
+  /// Labels on the Space Cadet bottom bar.
+  static const Color onNavyFaint = Color(0xFFB8C4D4);
 
-  /// Mint: soft note cards and the selected tab.
-  static const Color mint = Color(0xFFE0ECEA);
-  static const Color mintDeep = Color(0xFFBAECE2);
-  static const Color mist = Color(0xFFCBD5D8);
-  static const Color mistSoft = Color(0xFFE6ECEE);
+  /// Warm sand tints for soft note cards and active indicators.
+  static const Color mint = Color(0xFFEBE4D8);
+  static const Color mintDeep = Color(0xFFD5B893);
+  static const Color mist = Color(0xFFD6CEC2);
+  static const Color mistSoft = Color(0xFFEDE7DD);
 
   /// Secondary text on dark cards.
-  static const Color onNavyMuted = Color(0xFFC4D6D9);
-  static const Color ink = Color(0xFF0A2D38);
-  static const Color inkMuted = Color(0xFF55676D);
-  static const Color line = Color(0xFFD8E1E3);
-  static const Color shadow = Color(0x140A2D38);
+  static const Color onNavyMuted = Color(0xFFD0D9E4);
+  static const Color ink = Color(0xFF1F2A3D);
+  static const Color inkMuted = Color(0xFF5A6778);
+  static const Color line = Color(0xFFE2DAD0);
+  static const Color shadow = Color(0x1425344F);
 
-  /// Crimson SOS fill with white text (7.6:1). [sosCoral] is a lighter crimson for halos.
-  static const Color sosRed = Color(0xFFA01C36);
-  static const Color sosDeep = Color(0xFF841828);
-  static const Color sosCoral = Color(0xFFC8455A);
-  static const Color sosSoft = Color(0xFFFCF0F0);
+  /// Caput Mortuum: held back for SOS alone so dark red on screen always means help.
+  static const Color sosRed = Color(0xFF632024);
+  static const Color sosDeep = Color(0xFF4B1619);
+  static const Color sosCoral = Color(0xFF8C353A);
+  static const Color sosSoft = Color(0xFFF5E9E9);
 
-  /// Confirmations: "I'm safe" and "I've arrived".
-  static const Color safeGreen = Color(0xFF085440);
-  static const Color safeGreenSoft = Color(0xFFDDEEE7);
+  /// Confirmations: "I have arrived" and "I am safe" use Space Cadet.
+  static const Color safeGreen = Color(0xFF25344F);
+  static const Color safeGreenSoft = Color(0xFFEAEFF4);
 
-  static const double cardRadius = 16.0;
-  static const double fieldRadius = 10.0;
+  static const double cardRadius = 18.0;
+  static const double fieldRadius = 12.0;
   static const double outlineWidth = 1.5;
 }
 
@@ -89,10 +91,10 @@ class AppTheme {
 
   static (Color, Color) heroColours(HeroTone tone) => switch (tone) {
         HeroTone.teal => (AppTokens.navy, AppTokens.navyLight),
-        HeroTone.green => (const Color(0xFF084834), AppTokens.forestLight),
-        HeroTone.blue => (const Color(0xFF183870), AppTokens.skyLight),
+        HeroTone.green => (AppTokens.skyDeep, AppTokens.sky),
+        HeroTone.blue => (AppTokens.navy, AppTokens.skyDeep),
         HeroTone.amber => (AppTokens.accent, AppTokens.accentLight),
-        HeroTone.crimson => (AppTokens.sosDeep, const Color(0xFF9C2034)),
+        HeroTone.crimson => (AppTokens.sosRed, AppTokens.sosDeep),
         HeroTone.aqua => (AppTokens.aqua, AppTokens.aquaLight),
       };
 

@@ -326,7 +326,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: const Color(0xFFE6ECEF), borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: AppTokens.mistSoft, borderRadius: BorderRadius.circular(16)),
                     child: Row(
                       children: [
                         Expanded(
