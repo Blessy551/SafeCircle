@@ -13,6 +13,7 @@ import '../../core/lifecycle/app_on_screen.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/map_credit.dart';
 
 /// Live view of a circle member's trip, refreshed every few seconds.
@@ -142,7 +143,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                     : const CircularProgressIndicator(color: AppTokens.navy),
               )
             : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
                   if (trip != null && (trip['status'] == 'sos' || trip['status'] == 'alert'))
                     Container(
@@ -166,13 +167,15 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                     ),
                   Container(
                     padding: const EdgeInsets.all(18),
-                    decoration: AppTheme.heroDecoration(),
+                    decoration: AppTheme.heroDecoration(HeroTone.green),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Eyebrow(name, color: Colors.white),
+                        const SizedBox(height: 6),
                         Text(
                           personStatusText({'trip': trip}),
-                          style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
+                          style: AppFonts.display(const TextStyle(color: Colors.white, fontSize: 24, height: 1.15, fontWeight: FontWeight.w600)),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -186,6 +189,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                         if (silent) ...[
                           const SizedBox(height: 14),
                           ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(backgroundColor: AppTokens.sosRed),
                             onPressed: () => _call('112', '112'),
                             icon: const Icon(LucideIcons.phone),
                             label: const Text('Call 112'),
@@ -193,6 +197,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                         ] else if (phone != null) ...[
                           const SizedBox(height: 14),
                           ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppTokens.navy),
                             onPressed: () => _call(name, phone),
                             icon: const Icon(LucideIcons.phone),
                             label: Text('Call $name'),

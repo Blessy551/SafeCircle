@@ -18,7 +18,7 @@ import '../providers/app_providers.dart';
 import '../providers/family_providers.dart';
 import '../theme/app_theme.dart';
 import '../layout/breakpoints.dart';
-import 'app_shell.dart' show shellPaths;
+import 'app_bottom_bar.dart';
 import 'sos_button.dart';
 
 /// App-wide trip helpers: screen wake lock during a trip, web shake detection,
@@ -52,7 +52,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   /// The "on the way" toast shows everywhere except where it would give the user away.
   static const _noToastPaths = {'/sos-countdown', '/fake-call'};
 
-  String get _path => widget.router.routerDelegate.currentConfiguration.uri.path;
+  /// The page on screen. A pushed page (SOS, fake call) does not change the URL, so this
+  /// reads the top match rather than the URL.
+  String get _path {
+    final config = widget.router.routerDelegate.currentConfiguration;
+    return config.lastOrNull?.matchedLocation ?? config.uri.path;
+  }
 
   /// The router can notify in the middle of a build; rebuild after the frame.
   void _onRouteChanged() {
@@ -330,10 +335,11 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     final tripActive = ref.watch(activeTripProvider) != null;
     final path = _path;
     final overlayAllowed = !_noOverlayPaths.contains(path);
-    // On phones the shell's bottom bar has its own SOS button, so the floating
-    // one is only needed on screens outside the shell.
-    final navHasSos = context.isMobile && shellPaths.contains(path);
-    final showSos = tripActive && overlayAllowed && !navHasSos;
+    // On phones every screen has the bottom bar, with SOS or Call 112 in it, so the
+    // floating SOS button is only for tablets and desktops during a trip.
+    final phone = context.isMobile;
+    final signedIn = ref.watch(authProvider).authenticated;
+    final showSos = tripActive && overlayAllowed && !phone;
     final showCheckin = checkinDue && overlayAllowed;
     // Banners and toasts wait while they would give the user away; they show once that screen closes.
     final disguised = _noToastPaths.contains(path);
@@ -342,8 +348,8 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
 
     final page = _withNotice(widget.child, notice);
 
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return Stack(
+    final bottomInset = phone ? 0.0 : MediaQuery.paddingOf(context).bottom;
+    final stack = Stack(
       children: [
         Positioned.fill(child: page),
         if (showSos)
@@ -369,6 +375,14 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
               onClose: () => setState(() => _ackToast = null),
             ),
           ),
+      ],
+    );
+    if (!phone) return stack;
+    // The bar sits under the page and any check-in, so SOS stays one tap away.
+    return Column(
+      children: [
+        Expanded(child: MediaQuery.removePadding(context: context, removeBottom: true, child: stack)),
+        AppBottomBar(path: path, signedIn: signedIn, tripActive: tripActive, router: widget.router),
       ],
     );
   }

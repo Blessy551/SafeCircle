@@ -29,16 +29,15 @@ class CircleScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Container(
                 padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(color: const Color(0xFFE6ECEF), borderRadius: BorderRadius.circular(16)),
+                decoration: BoxDecoration(color: AppTokens.mistSoft, borderRadius: BorderRadius.circular(12)),
                 child: TabBar(
-                  labelStyle: AppFonts.heading(const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                  labelColor: AppTokens.navy,
+                  labelStyle: AppFonts.heading(const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                  labelColor: Colors.white,
                   unselectedLabelColor: AppTokens.inkMuted,
                   indicatorSize: TabBarIndicatorSize.tab,
                   indicator: BoxDecoration(
-                    color: AppTokens.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: const [BoxShadow(color: AppTokens.shadow, blurRadius: 8, offset: Offset(0, 2))],
+                    color: AppTokens.navy,
+                    borderRadius: BorderRadius.circular(9),
                   ),
                   dividerColor: Colors.transparent,
                   tabs: const [Tab(text: 'Circles'), Tab(text: 'Contacts')],
@@ -56,7 +55,7 @@ class CircleScreen extends StatelessWidget {
 Widget _page(BuildContext context, List<Widget> children) {
   return ListView(
     // Bottom room for the floating bar and SOS button.
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
     children: [
       PageWidth(
         maxWidth: 1100,
@@ -112,7 +111,7 @@ class CirclesTab extends ConsumerWidget {
       child: _page(context, [
         const IntroCard(
           eyebrow: 'Circles and following',
-          title: 'Your safety network',
+          title: 'Your circles',
           body: 'Follow live trips, manage your circles, and reach your trusted contacts.',
         ),
         const SizedBox(height: 16),
@@ -245,7 +244,7 @@ class _CircleCard extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text(name, style: t.titleLarge)),
+                  Expanded(child: Text(name, style: AppFonts.display(const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: AppTokens.ink)))),
                   if (circle['isOwner'] == true) const Tag('Owner'),
                   const SizedBox(width: 4),
                   const Icon(LucideIcons.chevronRight, color: AppTokens.inkMuted),
@@ -350,10 +349,13 @@ class _ContactRow extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       color: AppTokens.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppTokens.line),
+      ),
       elevation: 0,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         onTap: () => context.push('/family/person/${contact['userId']}'),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -365,7 +367,7 @@ class _ContactRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: t.titleMedium?.copyWith(fontSize: 17)),
+                    Text(name, style: t.titleMedium),
                     const SizedBox(height: 6),
                     Wrap(spacing: 6, runSpacing: 6, children: [for (final c in circles) Tag(c['name'] as String)]),
                   ],
@@ -405,26 +407,24 @@ class _FollowingCard extends ConsumerWidget {
             : '$name and ${onTrip.length - 1} more on trips';
     final body = first == null ? 'Trips your circles share with you show up here.' : personStatusText(first);
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: AppTheme.heroDecoration(),
+      padding: const EdgeInsets.all(18),
+      decoration: AppTheme.heroDecoration(HeroTone.green),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Eyebrow('Following', color: AppTokens.onNavyMuted),
           const SizedBox(height: 6),
           Text(title,
-              style: AppFonts.heading(const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white))),
+              style: AppFonts.display(const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white))),
           const SizedBox(height: 4),
           Text(body, style: const TextStyle(fontSize: 14, color: AppTokens.onNavyMuted)),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () => context.go('/following'),
             style: FilledButton.styleFrom(
-              backgroundColor: AppTokens.sky,
+              backgroundColor: Colors.white,
               foregroundColor: AppTokens.navy,
-              minimumSize: const Size.fromHeight(50),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              minimumSize: const Size.fromHeight(46),
             ),
             child: const Text('Open following'),
           ),

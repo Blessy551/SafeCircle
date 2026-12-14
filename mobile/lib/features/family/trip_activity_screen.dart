@@ -10,6 +10,7 @@ import '../../core/config/app_config.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/map_credit.dart';
 
 /// The "Following" tab: everyone who shares their trips with you. Who is out right now (on one
@@ -87,20 +88,20 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           PageWidth(
             maxWidth: 720,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('On a trip now', style: t.titleLarge),
-                const SizedBox(height: 4),
-                Text(
-                  live.isEmpty
+                HeroCard(
+                  tone: HeroTone.green,
+                  eyebrow: 'Following',
+                  title: 'On a trip now',
+                  body: live.isEmpty
                       ? 'Nobody you follow is on a trip right now.'
                       : '${live.length} ${live.length == 1 ? 'person is' : 'people are'} on a trip. Tap a card to follow along or help.',
-                  style: t.bodyMedium,
                 ),
                 if (activity.hasError)
                   Container(
@@ -120,7 +121,7 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
                 ],
                 if (earlier.isNotEmpty) ...[
                   const SizedBox(height: 24),
-                  Text('Last 48 hours', style: t.titleLarge),
+                  const SectionLabel('Last 48 hours'),
                   for (final item in earlier) ...[const SizedBox(height: 12), _TripCard(item: item)],
                 ],
               ],

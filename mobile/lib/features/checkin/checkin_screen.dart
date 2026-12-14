@@ -19,7 +19,7 @@ class CheckinScreen extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               child: CheckinPanel(
                 onSafe: () => markTripArrived(context, ref),
                 onAnswered: (answer) {

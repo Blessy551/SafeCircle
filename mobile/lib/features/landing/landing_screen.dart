@@ -7,9 +7,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import 'landing_motion.dart';
 
-/// Landing palette, the same as the app: deep navy with sky tints on the pale mist page.
+/// Landing palette, the same as the app: deep teal with mint tints on the pale page.
 class _C {
   static const teal = AppTokens.navy;
   static const tealDeep = Color(0xFF0E2128);
@@ -21,6 +22,10 @@ class _C {
   static const muted = AppTokens.inkMuted;
   static const line = AppTokens.line;
   static const shadow = AppTokens.shadow;
+}
+
+TextStyle _serif(double size, {Color color = _C.ink, double height = 1.1}) {
+  return GoogleFonts.fraunces(fontSize: size, fontWeight: FontWeight.w600, color: color, height: height);
 }
 
 TextStyle _inter(double size,
@@ -239,18 +244,13 @@ class _BrandMark extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: const BoxDecoration(color: _C.teal, shape: BoxShape.circle),
-          child: const Icon(LucideIcons.shieldCheck, color: Colors.white, size: 18),
-        ),
+        const BrandMark(size: 34),
         const SizedBox(width: 10),
         Flexible(
-          child: Text('SafeCircle',
+          child: Text('Safe Circle',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: _inter(18, weight: FontWeight.w700, color: color, spacing: -0.2)),
+              style: _serif(20, color: color)),
         ),
       ],
     );
@@ -282,7 +282,8 @@ class _PrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
   final bool large;
-  const _PrimaryButton({required this.label, required this.onPressed, this.large = false});
+  final bool amber;
+  const _PrimaryButton({required this.label, required this.onPressed, this.large = false, this.amber = false});
 
   @override
   Widget build(BuildContext context) {
@@ -295,7 +296,7 @@ class _PrimaryButton extends StatelessWidget {
           duration: _hoverDuration,
           curve: Curves.easeOut,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(99),
+            borderRadius: BorderRadius.circular(AppTokens.fieldRadius),
             boxShadow: [
               BoxShadow(
                 color: _C.teal.withValues(alpha: hovered ? 0.34 : 0.18),
@@ -317,12 +318,12 @@ class _PrimaryButton extends StatelessWidget {
       icon: const Icon(LucideIcons.arrowRight, size: 20),
       label: Text(label),
       style: ElevatedButton.styleFrom(
-        backgroundColor: _C.teal,
-        foregroundColor: Colors.white,
-        minimumSize: Size(48, large ? 58 : 50),
+        backgroundColor: amber ? AppTokens.accent : _C.teal,
+        foregroundColor: amber ? _C.ink : Colors.white,
+        minimumSize: Size(48, large ? 54 : 50),
         padding: EdgeInsets.symmetric(horizontal: large ? 30 : 22),
         textStyle: _inter(large ? 17 : 16, weight: FontWeight.w600),
-        shape: const StadiumBorder(),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTokens.fieldRadius)),
         elevation: 0,
       ).copyWith(
         overlayColor: WidgetStatePropertyAll(Colors.white.withValues(alpha: 0.12)),
@@ -347,7 +348,7 @@ class _Hero extends StatelessWidget {
         Reveal(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(color: _C.tealSoft, borderRadius: BorderRadius.circular(99)),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(99)),
             child: Text('Safety companion for students',
                 style: _inter(13, weight: FontWeight.w600, color: _C.tealDeep, height: 1.2)),
           ),
@@ -359,11 +360,9 @@ class _Hero extends StatelessWidget {
           duration: const Duration(milliseconds: 500),
           child: Text(
             'Get there together.',
-            style: _inter(
-              switch (screen) { ScreenSize.mobile => 24, ScreenSize.tablet => 44, ScreenSize.desktop => 64 },
-              weight: FontWeight.w800,
-              height: compact ? 1.2 : 1.05,
-              spacing: compact ? -0.4 : -2,
+            style: _serif(
+              switch (screen) { ScreenSize.mobile => 36, ScreenSize.tablet => 52, ScreenSize.desktop => 68 },
+              height: 1.05,
             ),
           ),
         ),
@@ -375,7 +374,7 @@ class _Hero extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 480),
             child: Text(
               'Start a trip, keep your people in the loop, and have help close by when you need it.',
-              style: _inter(compact ? 16 : 19, color: _C.muted, height: 1.55),
+              style: _inter(compact ? 15 : 19, color: _C.ink.withValues(alpha: 0.75), height: 1.5),
             ),
           ),
         ),
@@ -388,12 +387,24 @@ class _Hero extends StatelessWidget {
             runSpacing: 12,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _PrimaryButton(label: 'Start a trip', onPressed: onStart, large: true),
+              _PrimaryButton(label: 'Get started', onPressed: onStart, large: true, amber: true),
               _NavLink(label: 'See how it works', onTap: onHow, color: _C.teal),
             ],
           ),
         ),
       ],
+    );
+
+    final heroCopy = Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(compact ? 20 : 36),
+      decoration: AppTheme.heroDecoration(HeroTone.aqua),
+      child: Stack(
+        children: [
+          const Positioned(top: 0, right: 0, child: KolamMotif(size: 48, color: AppTokens.navy)),
+          copy,
+        ],
+      ),
     );
 
     const art = Reveal(
@@ -408,7 +419,7 @@ class _Hero extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          copy,
+          heroCopy,
           SizedBox(height: compact ? 32 : 40),
           Center(child: SizedBox(width: compact ? 300 : 420, child: art)),
         ],
@@ -416,7 +427,7 @@ class _Hero extends StatelessWidget {
     }
     return Row(
       children: [
-        Expanded(flex: 11, child: copy),
+        Expanded(flex: 11, child: heroCopy),
         const SizedBox(width: 48),
         const Expanded(flex: 9, child: art),
       ],
@@ -585,7 +596,7 @@ class _SectionHeading extends StatelessWidget {
           const SizedBox(height: 12),
           Text(title,
               textAlign: TextAlign.center,
-              style: _inter(compact ? 18 : 40, weight: FontWeight.w800, height: compact ? 1.3 : 1.15, spacing: compact ? 0 : -1)),
+              style: _serif(compact ? 28 : 44, height: 1.1)),
           const SizedBox(height: 14),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560),
@@ -752,7 +763,7 @@ class _FeatureCard extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: _C.card,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppTokens.cardRadius),
         border: Border.all(color: hovered ? _C.tealLine : _C.line),
         boxShadow: hovered ? _cardShadowRaised : _cardShadow,
       ),

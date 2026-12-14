@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 
 /// A copy of PRIVACY.md at the repo root; test/privacy_asset_test.dart keeps them the same.
 const privacyAsset = 'assets/legal/PRIVACY.md';
@@ -36,7 +37,7 @@ class PrivacyScreen extends ConsumerWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   children: [for (final block in policyBlocks(snap.data!)) _block(block)],
                 ),
               ),
@@ -52,13 +53,13 @@ class PrivacyScreen extends ConsumerWidget {
     return switch (b.kind) {
       PolicyKind.title => Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Text(b.text, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: ink)),
+          child: HeroCard(eyebrow: 'Safe Circle', title: b.text),
         ),
       PolicyKind.heading => Padding(
           padding: const EdgeInsets.only(top: 20, bottom: 8),
           child: Semantics(
             header: true,
-            child: Text(b.text, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink)),
+            child: Text(b.text, style: AppFonts.display(const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: ink))),
           ),
         ),
       PolicyKind.subheading => Padding(

@@ -11,6 +11,7 @@ import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../services/location/location_service.dart';
@@ -271,14 +272,14 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
             children: [
               Expanded(child: map),
               const SizedBox(width: 16),
-              SizedBox(width: 420, child: ListView(padding: const EdgeInsets.only(bottom: 120), children: details)),
+              SizedBox(width: 420, child: ListView(padding: const EdgeInsets.only(bottom: 24), children: details)),
             ],
           ),
         );
       case ScreenSize.tablet:
         // Map across the top, details in two columns underneath.
         return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             SizedBox(height: viewHeight * 0.5, child: map),
             const SizedBox(height: 16),
@@ -293,15 +294,25 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
           ],
         );
       case ScreenSize.mobile:
-        // Edge-to-edge map over at least half the screen, details below.
+        // Green title card, then the map in a rounded frame, details below.
+        final eta = DateTime.tryParse((trip['expectedArrival'] as String?) ?? '')?.toLocal();
         return ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            SizedBox(height: viewHeight * 0.55, child: map.copyWith(framed: false)),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: details),
+            HeroCard(
+              tone: HeroTone.green,
+              eyebrow: 'Your trip is live',
+              title: dest['label'] as String? ?? 'Your trip',
+              titleSize: 26,
+              body: [
+                if (eta != null) 'Arrive by ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(eta))}',
+                if (sharedWith != null) sharedWith,
+              ].join(' · '),
             ),
+            const SizedBox(height: 12),
+            SizedBox(height: viewHeight * 0.42, child: map),
+            const SizedBox(height: 12),
+            ...details,
           ],
         );
     }
@@ -320,7 +331,6 @@ class _TripMap extends StatelessWidget {
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onRecenter;
-  final bool framed;
 
   const _TripMap({
     required this.controller,
@@ -334,36 +344,18 @@ class _TripMap extends StatelessWidget {
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onRecenter,
-    this.framed = true,
   });
-
-  _TripMap copyWith({required bool framed}) => _TripMap(
-        controller: controller,
-        destination: destination,
-        destinationLabel: destinationLabel,
-        me: me,
-        path: path,
-        onReady: onReady,
-        following: following,
-        onUserMoved: onUserMoved,
-        onZoomIn: onZoomIn,
-        onZoomOut: onZoomOut,
-        onRecenter: onRecenter,
-        framed: framed,
-      );
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: 'Live trip map heading to $destinationLabel',
       child: Container(
-        decoration: framed
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(AppTokens.cardRadius),
-                boxShadow: const [BoxShadow(color: AppTokens.shadow, offset: Offset(0, 8), blurRadius: 24)],
-              )
-            : null,
-        clipBehavior: framed ? Clip.antiAlias : Clip.none,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppTokens.cardRadius),
+          boxShadow: const [BoxShadow(color: AppTokens.shadow, offset: Offset(0, 8), blurRadius: 24)],
+        ),
+        clipBehavior: Clip.antiAlias,
         child: Stack(
           children: [
             Positioned.fill(

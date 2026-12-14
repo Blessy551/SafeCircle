@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/pin_field.dart';
 
 enum _Step { explain, safe, duress }
@@ -67,7 +68,11 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
   }
 
   List<Widget> _explain() => const [
-        Text('Before your first trip, choose two PINs. You only do this once.'),
+        HeroCard(
+          eyebrow: 'Security setup',
+          title: 'Your two PINs.',
+          body: 'Before your first trip, choose two PINs. You only do this once.',
+        ),
         SizedBox(height: 16),
         _PinCard(
           icon: LucideIcons.shieldCheck,
@@ -91,7 +96,12 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
     String? Function(String?) validator = validatePin,
   }) =>
       [
-        Text(intro),
+        HeroCard(
+          tone: name == 'Safe PIN' ? HeroTone.green : HeroTone.teal,
+          eyebrow: name == 'Safe PIN' ? 'Security setup 1 of 2' : 'Security setup 2 of 2',
+          title: name == 'Safe PIN' ? 'Choose your safe PIN.' : 'Choose your duress PIN.',
+          body: intro,
+        ),
         const SizedBox(height: 16),
         PinField(
           key: ValueKey('$name-pin'),
@@ -147,7 +157,7 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
         if (!didPop && !_saving) _goTo(_Step.values[_step.index - 1]);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(title)),
+        appBar: AppBar(toolbarHeight: 44, title: Text(title, style: const TextStyle(fontSize: 14))),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -155,7 +165,7 @@ class _PinSetupScreenState extends ConsumerState<PinSetupScreen> {
               child: Form(
                 key: _formKey,
                 child: ListView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   children: [
                     ...body,
                     if (_error != null) PinErrorNotice(_error!),
@@ -194,7 +204,7 @@ class _PinCard extends ConsumerWidget {
           Container(
             width: 44,
             height: 44,
-            decoration: const BoxDecoration(color: AppTokens.mint, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: AppTokens.mint, borderRadius: BorderRadius.circular(12)),
             child: Icon(icon, color: AppTokens.navy, size: 22),
           ),
           const SizedBox(width: 14),
@@ -202,9 +212,9 @@ class _PinCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: t.titleLarge),
+                Text(title, style: t.titleMedium),
                 const SizedBox(height: 4),
-                Text(text, style: t.bodyLarge),
+                Text(text, style: t.bodyMedium),
               ],
             ),
           ),

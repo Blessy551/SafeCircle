@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/ui_kit.dart';
+import '../../core/widgets/page_header.dart';
 import '../../services/api/api_client.dart';
 import 'verify_email_screen.dart';
 
@@ -106,7 +105,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       child: Container(
         margin: const EdgeInsets.only(top: 16),
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
         child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, color: AppTokens.ink)),
       ),
     );
@@ -115,40 +114,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final highContrast = ref.watch(highContrastProvider);
-    final t = Theme.of(context).textTheme;
 
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: const BoxDecoration(color: AppTokens.navy, shape: BoxShape.circle),
-                        child: const Icon(LucideIcons.shield, color: AppTokens.accent, size: 22),
-                      ),
-                      const SizedBox(width: 10),
-                      Text('SafeCircle', style: t.titleLarge),
-                    ],
+                  HeroCard(
+                    eyebrow: _isRegister ? 'New to Safe Circle' : 'Sign in',
+                    title: _isRegister ? 'Create your circle.' : 'Welcome back.',
+                    body: _isRegister
+                        ? 'One account for your trips and the people who follow them.'
+                        : 'Only the people you pick can see your trip.',
                   ),
-                  const SizedBox(height: 24),
-                  const AccentHeadline(lead: 'Your safety circle starts', accent: 'Now'),
                   const SizedBox(height: 8),
-                  Text('Only the people you pick can see your trip.', style: t.bodyMedium),
-                  const SizedBox(height: 20),
                   if (_error != null) _notice(_error!, color: AppTokens.accentSoft),
                   if (_error != null) const SizedBox(height: 20),
                   Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: AppTheme.cardDecoration(highContrast: highContrast),
+                    padding: const EdgeInsets.only(top: 12),
+                    decoration: highContrast ? AppTheme.cardDecoration(highContrast: true) : null,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

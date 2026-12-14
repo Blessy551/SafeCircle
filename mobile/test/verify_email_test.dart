@@ -129,8 +129,8 @@ void main() {
       'password': 'password123',
       'ageConfirmed': true,
     });
-    expect(find.text('Check your email'), findsOneWidget);
-    expect(find.text('riya@example.com'), findsOneWidget);
+    expect(find.text('Check your email.'), findsOneWidget);
+    expect(find.textContaining('riya@example.com'), findsOneWidget);
 
     await _type(tester, '6-digit code', '111111');
     await _tap(tester, 'Verify email');

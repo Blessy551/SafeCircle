@@ -449,8 +449,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       ),
     );
     const intro = IntroCard(
-      eyebrow: 'Trip',
-      title: 'Start a trip',
+      eyebrow: 'Trip planner',
+      title: 'Plan a trip',
       body: 'Choose where you’re going, when you’ll arrive, and who should follow.',
     );
     final error = _error == null
@@ -474,7 +474,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       // Phones: intro, where to, the map as a rounded card, then when / who / note.
       body = ListView(
         // Bottom room for the floating bar and SOS button.
-        padding: const EdgeInsets.only(bottom: 120),
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

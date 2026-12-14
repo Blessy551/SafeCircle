@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/pin_gate_dialog.dart';
 import '../../services/haptics/haptics.dart';
 import '../../services/sos/sms_fallback.dart';
@@ -180,7 +181,12 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('SOS'), leading: done ? const BackHomeButton() : null),
+        backgroundColor: AppTokens.sosSoft,
+        appBar: AppBar(
+          title: const Text('SOS'),
+          backgroundColor: AppTokens.sosSoft,
+          leading: done ? const BackHomeButton() : null,
+        ),
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(20),
@@ -191,7 +197,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
                     children: [
                       Container(
                         padding: const EdgeInsets.all(20),
-                        decoration: AppTheme.cardDecoration(color: AppTokens.mintDeep),
+                        decoration: AppTheme.cardDecoration(color: AppTokens.mint),
                         child: const Text(
                           'SOS cancelled.',
                           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppTokens.navy),
@@ -212,46 +218,48 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
                         children: [
                           Semantics(
                             liveRegion: true,
-                            child: Container(
-                              padding: const EdgeInsets.all(28),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppTokens.sosRed,
-                                border: Border.all(color: AppTokens.ink, width: 3),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                '$_secondsLeft',
-                                style: const TextStyle(
-                                  fontSize: 56,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
+                            child: HeroCard(
+                              tone: HeroTone.crimson,
+                              eyebrow: 'SOS',
+                              title: _sending ? 'Sending now...' : 'Sending SOS to your circle...',
+                              titleSize: 26,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    _secondsLeft.toString().padLeft(2, '0'),
+                                    style: AppFonts.display(const TextStyle(
+                                      fontSize: 72,
+                                      height: 1,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    )),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  const Padding(
+                                    padding: EdgeInsets.only(bottom: 10),
+                                    child: Eyebrow('Seconds', color: Colors.white),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                           const SizedBox(height: 24),
-                          Text(
-                            _sending ? 'Sending now...' : 'Sending SOS to your circle...',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 32),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(64),
-                              backgroundColor: AppTokens.accent,
+                              minimumSize: const Size.fromHeight(56),
+                              backgroundColor: AppTokens.navy,
                             ),
                             onPressed: _sending ? null : _handleCancel,
                             icon: const Icon(LucideIcons.x),
-                            label: Text(s.cancel, style: const TextStyle(fontSize: 22)),
+                            label: Text(s.cancel, style: const TextStyle(fontSize: 18)),
                           ),
                           if (_hasSafePin) ...[
                             const SizedBox(height: 12),
                             const Text(
                               'Enter your PIN to cancel SOS',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTokens.ink),
                             ),
                           ],
                         ],
@@ -297,19 +305,23 @@ class _SosResultView extends ConsumerWidget {
         Semantics(
           liveRegion: true,
           child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: AppTheme.cardDecoration(color: bg),
-            child: Text(headline, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: fg)),
+            padding: const EdgeInsets.all(18),
+            decoration: bg == AppTokens.sosRed ? AppTheme.heroDecoration(HeroTone.crimson) : AppTheme.cardDecoration(color: bg),
+            child: Text(headline, style: AppFonts.display(TextStyle(fontSize: 24, height: 1.15, fontWeight: FontWeight.w600, color: fg))),
           ),
         ),
         const SizedBox(height: 16),
         if (result.outcome == SosOutcome.delivered && result.alerted.isNotEmpty) ...[
-          Text('Alerted by email and SMS', style: Theme.of(context).textTheme.titleLarge),
+          const SectionLabel('Alerted by email and SMS'),
           const SizedBox(height: 8),
           for (final name in result.alerted)
-            ListTile(
-              leading: const Icon(LucideIcons.checkCircle, color: AppTokens.navy),
-              title: Text(name),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: ListRowCard(
+                leading: InitialsAvatar(name: name, size: 36),
+                title: name,
+                trailing: const Icon(LucideIcons.checkCircle, color: AppTokens.safeGreen),
+              ),
             ),
         ],
         if (result.location == null)
@@ -319,6 +331,7 @@ class _SosResultView extends ConsumerWidget {
           ),
         const Spacer(),
         ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(backgroundColor: AppTokens.sosRed),
           onPressed: () => launchUrl(Uri.parse('tel:112')),
           icon: const Icon(LucideIcons.phone),
           label: const Text('Call 112'),

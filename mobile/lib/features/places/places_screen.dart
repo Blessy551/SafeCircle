@@ -12,6 +12,7 @@ import '../../core/config/app_config.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/map_credit.dart';
 import '../../services/location/position_within.dart';
 import 'nearby_places_cache.dart';
@@ -288,10 +289,18 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const HeroCard(
+                    tone: HeroTone.blue,
+                    eyebrow: 'Near you',
+                    title: 'Safe places',
+                    titleSize: 26,
+                    body: 'Police, hospitals, pharmacies and shops that are open.',
+                  ),
+                  const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 4,
@@ -418,7 +427,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                                 final cols = box.maxWidth >= 600 ? 2 : 1;
                                 final cardWidth = (box.maxWidth - 24 - 12 * (cols - 1)) / cols;
                                 return ListView(
-                                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 120),
+                                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
                                   children: [
                                     Wrap(
                                       spacing: 12,

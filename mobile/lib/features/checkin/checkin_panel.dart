@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/layout/breakpoints.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../services/outbox/outbox_service.dart';
 
 /// The check-in question with its answers. "Safe" ends the trip, which needs the PIN, so the host
@@ -93,42 +95,21 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
       children: [
         Semantics(
           liveRegion: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: const BoxDecoration(color: AppTokens.accentSoft, shape: BoxShape.circle),
-                    child: const Icon(LucideIcons.bellRing, color: AppTokens.ink),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(
-                      s.checkinPrompt,
-                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppTokens.ink, height: 1.2),
-                    ),
-                  ),
-                ],
+          child: HeroCard(
+            tone: HeroTone.blue,
+            eyebrow: 'Check-in',
+            title: s.checkinPrompt,
+            titleSize: 28,
+            body: 'Time left: $_secondsLeft seconds',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: _secondsLeft / _windowSeconds,
+                minHeight: 8,
+                color: AppTokens.accent,
+                backgroundColor: Colors.white.withValues(alpha: 0.25),
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Time left: $_secondsLeft seconds',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppTokens.ink),
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: _secondsLeft / _windowSeconds,
-                  minHeight: 10,
-                  color: AppTokens.navy,
-                  backgroundColor: AppTokens.mint,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         const SizedBox(height: 24),
@@ -144,22 +125,30 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
         _BigAnswer(
           label: s.checkinNotYet,
           icon: LucideIcons.hourglass,
-          background: AppTokens.accent,
-          foreground: AppTokens.ink,
+          background: AppTokens.sky,
+          foreground: Colors.white,
           busy: _sending == 'not_yet',
           onPressed: busy ? null : () => _answer('not_yet'),
         ),
         const SizedBox(height: 16),
-        TextButton.icon(
-          style: TextButton.styleFrom(
-            foregroundColor: AppTokens.sosRed,
-            minimumSize: const Size.fromHeight(48),
-            textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        // Phones have SOS in the bottom bar, so the design leaves this out there;
+        // larger screens have no bar under the check-in, so it stays.
+        if (context.isMobile)
+          const NoteCard(
+            title: 'Your circle is on standby',
+            body: 'If you do not answer, they are told. Need help now? Tap SOS below.',
+          )
+        else
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: AppTokens.sosRed,
+              minimumSize: const Size.fromHeight(48),
+              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            onPressed: busy ? null : () => _answer('help'),
+            icon: const Icon(LucideIcons.siren),
+            label: Text(s.checkinHelp),
           ),
-          onPressed: busy ? null : () => _answer('help'),
-          icon: const Icon(LucideIcons.siren),
-          label: Text(s.checkinHelp),
-        ),
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(_error!, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -194,8 +183,8 @@ class _BigAnswer extends StatelessWidget {
         foregroundColor: foreground,
         disabledBackgroundColor: background.withValues(alpha: 0.5),
         disabledForegroundColor: foreground,
-        minimumSize: const Size.fromHeight(68),
-        textStyle: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+        minimumSize: const Size.fromHeight(60),
+        textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
       ),
       onPressed: onPressed,
       icon: busy

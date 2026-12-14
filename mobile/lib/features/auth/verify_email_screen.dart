@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 
 /// Asks for the code that was emailed after registering. The right code signs the user in, and
 /// the router then leaves this screen.
@@ -115,7 +116,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       child: Container(
         margin: const EdgeInsets.only(top: 12),
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
         child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, color: AppTokens.ink)),
       ),
     );
@@ -123,32 +124,33 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
     final wait = _secondsLeft;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Check your email')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: Container(
-                padding: const EdgeInsets.all(18),
-                decoration: AppTheme.cardDecoration(highContrast: ref.watch(highContrastProvider)),
+                decoration: ref.watch(highContrastProvider) ? AppTheme.cardDecoration(highContrast: true) : null,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      widget.codeJustSent
-                          ? 'We sent a 6-digit code to'
-                          : 'Your email is not verified yet. Enter the 6-digit code we sent to',
-                      style: t.bodyLarge,
+                    HeroCard(
+                      tone: HeroTone.blue,
+                      eyebrow: 'Verify email',
+                      title: 'Check your email.',
+                      body: widget.codeJustSent
+                          ? 'We sent a 6-digit code to ${widget.email}.'
+                          : 'Your email is not verified yet. Enter the 6-digit code we sent to ${widget.email}.',
                     ),
-                    Text(widget.email, style: t.titleMedium),
-                    const SizedBox(height: 4),
-                    Text('Codes expire after 10 minutes. Check your spam folder too.', style: t.bodyMedium),
+                    const SizedBox(height: 12),
+                    const NoteCard(
+                      title: 'Codes expire after 10 minutes',
+                      body: 'Check your spam folder too.',
+                    ),
                     if (_devCode != null)
                       _notice(
                         'Test server: no email service is set up, so no email was sent. '
@@ -163,7 +165,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                       keyboardType: TextInputType.number,
                       autofillHints: const [AutofillHints.oneTimeCode],
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 6),
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 10),
+                      textAlign: TextAlign.center,
                       decoration: const InputDecoration(labelText: '6-digit code'),
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _verify(),
