@@ -84,6 +84,12 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
     }
   }
 
+  String _formatRemaining(int sec) {
+    final m = (sec ~/ 60).toString();
+    final s = (sec % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
@@ -95,28 +101,76 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
       children: [
         Semantics(
           liveRegion: true,
-          child: HeroCard(
-            tone: HeroTone.blue,
-            eyebrow: 'Check-in',
-            title: s.checkinPrompt,
-            titleSize: 28,
-            body: 'Time left: $_secondsLeft seconds',
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: _secondsLeft / _windowSeconds,
-                minHeight: 8,
-                color: AppTokens.accent,
-                backgroundColor: Colors.white.withValues(alpha: 0.25),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Eyebrow('Check-in'),
+              const SizedBox(height: 6),
+              Text(
+                s.checkinPrompt,
+                style: AppFonts.display(const TextStyle(
+                  fontSize: 28,
+                  height: 1.12,
+                  fontWeight: FontWeight.w600,
+                  color: AppTokens.ink,
+                )),
               ),
-            ),
+              const SizedBox(height: 8),
+              Text(
+                'Confirm with your PIN to mark arrived, or let your circle know you need more time.',
+                style: AppFonts.body(const TextStyle(fontSize: 13.5, height: 1.4, color: AppTokens.inkMuted)),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppTokens.navy,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(LucideIcons.clock, size: 16, color: AppTokens.accent),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'Time left to answer',
+                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white),
+                          ),
+                        ),
+                        Text(
+                          _formatRemaining(_secondsLeft),
+                          style: AppFonts.heading(const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: AppTokens.accent,
+                          )),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: _secondsLeft / _windowSeconds,
+                        minHeight: 6,
+                        color: AppTokens.accent,
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         _BigAnswer(
           label: s.checkinYes,
           icon: LucideIcons.circleCheck,
-          background: AppTokens.safeGreen,
+          background: AppTokens.navy,
           foreground: Colors.white,
           busy: _sending == 'safe',
           onPressed: busy ? null : () => _answer('safe'),
@@ -125,8 +179,8 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
         _BigAnswer(
           label: s.checkinNotYet,
           icon: LucideIcons.hourglass,
-          background: AppTokens.sky,
-          foreground: Colors.white,
+          background: AppTokens.accentSoft,
+          foreground: AppTokens.ink,
           busy: _sending == 'not_yet',
           onPressed: busy ? null : () => _answer('not_yet'),
         ),

@@ -286,7 +286,7 @@ class InitialsAvatar extends StatelessWidget {
 
   const InitialsAvatar({super.key, required this.name, this.size = 40, this.ring});
 
-  static const _colours = [AppTokens.sky, AppTokens.accent, AppTokens.lilac, AppTokens.mintDeep, AppTokens.navy];
+  static const _colours = [AppTokens.navy, AppTokens.coffee, AppTokens.sky, AppTokens.accent];
 
   static Color colourFor(String name) {
     var h = 0;
@@ -304,7 +304,7 @@ class InitialsAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = colourFor(name);
-    final fg = bg == AppTokens.accent || bg == AppTokens.mintDeep ? AppTokens.navy : Colors.white;
+    final fg = bg == AppTokens.accent ? AppTokens.navy : Colors.white;
     return Container(
       width: size,
       height: size,

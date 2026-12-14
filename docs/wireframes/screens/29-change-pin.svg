@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+<g id="29 Change PIN">
+<rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Change safe PIN</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="PIN / Current safe PIN">
+<text x="24" y="144" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Current safe PIN</text>
+<rect x="24" y="152" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="180" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="180" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="180" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="180" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="180" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="180" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<g id="PIN / New safe PIN">
+<text x="24" y="246" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">New safe PIN</text>
+<rect x="24" y="254" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="282" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="282" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="282" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="282" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="282" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="282" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<g id="PIN / Type it again">
+<text x="24" y="348" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Type it again</text>
+<rect x="24" y="356" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<text x="24" y="440.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">This must be different from your duress PIN.</text>
+<g id="Button / Save">
+<rect x="24" y="744" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="775.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Save</text>
+</g>
+</g>
+</svg>

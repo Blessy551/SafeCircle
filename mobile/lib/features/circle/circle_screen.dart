@@ -65,6 +65,37 @@ Widget _page(BuildContext context, List<Widget> children) {
   );
 }
 
+class _CirclesHeader extends ConsumerWidget {
+  const _CirclesHeader();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Your circles',
+            style: AppFonts.display(const TextStyle(fontSize: 28, fontWeight: FontWeight.w600, color: AppTokens.ink)),
+          ),
+        ),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(0, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            shape: const StadiumBorder(),
+          ),
+          onPressed: () async {
+            final created = await showNewCircleDialog(context, ref);
+            if (created != null && context.mounted) context.push('/circle/${created['id']}');
+          },
+          icon: const Icon(LucideIcons.plus, size: 16),
+          label: const Text('New circle', style: TextStyle(fontSize: 13.5)),
+        ),
+      ],
+    );
+  }
+}
+
 class _CircleActions extends ConsumerWidget {
   const _CircleActions();
 
@@ -97,6 +128,20 @@ class _CircleActions extends ConsumerWidget {
   }
 }
 
+class _JoinCircleCard extends ConsumerWidget {
+  const _JoinCircleCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      onPressed: () => joinWithCode(context, ref),
+      icon: const Icon(LucideIcons.keyRound),
+      label: const Text('Join a circle with code', overflow: TextOverflow.ellipsis),
+    );
+  }
+}
+
 class CirclesTab extends ConsumerWidget {
   const CirclesTab({super.key});
 
@@ -109,17 +154,13 @@ class CirclesTab extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () async => refreshCircles(ref),
       child: _page(context, [
-        const IntroCard(
-          eyebrow: 'Circles and following',
-          title: 'Your circles',
-          body: 'Follow live trips, manage your circles, and reach your trusted contacts.',
-        ),
-        const SizedBox(height: 16),
+        const _CirclesHeader(),
+        const SizedBox(height: 14),
         const _FollowingCard(),
         const SizedBox(height: 16),
         const _InvitesSection(),
-        const _CircleActions(),
-        const SizedBox(height: 16),
+        const Eyebrow('Circles you are in'),
+        const SizedBox(height: 10),
         AsyncListSection(
           value: circles,
           onRetry: () => ref.invalidate(circlesProvider),
@@ -135,6 +176,8 @@ class CirclesTab extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: 4),
+        const _JoinCircleCard(),
       ]),
     );
   }
@@ -408,25 +451,42 @@ class _FollowingCard extends ConsumerWidget {
     final body = first == null ? 'Trips your circles share with you show up here.' : personStatusText(first);
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: AppTheme.heroDecoration(HeroTone.green),
+      decoration: AppTheme.heroDecoration(HeroTone.teal),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Eyebrow('Following', color: AppTokens.onNavyMuted),
-          const SizedBox(height: 6),
-          Text(title,
-              style: AppFonts.display(const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white))),
-          const SizedBox(height: 4),
-          Text(body, style: const TextStyle(fontSize: 14, color: AppTokens.onNavyMuted)),
+          const Eyebrow('Following now', color: AppTokens.accent),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (first != null) ...[
+                InitialsAvatar(name: first['name'] as String? ?? '', size: 42),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: AppFonts.display(const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(body, style: const TextStyle(fontSize: 13.5, color: AppTokens.onNavyMuted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () => context.go('/following'),
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: AppTokens.navy,
+              backgroundColor: AppTokens.accent,
+              foregroundColor: AppTokens.ink,
               minimumSize: const Size.fromHeight(46),
             ),
-            child: const Text('Open following'),
+            child: Text(first != null ? 'See on map' : 'Open following'),
           ),
         ],
       ),

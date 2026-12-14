@@ -1,0 +1,2021 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3920" height="8294" viewBox="0 0 3920 8294">
+<rect width="3920" height="8294" fill="#FAFAFA"/>
+<text x="120" y="160" font-family="Inter, Arial, sans-serif" font-size="56" font-weight="800" fill="#27272A">SafeCircle mobile wireframes</text>
+<text x="120" y="206" font-family="Inter, Arial, sans-serif" font-size="24" fill="#71717A">32 screens, 390 x 844 (iPhone 14). Grayscale on purpose: apply the palette in Figma. Coral stays SOS only.</text>
+<g id="Onboarding">
+<text x="120" y="310" font-family="Inter, Arial, sans-serif" font-size="40" font-weight="800" fill="#27272A">Onboarding</text>
+<text x="120" y="366" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">01  Landing</text>
+<text x="120" y="394" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/</text>
+<g id="01 Landing" transform="translate(120 410)">
+<clipPath id="frame01"><rect x="0" y="0" width="390" height="1880" rx="28"/></clipPath>
+<g clip-path="url(#frame01)"><rect id="Background" x="0" y="0" width="390" height="1880" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Top bar">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Sign in</text>
+</g>
+<g id="Hero">
+<rect x="24" y="120" width="221" height="24" rx="12" fill="#D4D4D8"/>
+<text x="134.5" y="136" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Safety companion for students</text>
+<text x="24" y="200" font-family="Inter, Arial, sans-serif" font-size="40" font-weight="800" fill="#27272A" text-anchor="start">Get there</text>
+<rect x="22" y="214" width="210" height="46" rx="6" fill="#D4D4D8"/>
+<text x="24" y="250" font-family="Inter, Arial, sans-serif" font-size="40" font-weight="800" fill="#27272A" text-anchor="start">together.</text>
+<text x="24" y="292.0" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="400" fill="#71717A" text-anchor="start">Quiet when things are fine, quick when</text>
+<text x="24" y="315.2" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="400" fill="#71717A" text-anchor="start">they are not.</text>
+<g id="Button / Get started">
+<rect x="24" y="340" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="371.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Get started</text>
+</g>
+<g id="Button / See how it works">
+<rect x="24" y="404" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="195.0" y="435.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">See how it works</text>
+</g>
+<g id="Image / Route illustration">
+<rect x="24" y="480" width="342" height="300" rx="16" fill="#F4F4F5" stroke="#D4D4D8" stroke-width="1"/>
+<line x1="24" y1="480" x2="366" y2="780" stroke="#D4D4D8" stroke-width="1"/>
+<line x1="366" y1="480" x2="24" y2="780" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="135.0" y="617.0" width="120" height="26" rx="6" fill="#F4F4F5"/>
+<text x="195.0" y="635.0" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600" fill="#71717A" text-anchor="middle">Route illustration</text>
+</g>
+<rect id="Floating card" x="48" y="720" width="200" height="70" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<circle cx="76.0" cy="754.0" r="14.0" fill="#D4D4D8"/>
+<text x="100" y="750" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="start">Arrived safely</text>
+<text x="100" y="770" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">Shared with 3 people</text>
+</g>
+<g id="How it works">
+<text x="24" y="850" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Three steps, every trip.</text>
+<rect id="Card" x="24" y="882" width="342" height="90" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="916" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#A1A1AA" text-anchor="start">01</text>
+<text x="88" y="914" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#27272A" text-anchor="start">Start a trip</text>
+<text x="88" y="936.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Pick where you are going and when</text>
+<text x="88" y="954.85" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">you expect to arrive.</text>
+<rect id="Card" x="24" y="986" width="342" height="90" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="1020" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#A1A1AA" text-anchor="start">02</text>
+<text x="88" y="1018" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#27272A" text-anchor="start">Share with your circle</text>
+<text x="88" y="1040.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Your trusted people follow your</text>
+<text x="88" y="1058.85" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">route live until you get there.</text>
+<rect id="Card" x="24" y="1090" width="342" height="90" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="1124" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#A1A1AA" text-anchor="start">03</text>
+<text x="88" y="1122" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#27272A" text-anchor="start">Check in safely</text>
+<text x="88" y="1144.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Tap once when you arrive so everyone</text>
+<text x="88" y="1162.85" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">knows you made it.</text>
+</g>
+<g id="Features">
+<text x="24" y="1220" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Everything your trip needs.</text>
+<rect id="Card" x="24" y="1252" width="166" height="108" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="40" y="1268" width="32" height="32" rx="6" fill="#D4D4D8"/>
+<text x="40" y="1324" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="start">Trip sharing</text>
+<text x="40" y="1344" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">One line description</text>
+<rect id="Card" x="200" y="1252" width="166" height="108" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="216" y="1268" width="32" height="32" rx="6" fill="#D4D4D8"/>
+<text x="216" y="1324" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="start">Trusted circle</text>
+<text x="216" y="1344" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">One line description</text>
+<rect id="Card" x="24" y="1372" width="166" height="108" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="40" y="1388" width="32" height="32" rx="6" fill="#D4D4D8"/>
+<text x="40" y="1444" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="start">Safety check-in</text>
+<text x="40" y="1464" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">One line description</text>
+<rect id="Card" x="200" y="1372" width="166" height="108" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="216" y="1388" width="32" height="32" rx="6" fill="#D4D4D8"/>
+<text x="216" y="1444" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="start">SOS alert</text>
+<text x="216" y="1464" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">One line description</text>
+<rect id="Card" x="24" y="1492" width="166" height="108" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="40" y="1508" width="32" height="32" rx="6" fill="#D4D4D8"/>
+<text x="40" y="1564" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="start">Nearby places</text>
+<text x="40" y="1584" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">One line description</text>
+<rect id="Card" x="200" y="1492" width="166" height="108" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="216" y="1508" width="32" height="32" rx="6" fill="#D4D4D8"/>
+<text x="216" y="1564" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="start">Shake-to-SOS</text>
+<text x="216" y="1584" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">One line description</text>
+</g>
+<g id="Closing">
+<rect x="24" y="1620" width="342" height="150" rx="20" fill="#3F3F46"/>
+<text x="48" y="1664" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#FFFFFF" text-anchor="start">Your circle. Your journey.</text>
+<rect x="48" y="1694" width="140" height="46" rx="12" fill="#FFFFFF"/>
+<text x="118" y="1723" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Open app</text>
+</g>
+<g id="Footer">
+<text x="24" y="1810" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#71717A" text-anchor="start">Privacy policy    Delete account</text>
+<text x="24" y="1840" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">(c) SafeCircle</text>
+</g></g>
+<rect x="0" y="0" width="390" height="1880" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="590" y="366" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">02  Sign in</text>
+<text x="590" y="394" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/login</text>
+<g id="02 Sign in" transform="translate(590 410)">
+<clipPath id="frame02"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame02)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<circle id="Logo" cx="195.0" cy="150" r="32" fill="#3F3F46"/>
+<text x="195.0" y="222" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#27272A" text-anchor="middle">Your safety circle starts</text>
+<text x="195.0" y="252.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="middle">Only the people you pick can see your trip.</text>
+<g id="Input / Email address">
+<text x="24" y="314" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Email address</text>
+<rect x="24" y="322" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="353.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">you@example.com</text>
+</g>
+<g id="Input / Password">
+<text x="24" y="404" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Password</text>
+<rect x="24" y="412" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="443.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">********</text>
+</g>
+<g id="Button / Sign in">
+<rect x="24" y="496" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="527.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Sign in</text>
+</g>
+<g id="Button / Need an account? Register">
+<text x="195.0" y="591.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="middle">Need an account? Register</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="1060" y="366" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">03  Register</text>
+<text x="1060" y="394" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/login (register mode)</text>
+<g id="03 Register" transform="translate(1060 410)">
+<clipPath id="frame03"><rect x="0" y="0" width="390" height="980" rx="28"/></clipPath>
+<g clip-path="url(#frame03)"><rect id="Background" x="0" y="0" width="390" height="980" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<circle id="Logo" cx="195.0" cy="130" r="28" fill="#3F3F46"/>
+<text x="195.0" y="194" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#27272A" text-anchor="middle">Your safety circle starts</text>
+<text x="195.0" y="222.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="middle">Only the people you pick can see your trip.</text>
+<g id="Input / Full name">
+<text x="24" y="264" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Full name</text>
+<rect x="24" y="272" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="303.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">Asha Rao</text>
+</g>
+<g id="Input / Phone number">
+<text x="24" y="352" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Phone number</text>
+<rect x="24" y="360" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="391.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">+91 98xxx xxxxx</text>
+</g>
+<g id="Input / Email address">
+<text x="24" y="440" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Email address</text>
+<rect x="24" y="448" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="479.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">you@example.com</text>
+</g>
+<g id="Input / Password">
+<text x="24" y="528" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Password</text>
+<rect x="24" y="536" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="567.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">********</text>
+</g>
+<g id="Input / Confirm password">
+<text x="24" y="616" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Confirm password</text>
+<rect x="24" y="624" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="655.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">********</text>
+</g>
+<g id="Checkbox / 18 or older">
+<rect x="24" y="696" width="22" height="22" rx="5" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="58" y="713" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="500" fill="#27272A" text-anchor="start">I am 18 or older</text>
+</g>
+<g id="Button / Create account">
+<rect x="24" y="738" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="769.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Create account</text>
+</g>
+<g id="Button / Already have an account? Sign in">
+<text x="195.0" y="829.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="middle">Already have an account? Sign in</text>
+</g></g>
+<rect x="0" y="0" width="390" height="980" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="1530" y="366" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">04  Verify email</text>
+<text x="1530" y="394" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/login &gt; verify</text>
+<g id="04 Verify email" transform="translate(1530 410)">
+<clipPath id="frame04"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame04)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<rect x="24" y="120" width="48" height="48" rx="6" fill="#D4D4D8"/>
+<text x="24" y="212" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="800" fill="#27272A" text-anchor="start">Check your email</text>
+<text x="24" y="244" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">We sent a 6-digit code to</text>
+<text x="24" y="266" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="start">asha@example.com</text>
+<g id="Notice">
+<rect x="24" y="290" width="342" height="60" rx="12" fill="#F4F4F5"/>
+<text x="40" y="316.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Codes expire after 10 minutes. Check your</text>
+<text x="40" y="334.85" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">spam folder too.</text>
+</g>
+<g id="Code input">
+<text x="24" y="384" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">6-digit code</text>
+<rect x="24" y="394" width="48" height="60" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<rect x="81" y="394" width="48" height="60" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<rect x="138" y="394" width="48" height="60" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<rect x="195" y="394" width="48" height="60" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<rect x="252" y="394" width="48" height="60" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<rect x="309" y="394" width="48" height="60" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+</g>
+<g id="Button / Verify email">
+<rect x="24" y="490" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="521.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Verify email</text>
+</g>
+<g id="Button / Send a new code">
+<rect x="24" y="552" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="195.0" y="583.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Send a new code</text>
+</g>
+<g id="Button / Wrong email? Go back">
+<text x="195.0" y="651.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="middle">Wrong email? Go back</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2000" y="366" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">05  PIN setup, step 1</text>
+<text x="2000" y="394" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/home &gt; first trip</text>
+<g id="05 PIN setup, step 1" transform="translate(2000 410)">
+<clipPath id="frame05"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame05)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Your two PINs</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="136.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">Before your first trip, choose two PINs. You</text>
+<text x="24" y="156.3" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">only do this once.</text>
+<g id="Stepper">
+<rect x="24" y="172" width="166" height="6" rx="3" fill="#3F3F46"/>
+<rect x="200" y="172" width="166" height="6" rx="3" fill="#D4D4D8"/>
+</g>
+<text x="24" y="216" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#27272A" text-anchor="start">Step 1 of 2: Safe PIN</text>
+<text x="24" y="244.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">Choose a PIN only you know. You will enter it</text>
+<text x="24" y="264.3" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">to end a trip or cancel an SOS.</text>
+<g id="PIN / Safe PIN">
+<text x="24" y="314" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Safe PIN</text>
+<rect x="24" y="322" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="350" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="350" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="350" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="350" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="350" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="350" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<g id="PIN / Type it again">
+<text x="24" y="414" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Type it again</text>
+<rect x="24" y="422" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="450" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="450" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="450" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="450" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="450" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="450" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<g id="Button / Continue">
+<rect x="24" y="744" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="775.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Continue</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2470" y="366" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">06  PIN setup, step 2</text>
+<text x="2470" y="394" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/home &gt; first trip</text>
+<g id="06 PIN setup, step 2" transform="translate(2470 410)">
+<clipPath id="frame06"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame06)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Your two PINs</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Stepper">
+<rect x="24" y="132" width="166" height="6" rx="3" fill="#3F3F46"/>
+<rect x="200" y="132" width="166" height="6" rx="3" fill="#3F3F46"/>
+</g>
+<text x="24" y="180" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#27272A" text-anchor="start">Step 2 of 2: Duress PIN</text>
+<text x="24" y="208.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">If someone forces you to end a trip or cancel</text>
+<text x="24" y="228.3" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">an SOS, enter this instead. It will look</text>
+<text x="24" y="248.6" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">normal, but your circle gets a silent alert.</text>
+<text x="24" y="274.9" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">This must be different from your safe PIN.</text>
+<g id="PIN / Duress PIN">
+<text x="24" y="312.9" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Duress PIN</text>
+<rect x="24" y="320.9" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="348.9" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="348.9" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="348.9" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="348.9" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="348.9" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="348.9" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<g id="PIN / Type it again">
+<text x="24" y="412.9" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Type it again</text>
+<rect x="24" y="420.9" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="448.9" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="448.9" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="448.9" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="448.9" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="448.9" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="448.9" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<g id="Button / Save my PINs">
+<rect x="24" y="744" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="775.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Save my PINs</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+</g>
+<g id="Home and trip">
+<text x="120" y="2500" font-family="Inter, Arial, sans-serif" font-size="40" font-weight="800" fill="#27272A">Home and trip</text>
+<text x="120" y="2556" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">07  Home</text>
+<text x="120" y="2584" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/home</text>
+<g id="07 Home" transform="translate(120 2600)">
+<clipPath id="frame07"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame07)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Map / Full-screen map">
+<clipPath id="clip07_0"><rect x="0" y="0" width="390" height="844"/></clipPath>
+<g clip-path="url(#clip07_0)">
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#E4E4E7"/>
+<line x1="-140" y1="0" x2="0" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="-70" y1="0" x2="70" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="0" x2="140" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="70" y1="0" x2="210" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="140" y1="0" x2="280" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="210" y1="0" x2="350" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="280" y1="0" x2="420" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="350" y1="0" x2="490" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="420" y1="0" x2="560" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="490" y1="0" x2="630" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="560" y1="0" x2="700" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="630" y1="0" x2="770" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="700" y1="0" x2="840" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="770" y1="0" x2="910" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="140.66666666666666" x2="390" y2="170.66666666666666" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="281.3333333333333" x2="390" y2="311.3333333333333" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="422.0" x2="390" y2="452.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="562.6666666666666" x2="390" y2="592.6666666666666" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="703.3333333333334" x2="390" y2="733.3333333333334" stroke="#F4F4F5" stroke-width="6"/>
+<circle cx="241.8" cy="306.72" r="12" fill="#3F3F46"/>
+<path d="M234.8 312.72 L241.8 324.72 L248.8 312.72 Z" fill="#3F3F46"/>
+<circle cx="156.0" cy="464.20000000000005" r="18" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1"/>
+<circle cx="156.0" cy="464.20000000000005" r="8" fill="#3F3F46"/>
+</g>
+<text x="10" y="834" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#71717A" text-anchor="start">(c) OpenStreetMap</text>
+</g>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Search bar">
+<rect x="16" y="52" width="298" height="52" rx="26" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<circle cx="43.0" cy="77.0" r="11.0" fill="#D4D4D8"/>
+<text x="66" y="83" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#71717A" text-anchor="start">Where are you going?</text>
+</g>
+<g id="Alerts button">
+<circle cx="348" cy="78" r="26" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="339" y="68" width="18" height="18" rx="5" fill="none" stroke="#3F3F46" stroke-width="1.5"/>
+<circle cx="362" cy="62" r="6" fill="#3F3F46"/>
+</g>
+<g id="My location button">
+<circle cx="350" cy="370" r="24" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<circle cx="350" cy="370" r="7" fill="none" stroke="#3F3F46" stroke-width="2"/>
+</g>
+<g id="Bottom sheet">
+<path d="M0 434 Q0 410 24 410 L366 410 Q390 410 390 434 L390 844 L0 844 Z" fill="#FFFFFF" stroke="#D4D4D8"/>
+<rect id="Handle" x="173.0" y="420" width="44" height="5" rx="3" fill="#A1A1AA"/>
+</g>
+<text x="24" y="450" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#71717A" text-anchor="start">Hi Asha</text>
+<text x="24" y="478" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#27272A" text-anchor="start">Where to today?</text>
+<g id="Quick actions">
+<rect x="24" y="498" width="108" height="76" rx="16" fill="#F4F4F5"/>
+<rect x="38" y="512" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="38" y="560" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#27272A" text-anchor="start">Fake call</text>
+<rect x="142" y="498" width="108" height="76" rx="16" fill="#F4F4F5"/>
+<rect x="156" y="512" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="156" y="560" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#27272A" text-anchor="start">Safe places</text>
+<rect x="260" y="498" width="108" height="76" rx="16" fill="#F4F4F5"/>
+<rect x="274" y="512" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="274" y="560" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#27272A" text-anchor="start">Following</text>
+</g>
+<g id="Start trip card">
+<rect id="Card" x="24" y="590" width="342" height="140" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<g id="Image / Route art">
+<rect x="32" y="598" width="120" height="124" rx="16" fill="#F4F4F5" stroke="#D4D4D8" stroke-width="1"/>
+<line x1="32" y1="598" x2="152" y2="722" stroke="#D4D4D8" stroke-width="1"/>
+<line x1="152" y1="598" x2="32" y2="722" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="32.0" y="647.0" width="120" height="26" rx="6" fill="#F4F4F5"/>
+<text x="92.0" y="665.0" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600" fill="#71717A" text-anchor="middle">Route art</text>
+</g>
+<text x="166" y="626" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="start">Walk home with</text>
+<text x="166" y="646" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="start">your circle</text>
+<text x="166" y="668.0" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">Pick a destination and who</text>
+<text x="166" y="685.4" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">follows.</text>
+<rect x="166" y="684" width="110" height="36" rx="10" fill="#3F3F46"/>
+<text x="221" y="707" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">Start trip</text>
+</g>
+<text x="195.0" y="752" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Drag up for more: Your circles</text>
+<g id="Bottom navigation">
+<rect x="0" y="760" width="390" height="84" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="760" x2="390" y2="760" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="14" y="772" width="52" height="28" rx="14" fill="#D4D4D8"/>
+<rect x="31" y="777" width="18" height="18" rx="4" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="40" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Home</text>
+<rect x="99" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="108" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Trip</text>
+<rect x="167" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="176" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Circles</text>
+<rect x="235" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="244" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Places</text>
+<g id="SOS button">
+<circle cx="336" cy="790" r="32" fill="#3F3F46" stroke="#A1A1AA" stroke-width="4"/>
+<text x="336" y="796" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">SOS</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="590" y="2556" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">08  Home, trip in progress</text>
+<text x="590" y="2584" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/home (trip open)</text>
+<g id="08 Home, trip in progress" transform="translate(590 2600)">
+<clipPath id="frame08"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame08)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Map / Full-screen map">
+<clipPath id="clip08_0"><rect x="0" y="0" width="390" height="844"/></clipPath>
+<g clip-path="url(#clip08_0)">
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#E4E4E7"/>
+<line x1="-140" y1="0" x2="0" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="-70" y1="0" x2="70" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="0" x2="140" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="70" y1="0" x2="210" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="140" y1="0" x2="280" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="210" y1="0" x2="350" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="280" y1="0" x2="420" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="350" y1="0" x2="490" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="420" y1="0" x2="560" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="490" y1="0" x2="630" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="560" y1="0" x2="700" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="630" y1="0" x2="770" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="700" y1="0" x2="840" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="770" y1="0" x2="910" y2="844" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="140.66666666666666" x2="390" y2="170.66666666666666" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="281.3333333333333" x2="390" y2="311.3333333333333" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="422.0" x2="390" y2="452.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="562.6666666666666" x2="390" y2="592.6666666666666" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="703.3333333333334" x2="390" y2="733.3333333333334" stroke="#F4F4F5" stroke-width="6"/>
+<circle cx="241.8" cy="306.72" r="12" fill="#3F3F46"/>
+<path d="M234.8 312.72 L241.8 324.72 L248.8 312.72 Z" fill="#3F3F46"/>
+<circle cx="156.0" cy="464.20000000000005" r="18" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1"/>
+<circle cx="156.0" cy="464.20000000000005" r="8" fill="#3F3F46"/>
+</g>
+<text x="10" y="834" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#71717A" text-anchor="start">(c) OpenStreetMap</text>
+</g>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Search bar">
+<rect x="16" y="52" width="298" height="52" rx="26" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<circle cx="43.0" cy="77.0" r="11.0" fill="#D4D4D8"/>
+<text x="66" y="83" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#71717A" text-anchor="start">Trip in progress. Open it</text>
+</g>
+<g id="Alerts button">
+<circle cx="348" cy="78" r="26" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="339" y="68" width="18" height="18" rx="5" fill="none" stroke="#3F3F46" stroke-width="1.5"/>
+<circle cx="362" cy="62" r="6" fill="#3F3F46"/>
+</g>
+<g id="Bottom sheet">
+<path d="M0 384 Q0 360 24 360 L366 360 Q390 360 390 384 L390 844 L0 844 Z" fill="#FFFFFF" stroke="#D4D4D8"/>
+<rect id="Handle" x="173.0" y="370" width="44" height="5" rx="3" fill="#A1A1AA"/>
+</g>
+<text x="24" y="400" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#71717A" text-anchor="start">Hi Asha</text>
+<text x="24" y="428" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#27272A" text-anchor="start">Your trip is live</text>
+<g id="Trip status card">
+<rect id="Card" x="24" y="448" width="342" height="250" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="44" y="468" width="74" height="24" rx="12" fill="#D4D4D8"/>
+<text x="81.0" y="484" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">En route</text>
+<text x="44" y="524" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="start">Destination</text>
+<text x="44" y="546" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Central Library</text>
+<text x="44" y="572" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Arrival time is now 7:40 PM</text>
+<circle cx="52" cy="604" r="7" fill="#3F3F46"/>
+<line x1="61" y1="604" x2="135" y2="604" stroke="#3F3F46" stroke-width="3"/>
+<text x="52" y="628" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#71717A" text-anchor="middle">Started</text>
+<circle cx="144" cy="604" r="7" fill="#3F3F46"/>
+<line x1="153" y1="604" x2="227" y2="604" stroke="#D4D4D8" stroke-width="3"/>
+<text x="144" y="628" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#71717A" text-anchor="middle">En route</text>
+<circle cx="236" cy="604" r="7" fill="#D4D4D8"/>
+<line x1="245" y1="604" x2="319" y2="604" stroke="#D4D4D8" stroke-width="3"/>
+<text x="236" y="628" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#71717A" text-anchor="middle">Check-in</text>
+<circle cx="328" cy="604" r="7" fill="#D4D4D8"/>
+<text x="328" y="628" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="600" fill="#71717A" text-anchor="middle">Arrived</text>
+<g id="Button / Open live trip">
+<rect x="44" y="642" width="180" height="44" rx="14" fill="#3F3F46"/>
+<text x="134.0" y="669.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Open live trip</text>
+</g>
+<g id="Button / End trip">
+<rect x="234" y="642" width="112" height="44" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="290.0" y="669.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">End trip</text>
+</g>
+</g>
+<g id="Bottom navigation">
+<rect x="0" y="760" width="390" height="84" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="760" x2="390" y2="760" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="14" y="772" width="52" height="28" rx="14" fill="#D4D4D8"/>
+<rect x="31" y="777" width="18" height="18" rx="4" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="40" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Home</text>
+<rect x="99" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="108" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Trip</text>
+<rect x="167" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="176" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Circles</text>
+<rect x="235" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="244" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Places</text>
+<g id="SOS button">
+<circle cx="336" cy="790" r="32" fill="#3F3F46" stroke="#A1A1AA" stroke-width="4"/>
+<text x="336" y="796" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">SOS</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="1060" y="2556" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">09  Start trip</text>
+<text x="1060" y="2584" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/start-trip</text>
+<g id="09 Start trip" transform="translate(1060 2600)">
+<clipPath id="frame09"><rect x="0" y="0" width="390" height="1400" rx="28"/></clipPath>
+<g clip-path="url(#frame09)"><rect id="Background" x="0" y="0" width="390" height="1400" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="App header">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Map / Destination picker">
+<clipPath id="clip09_100"><rect x="0" y="100" width="390" height="230"/></clipPath>
+<g clip-path="url(#clip09_100)">
+<rect x="0" y="100" width="390" height="230" rx="0" fill="#E4E4E7"/>
+<line x1="-140" y1="100" x2="0" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="-70" y1="100" x2="70" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="100" x2="140" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="70" y1="100" x2="210" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="140" y1="100" x2="280" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="210" y1="100" x2="350" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="280" y1="100" x2="420" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="350" y1="100" x2="490" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="420" y1="100" x2="560" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="490" y1="100" x2="630" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="560" y1="100" x2="700" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="630" y1="100" x2="770" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="700" y1="100" x2="840" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="770" y1="100" x2="910" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="138.33333333333334" x2="390" y2="168.33333333333334" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="176.66666666666669" x2="390" y2="206.66666666666669" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="215.0" x2="390" y2="245.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="253.33333333333334" x2="390" y2="283.33333333333337" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="291.66666666666663" x2="390" y2="321.66666666666663" stroke="#F4F4F5" stroke-width="6"/>
+<circle cx="241.8" cy="173.4" r="12" fill="#3F3F46"/>
+<path d="M234.8 179.4 L241.8 191.4 L248.8 179.4 Z" fill="#3F3F46"/>
+<circle cx="156.0" cy="226.5" r="18" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1"/>
+<circle cx="156.0" cy="226.5" r="8" fill="#3F3F46"/>
+</g>
+<text x="10" y="320" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#71717A" text-anchor="start">(c) OpenStreetMap</text>
+</g>
+<g id="Map buttons">
+<rect x="262" y="280" width="112" height="36" rx="18" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="318" y="303" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">My location</text>
+</g>
+<text x="24" y="366" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Where are you going?</text>
+<g id="Search destination">
+<rect x="24" y="386" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="44" y="418" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">Library, station, a street or an address</text>
+</g>
+<g id="Search results">
+<rect id="Card" x="24" y="446" width="342" height="150" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<g id="Row / Central Library">
+<rect x="36" y="459.0" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="76" y="468.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Central Library</text>
+<text x="76" y="488.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">MG Road, Bengaluru</text>
+<line x1="36" y1="496" x2="354" y2="496" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Central Station">
+<rect x="36" y="509.0" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="76" y="518.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Central Station</text>
+<text x="76" y="538.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Platform road</text>
+<line x1="36" y1="546" x2="354" y2="546" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Central Mall">
+<rect x="36" y="559.0" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="76" y="568.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Central Mall</text>
+<text x="76" y="588.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Residency Road</text>
+<line x1="36" y1="596" x2="354" y2="596" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+</g>
+<text x="24" y="642" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">When will you get there?</text>
+<g id="Input / Expected arrival">
+<text x="24" y="672" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Expected arrival</text>
+<rect x="24" y="680" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="711.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">7:40 PM</text>
+<text x="24" y="750.0" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">Travel time plus 10 minutes to spare</text>
+</g>
+<text x="24" y="799.4" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Share this trip with</text>
+<g id="Chip / Family">
+<rect x="24" y="819.4" width="75.6" height="34" rx="17" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="61.8" y="841.4" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">Family</text>
+</g>
+<g id="Chip / Flatmates">
+<rect x="107.6" y="819.4" width="98.39999999999999" height="34" rx="17" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1"/>
+<text x="156.79999999999998" y="841.4" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="middle">Flatmates</text>
+</g>
+<g id="Chip / Night shift">
+<rect x="214.0" y="819.4" width="113.6" height="34" rx="17" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1"/>
+<text x="270.8" y="841.4" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="middle">Night shift</text>
+</g>
+<g id="Input / Buddy (optional, nudged first)">
+<text x="24" y="881.4" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Buddy (optional, nudged first)</text>
+<rect x="24" y="889.4" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="920.4" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">No buddy</text>
+</g>
+<text x="24" y="961.4" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">If you press SOS, everyone in all your circles is</text>
+<text x="24" y="980.25" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">alerted.</text>
+<text x="24" y="1017.4" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Trip note</text>
+<g id="Input / Note for your circle">
+<text x="24" y="1047.4" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Note for your circle</text>
+<rect x="24" y="1055.4" width="342" height="80" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="1100.4" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">Taking the 7:10 bus, wearing a blue jacket</text>
+<text x="24" y="1153.4" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">Optional. Anything that helps your circle, like the</text>
+<text x="24" y="1170.8000000000002" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">bus you are taking.</text>
+</g>
+<g id="Button / Start trip">
+<rect x="24" y="1216.2" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="1247.2" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Start trip</text>
+</g>
+<g id="Bottom navigation">
+<rect x="0" y="1316" width="390" height="84" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="1316" x2="390" y2="1316" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="31" y="1333" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="40" y="1372" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Home</text>
+<rect x="82" y="1328" width="52" height="28" rx="14" fill="#D4D4D8"/>
+<rect x="99" y="1333" width="18" height="18" rx="4" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="108" y="1372" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Trip</text>
+<rect x="167" y="1333" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="176" y="1372" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Circles</text>
+<rect x="235" y="1333" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="244" y="1372" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Places</text>
+<g id="SOS button">
+<circle cx="336" cy="1346" r="32" fill="#3F3F46" stroke="#A1A1AA" stroke-width="4"/>
+<text x="336" y="1352" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">SOS</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="1400" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="1530" y="2556" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">10  Location permission</text>
+<text x="1530" y="2584" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">Start trip &gt; first time</text>
+<g id="10 Location permission" transform="translate(1530 2600)">
+<clipPath id="frame10"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame10)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="App header">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Map / Destination picker">
+<clipPath id="clip10_100"><rect x="0" y="100" width="390" height="230"/></clipPath>
+<g clip-path="url(#clip10_100)">
+<rect x="0" y="100" width="390" height="230" rx="0" fill="#E4E4E7"/>
+<line x1="-140" y1="100" x2="0" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="-70" y1="100" x2="70" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="100" x2="140" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="70" y1="100" x2="210" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="140" y1="100" x2="280" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="210" y1="100" x2="350" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="280" y1="100" x2="420" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="350" y1="100" x2="490" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="420" y1="100" x2="560" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="490" y1="100" x2="630" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="560" y1="100" x2="700" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="630" y1="100" x2="770" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="700" y1="100" x2="840" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="770" y1="100" x2="910" y2="330" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="138.33333333333334" x2="390" y2="168.33333333333334" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="176.66666666666669" x2="390" y2="206.66666666666669" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="215.0" x2="390" y2="245.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="253.33333333333334" x2="390" y2="283.33333333333337" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="291.66666666666663" x2="390" y2="321.66666666666663" stroke="#F4F4F5" stroke-width="6"/>
+<circle cx="241.8" cy="173.4" r="12" fill="#3F3F46"/>
+<path d="M234.8 179.4 L241.8 191.4 L248.8 179.4 Z" fill="#3F3F46"/>
+<circle cx="156.0" cy="226.5" r="18" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1"/>
+<circle cx="156.0" cy="226.5" r="8" fill="#3F3F46"/>
+</g>
+<text x="10" y="320" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#71717A" text-anchor="start">(c) OpenStreetMap</text>
+</g>
+<rect id="Scrim" x="0" y="0" width="390" height="844" fill="#18181B" fill-opacity="0.45"/>
+<g id="Dialog">
+<rect x="20" y="200" width="350" height="420" rx="24" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="244.0" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle uses your location</text>
+<text x="44" y="268.7" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="700" fill="#27272A" text-anchor="start">during a trip</text>
+<text x="44" y="297.4" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">Your circle sees where you are only</text>
+<text x="44" y="317.7" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">while a trip is running. On the next</text>
+<text x="44" y="338.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">screen, choose &quot;While using the app&quot;.</text>
+<g id="Image / Permission prompt">
+<rect x="44" y="368.29999999999995" width="302" height="120" rx="16" fill="#F4F4F5" stroke="#D4D4D8" stroke-width="1"/>
+<line x1="44" y1="368.29999999999995" x2="346" y2="488.29999999999995" stroke="#D4D4D8" stroke-width="1"/>
+<line x1="346" y1="368.29999999999995" x2="44" y2="488.29999999999995" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="135.0" y="415.29999999999995" width="120" height="26" rx="6" fill="#F4F4F5"/>
+<text x="195.0" y="433.29999999999995" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600" fill="#71717A" text-anchor="middle">Permission prompt</text>
+</g>
+<g id="Button / Continue">
+<rect x="44" y="504.29999999999995" width="302" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="535.3" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Continue</text>
+</g>
+<g id="Button / Not now">
+<text x="195.0" y="585.3" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="middle">Not now</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2000" y="2556" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">11  Live trip</text>
+<text x="2000" y="2584" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/live-trip</text>
+<g id="11 Live trip" transform="translate(2000 2600)">
+<clipPath id="frame11"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame11)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="App header">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Map / Live route">
+<clipPath id="clip11_100"><rect x="0" y="100" width="390" height="420"/></clipPath>
+<g clip-path="url(#clip11_100)">
+<rect x="0" y="100" width="390" height="420" rx="0" fill="#E4E4E7"/>
+<line x1="-140" y1="100" x2="0" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="-70" y1="100" x2="70" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="100" x2="140" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="70" y1="100" x2="210" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="140" y1="100" x2="280" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="210" y1="100" x2="350" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="280" y1="100" x2="420" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="350" y1="100" x2="490" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="420" y1="100" x2="560" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="490" y1="100" x2="630" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="560" y1="100" x2="700" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="630" y1="100" x2="770" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="700" y1="100" x2="840" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="770" y1="100" x2="910" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="170.0" x2="390" y2="200.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="240.0" x2="390" y2="270.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="310.0" x2="390" y2="340.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="380.0" x2="390" y2="410.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="450.0" x2="390" y2="480.0" stroke="#F4F4F5" stroke-width="6"/>
+<path d="M60 460 C 120 331.0, 195.0 352.0, 310 170" fill="none" stroke="#3F3F46" stroke-width="4" stroke-dasharray="10 7"/>
+<circle cx="310" cy="156" r="12" fill="#3F3F46"/>
+<path d="M303 162 L310 174 L317 162 Z" fill="#3F3F46"/>
+<circle cx="60" cy="460" r="18" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1"/>
+<circle cx="60" cy="460" r="8" fill="#3F3F46"/>
+</g>
+<text x="10" y="510" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#71717A" text-anchor="start">(c) OpenStreetMap</text>
+</g>
+<g id="Map controls">
+<rect x="330" y="116" width="44" height="88" rx="12" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="352" y="146" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600" fill="#27272A" text-anchor="middle">+</text>
+<text x="352" y="190" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="600" fill="#27272A" text-anchor="middle">-</text>
+<rect x="16" y="116" width="128" height="34" rx="17" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="80" y="138" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Following you</text>
+</g>
+<g id="GPS banner">
+<rect x="16" y="448" width="100" height="36" rx="18" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<circle cx="36" cy="466" r="5" fill="#3F3F46"/>
+<text x="50" y="471" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">GPS on</text>
+</g>
+<g id="Trip panel">
+<path d="M0 524 Q0 500 24 500 L366 500 Q390 500 390 524 L390 844 L0 844 Z" fill="#FFFFFF" stroke="#D4D4D8"/>
+<rect id="Handle" x="173.0" y="510" width="44" height="5" rx="3" fill="#A1A1AA"/>
+</g>
+<rect x="24" y="526" width="74" height="24" rx="12" fill="#D4D4D8"/>
+<text x="61.0" y="542" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">En route</text>
+<text x="24" y="578" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#27272A" text-anchor="start">Central Library</text>
+<text x="24" y="602" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Arrive by 7:40 PM   Shared with: Family</text>
+<text x="24" y="628.0" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">Keep this page open and your screen on so your circle</text>
+<text x="24" y="645.4" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">can follow you.</text>
+<g id="Share links">
+<text x="24" y="680" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="start">Share links</text>
+<g id="Row / Mom">
+<circle cx="44" cy="714.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="721.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">M</text>
+<text x="78" y="711.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Mom</text>
+<text x="78" y="731.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Opened 2 min ago</text>
+<text x="366" y="719.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Copy</text>
+<line x1="24" y1="742" x2="366" y2="742" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+</g>
+<g id="Bottom navigation">
+<rect x="0" y="760" width="390" height="84" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="760" x2="390" y2="760" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="31" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="40" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Home</text>
+<rect x="82" y="772" width="52" height="28" rx="14" fill="#D4D4D8"/>
+<rect x="99" y="777" width="18" height="18" rx="4" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="108" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Trip</text>
+<rect x="167" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="176" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Circles</text>
+<rect x="235" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="244" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Places</text>
+<g id="SOS button">
+<circle cx="336" cy="790" r="32" fill="#3F3F46" stroke="#A1A1AA" stroke-width="4"/>
+<text x="336" y="796" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">SOS</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2470" y="2556" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">12  End trip (PIN)</text>
+<text x="2470" y="2584" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">Live trip &gt; End trip</text>
+<g id="12 End trip (PIN)" transform="translate(2470 2600)">
+<clipPath id="frame12"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame12)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="App header">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Map / Live route">
+<clipPath id="clip12_100"><rect x="0" y="100" width="390" height="420"/></clipPath>
+<g clip-path="url(#clip12_100)">
+<rect x="0" y="100" width="390" height="420" rx="0" fill="#E4E4E7"/>
+<line x1="-140" y1="100" x2="0" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="-70" y1="100" x2="70" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="100" x2="140" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="70" y1="100" x2="210" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="140" y1="100" x2="280" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="210" y1="100" x2="350" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="280" y1="100" x2="420" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="350" y1="100" x2="490" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="420" y1="100" x2="560" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="490" y1="100" x2="630" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="560" y1="100" x2="700" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="630" y1="100" x2="770" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="700" y1="100" x2="840" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="770" y1="100" x2="910" y2="520" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="170.0" x2="390" y2="200.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="240.0" x2="390" y2="270.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="310.0" x2="390" y2="340.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="380.0" x2="390" y2="410.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="450.0" x2="390" y2="480.0" stroke="#F4F4F5" stroke-width="6"/>
+<path d="M60 460 C 120 331.0, 195.0 352.0, 310 170" fill="none" stroke="#3F3F46" stroke-width="4" stroke-dasharray="10 7"/>
+<circle cx="310" cy="156" r="12" fill="#3F3F46"/>
+<path d="M303 162 L310 174 L317 162 Z" fill="#3F3F46"/>
+<circle cx="60" cy="460" r="18" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1"/>
+<circle cx="60" cy="460" r="8" fill="#3F3F46"/>
+</g>
+<text x="10" y="510" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#71717A" text-anchor="start">(c) OpenStreetMap</text>
+</g>
+<rect id="Scrim" x="0" y="0" width="390" height="844" fill="#18181B" fill-opacity="0.45"/>
+<g id="Dialog">
+<rect x="20" y="250" width="350" height="330" rx="24" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="294.0" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="700" fill="#27272A" text-anchor="start">Enter your PIN to end the</text>
+<text x="44" y="318.7" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="700" fill="#27272A" text-anchor="start">trip</text>
+<text x="44" y="347.4" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">This tells your circle that it was you.</text>
+<g id="PIN / Safe PIN">
+<text x="44" y="387.7" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Safe PIN</text>
+<rect x="44" y="395.7" width="302" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="423.7" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="423.7" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="423.7" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="423.7" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="423.7" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="423.7" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<g id="Button / End trip">
+<rect x="44" y="475.7" width="302" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="506.7" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">End trip</text>
+</g>
+<g id="Button / Keep trip">
+<text x="195.0" y="560.7" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="middle">Keep trip</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2940" y="2556" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">13  Check-in</text>
+<text x="2940" y="2584" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/checkin</text>
+<g id="13 Check-in" transform="translate(2940 2600)">
+<clipPath id="frame13"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame13)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Safety check-in</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<circle cx="195.0" cy="186.0" r="36.0" fill="#D4D4D8"/>
+<text x="195.0" y="270" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="800" fill="#27272A" text-anchor="middle">Did you get there?</text>
+<text x="195.0" y="302.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="middle">Central Library, expected at 7:40 PM</text>
+<g id="Button / I'm safe">
+<rect x="24" y="380" width="342" height="64" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="417.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">I'm safe</text>
+</g>
+<g id="Button / Need more time">
+<rect x="24" y="458" width="342" height="64" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="195.0" y="495.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Need more time</text>
+</g>
+<g id="Button / I need help">
+<rect x="24" y="536" width="342" height="64" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="2.5"/>
+<text x="195.0" y="573.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#27272A" text-anchor="middle">I need help</text>
+</g>
+<text x="195.0" y="640.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="middle">If you do not answer, your circle is alerted.</text></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+</g>
+<g id="Emergency">
+<text x="120" y="4210" font-family="Inter, Arial, sans-serif" font-size="40" font-weight="800" fill="#27272A">Emergency</text>
+<text x="120" y="4266" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">14  SOS countdown</text>
+<text x="120" y="4294" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/sos-countdown</text>
+<g id="14 SOS countdown" transform="translate(120 4310)">
+<clipPath id="frame14"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame14)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Countdown">
+<circle cx="195.0" cy="250" r="110" fill="#FFFFFF" stroke="#3F3F46" stroke-width="10"/>
+<text x="195.0" y="278" font-family="Inter, Arial, sans-serif" font-size="84" font-weight="800" fill="#27272A" text-anchor="middle">5</text>
+</g>
+<text x="195.0" y="410" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#27272A" text-anchor="middle">Sending SOS to your circle...</text>
+<text x="195.0" y="440.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="middle">Your SOS sends unless you enter your PIN.</text>
+<g id="PIN / Enter your PIN to cancel SOS">
+<text x="24" y="494" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Enter your PIN to cancel SOS</text>
+<rect x="24" y="502" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="530" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="530" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="530" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="530" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="530" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="530" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<g id="Button / Cancel SOS">
+<rect x="24" y="600" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="195.0" y="631.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Cancel SOS</text>
+</g>
+<g id="Button / Call 112">
+<rect x="24" y="664" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="2.5"/>
+<text x="195.0" y="695.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#27272A" text-anchor="middle">Call 112</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="590" y="4266" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">15  SOS sent</text>
+<text x="590" y="4294" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/sos-countdown (sent)</text>
+<g id="15 SOS sent" transform="translate(590 4310)">
+<clipPath id="frame15"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame15)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<circle cx="195.0" cy="160.0" r="40.0" fill="#D4D4D8"/>
+<text x="195.0" y="250" font-family="Inter, Arial, sans-serif" font-size="28" font-weight="800" fill="#27272A" text-anchor="middle">SOS sent</text>
+<text x="195.0" y="280" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="middle">Alerted by email and SMS</text>
+<g id="Alerted people">
+<rect id="Card" x="24" y="310" width="342" height="200" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<g id="Row / Mom">
+<circle cx="60" cy="342.0" r="20" fill="#D4D4D8"/>
+<text x="60" y="349.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">M</text>
+<text x="94" y="339.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Mom</text>
+<text x="94" y="359.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Family</text>
+<line x1="40" y1="374" x2="350" y2="374" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Rahul">
+<circle cx="60" cy="406.0" r="20" fill="#D4D4D8"/>
+<text x="60" y="413.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">R</text>
+<text x="94" y="403.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Rahul</text>
+<text x="94" y="423.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Flatmates</text>
+<line x1="40" y1="438" x2="350" y2="438" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Priya">
+<circle cx="60" cy="470.0" r="20" fill="#D4D4D8"/>
+<text x="60" y="477.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">P</text>
+<text x="94" y="467.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Priya</text>
+<text x="94" y="487.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Night shift</text>
+</g>
+</g>
+<text x="24" y="540.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Your live location is shared with them until you</text>
+<text x="24" y="558.85" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">cancel.</text>
+<g id="Button / Call 112">
+<rect x="24" y="600" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="2.5"/>
+<text x="195.0" y="631.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#27272A" text-anchor="middle">Call 112</text>
+</g>
+<g id="Button / Back">
+<text x="195.0" y="695.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="middle">Back</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="1060" y="4266" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">16  Fake call setup</text>
+<text x="1060" y="4294" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">Home &gt; Fake call</text>
+<g id="16 Fake call setup" transform="translate(1060 4310)">
+<clipPath id="frame16"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame16)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Fake call</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="136.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">Get a realistic incoming call to leave an</text>
+<text x="24" y="156.3" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">awkward or unsafe moment.</text>
+<g id="Input / Caller name">
+<text x="24" y="184" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Caller name</text>
+<rect x="24" y="192" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="223.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">Mom</text>
+</g>
+<text x="24" y="280" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Delay</text>
+<g id="Chip / Now">
+<rect x="24" y="300" width="52.8" height="34" rx="17" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1"/>
+<text x="50.4" y="322" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="middle">Now</text>
+</g>
+<g id="Chip / 10 s">
+<rect x="84.8" y="300" width="60.4" height="34" rx="17" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="115.0" y="322" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">10 s</text>
+</g>
+<g id="Chip / 1 min">
+<rect x="153.2" y="300" width="68.0" height="34" rx="17" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1"/>
+<text x="187.2" y="322" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="middle">1 min</text>
+</g>
+<g id="Chip / 5 min">
+<rect x="229.2" y="300" width="68.0" height="34" rx="17" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1"/>
+<text x="263.2" y="322" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="middle">5 min</text>
+</g>
+<text x="24" y="366.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Keep SafeCircle open, or start a trip, so the</text>
+<text x="24" y="384.85" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">call can ring.</text>
+<g id="Button / Start">
+<rect x="24" y="744" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="775.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Start</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="1530" y="4266" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">17  Fake call, incoming</text>
+<text x="1530" y="4294" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">Fake call &gt; ringing</text>
+<g id="17 Fake call, incoming" transform="translate(1530 4310)">
+<clipPath id="frame17"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame17)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#3F3F46"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#FFFFFF" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#FFFFFF" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#FFFFFF"/>
+</g>
+<circle cx="195.0" cy="220" r="56" fill="#D4D4D8"/>
+<text x="195.0" y="239.6" font-family="Inter, Arial, sans-serif" font-size="47.6" font-weight="700" fill="#27272A" text-anchor="middle">M</text>
+<text x="195.0" y="330" font-family="Inter, Arial, sans-serif" font-size="32" font-weight="700" fill="#FFFFFF" text-anchor="middle">Mom</text>
+<text x="195.0" y="362" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#D4D4D8" text-anchor="middle">Incoming call   Mobile</text>
+<g id="Decline">
+<circle cx="100" cy="680" r="36" fill="#71717A"/>
+<text x="100" y="740" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF" text-anchor="middle">Decline</text>
+</g>
+<g id="Accept">
+<circle cx="290" cy="680" r="36" fill="#FFFFFF"/>
+<text x="290" y="740" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF" text-anchor="middle">Accept</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2000" y="4266" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">18  Fake call, in call</text>
+<text x="2000" y="4294" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">Fake call &gt; accepted</text>
+<g id="18 Fake call, in call" transform="translate(2000 4310)">
+<clipPath id="frame18"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame18)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#3F3F46"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#FFFFFF" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#FFFFFF" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#FFFFFF"/>
+</g>
+<text x="195.0" y="150" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="700" fill="#FFFFFF" text-anchor="middle">Mom</text>
+<text x="195.0" y="182" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#D4D4D8" text-anchor="middle">00:12</text>
+<g id="Caption">
+<rect x="24" y="230" width="342" height="90" rx="16" fill="#52525B"/>
+<text x="44" y="266.0" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="400" fill="#FFFFFF" text-anchor="start">Hi, where are you right now?</text>
+</g>
+<g id="Call controls">
+<circle cx="85" cy="480" r="32" fill="#52525B"/>
+<text x="85" y="536" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" fill="#FFFFFF" text-anchor="middle">Mute</text>
+<circle cx="195" cy="480" r="32" fill="#52525B"/>
+<text x="195" y="536" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" fill="#FFFFFF" text-anchor="middle">Keypad</text>
+<circle cx="305" cy="480" r="32" fill="#52525B"/>
+<text x="305" y="536" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" fill="#FFFFFF" text-anchor="middle">Speaker</text>
+</g>
+<g id="End call">
+<circle cx="195.0" cy="680" r="36" fill="#71717A"/>
+<text x="195.0" y="740" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" fill="#FFFFFF" text-anchor="middle">End</text>
+</g>
+<text x="195.0" y="790.0" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="400" fill="#A1A1AA" text-anchor="middle">A long press here can send a quiet SOS.</text></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+</g>
+<g id="Circles and following">
+<text x="120" y="5364" font-family="Inter, Arial, sans-serif" font-size="40" font-weight="800" fill="#27272A">Circles and following</text>
+<text x="120" y="5420" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">19  Following</text>
+<text x="120" y="5448" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/following</text>
+<g id="19 Following" transform="translate(120 5464)">
+<clipPath id="frame19"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame19)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="App header">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="142" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#27272A" text-anchor="start">Following</text>
+<text x="24" y="184" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">On a trip now</text>
+<g id="Trip card / Priya">
+<rect id="Card" x="24" y="204" width="342" height="210" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<circle cx="60" cy="244" r="20" fill="#D4D4D8"/>
+<text x="60" y="251.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">P</text>
+<text x="92" y="240" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#27272A" text-anchor="start">Priya</text>
+<text x="92" y="260" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">To Hostel Block C</text>
+<rect x="272" y="228" width="74" height="24" rx="12" fill="#D4D4D8"/>
+<text x="309.0" y="244" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">En route</text>
+<g id="Map / Mini map">
+<clipPath id="clip19_282"><rect x="40" y="282" width="310" height="100"/></clipPath>
+<g clip-path="url(#clip19_282)">
+<rect x="40" y="282" width="310" height="100" rx="0" fill="#E4E4E7"/>
+<line x1="-100" y1="282" x2="40" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="-30" y1="282" x2="110" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="40" y1="282" x2="180" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="110" y1="282" x2="250" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="180" y1="282" x2="320" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="250" y1="282" x2="390" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="320" y1="282" x2="460" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="390" y1="282" x2="530" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="460" y1="282" x2="600" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="530" y1="282" x2="670" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="600" y1="282" x2="740" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="670" y1="282" x2="810" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="740" y1="282" x2="880" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="810" y1="282" x2="950" y2="382" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="40" y1="298.6666666666667" x2="350" y2="328.6666666666667" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="40" y1="315.3333333333333" x2="350" y2="345.3333333333333" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="40" y1="332.0" x2="350" y2="362.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="40" y1="348.6666666666667" x2="350" y2="378.6666666666667" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="40" y1="365.3333333333333" x2="350" y2="395.3333333333333" stroke="#F4F4F5" stroke-width="6"/>
+<path d="M100 322 C 160 337.0, 195.0 342.0, 270 352" fill="none" stroke="#3F3F46" stroke-width="4" stroke-dasharray="10 7"/>
+<circle cx="270" cy="338" r="12" fill="#3F3F46"/>
+<path d="M263 344 L270 356 L277 344 Z" fill="#3F3F46"/>
+<circle cx="100" cy="322" r="18" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1"/>
+<circle cx="100" cy="322" r="8" fill="#3F3F46"/>
+</g>
+<text x="50" y="372" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#71717A" text-anchor="start">(c) OpenStreetMap</text>
+</g>
+<text x="40" y="402" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="600" fill="#71717A" text-anchor="start">Open to see the live map</text>
+</g>
+<text x="24" y="460" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Last 48 hours</text>
+<g id="Row / Rahul">
+<circle cx="44" cy="514.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="521.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">R</text>
+<text x="78" y="511.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Rahul</text>
+<text x="78" y="531.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Arrived safe at Station, 6:10 PM</text>
+<text x="366" y="520.0" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#71717A" text-anchor="end">&gt;</text>
+<line x1="24" y1="548" x2="366" y2="548" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Mom">
+<circle cx="44" cy="582.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="589.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">M</text>
+<text x="78" y="579.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Mom</text>
+<text x="78" y="599.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Not on a trip</text>
+<text x="366" y="588.0" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#71717A" text-anchor="end">&gt;</text>
+<line x1="24" y1="616" x2="366" y2="616" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Bottom navigation">
+<rect x="0" y="760" width="390" height="84" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="760" x2="390" y2="760" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="14" y="772" width="52" height="28" rx="14" fill="#D4D4D8"/>
+<rect x="31" y="777" width="18" height="18" rx="4" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="40" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Home</text>
+<rect x="99" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="108" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Trip</text>
+<rect x="167" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="176" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Circles</text>
+<rect x="235" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="244" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Places</text>
+<g id="SOS button">
+<circle cx="336" cy="790" r="32" fill="#3F3F46" stroke="#A1A1AA" stroke-width="4"/>
+<text x="336" y="796" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">SOS</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="590" y="5420" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">20  Circle member trip</text>
+<text x="590" y="5448" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/family/person/:userId</text>
+<g id="20 Circle member trip" transform="translate(590 5464)">
+<clipPath id="frame20"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame20)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Priya</text>
+<text x="366" y="78" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Call</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Map / Member route">
+<clipPath id="clip20_100"><rect x="0" y="100" width="390" height="290"/></clipPath>
+<g clip-path="url(#clip20_100)">
+<rect x="0" y="100" width="390" height="290" rx="0" fill="#E4E4E7"/>
+<line x1="-140" y1="100" x2="0" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="-70" y1="100" x2="70" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="100" x2="140" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="70" y1="100" x2="210" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="140" y1="100" x2="280" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="210" y1="100" x2="350" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="280" y1="100" x2="420" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="350" y1="100" x2="490" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="420" y1="100" x2="560" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="490" y1="100" x2="630" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="560" y1="100" x2="700" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="630" y1="100" x2="770" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="700" y1="100" x2="840" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="770" y1="100" x2="910" y2="390" stroke="#D9D9DE" stroke-width="10"/>
+<line x1="0" y1="148.33333333333334" x2="390" y2="178.33333333333334" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="196.66666666666669" x2="390" y2="226.66666666666669" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="245.0" x2="390" y2="275.0" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="293.33333333333337" x2="390" y2="323.33333333333337" stroke="#F4F4F5" stroke-width="6"/>
+<line x1="0" y1="341.66666666666663" x2="390" y2="371.66666666666663" stroke="#F4F4F5" stroke-width="6"/>
+<path d="M60 330 C 120 259.5, 195.0 274.0, 310 170" fill="none" stroke="#3F3F46" stroke-width="4" stroke-dasharray="10 7"/>
+<circle cx="310" cy="156" r="12" fill="#3F3F46"/>
+<path d="M303 162 L310 174 L317 162 Z" fill="#3F3F46"/>
+<circle cx="60" cy="330" r="18" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1"/>
+<circle cx="60" cy="330" r="8" fill="#3F3F46"/>
+</g>
+<text x="10" y="380" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="500" fill="#71717A" text-anchor="start">(c) OpenStreetMap</text>
+</g>
+<g id="Status">
+<rect x="24" y="410" width="74" height="24" rx="12" fill="#D4D4D8"/>
+<text x="61.0" y="426" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">En route</text>
+<text x="24" y="462" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="800" fill="#27272A" text-anchor="start">Hostel Block C</text>
+<text x="24" y="486" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Expected 8:15 PM   Last seen 1 min ago</text>
+</g>
+<g id="Button / Call Priya">
+<rect x="24" y="510" width="166" height="48" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="107.0" y="539.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Call Priya</text>
+</g>
+<g id="Button / Call 112">
+<rect x="200" y="510" width="166" height="48" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="2.5"/>
+<text x="283.0" y="539.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#27272A" text-anchor="middle">Call 112</text>
+</g>
+<g id="Respond">
+<text x="24" y="588" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="start">Tell the others</text>
+<g id="Chip / I am on my way">
+<rect x="24" y="600" width="136.39999999999998" height="34" rx="17" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1"/>
+<text x="92.19999999999999" y="622" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="middle">I am on my way</text>
+</g>
+<g id="Chip / I am checking on them">
+<rect x="168.39999999999998" y="600" width="189.6" height="34" rx="17" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1"/>
+<text x="263.2" y="622" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="middle">I am checking on them</text>
+</g>
+<g id="Chip / I have reached them">
+<rect x="24" y="644" width="174.4" height="34" rx="17" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1"/>
+<text x="111.2" y="666" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="middle">I have reached them</text>
+</g>
+</g>
+<text x="24" y="714" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Who is helping</text>
+<g id="Row / Rahul is on the way">
+<circle cx="44" cy="758.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="765.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">R</text>
+<text x="78" y="755.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Rahul is on the way</text>
+<text x="78" y="775.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">2 min ago</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="1060" y="5420" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">21  Notifications</text>
+<text x="1060" y="5448" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/notifications</text>
+<g id="21 Notifications" transform="translate(1060 5464)">
+<clipPath id="frame21"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame21)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Notifications</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Priya started a trip to Hostel Block C.">
+<circle cx="29" cy="146.0" r="5" fill="#3F3F46"/>
+<text x="46" y="143.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Priya started a trip to Hostel Block C.</text>
+<text x="46" y="163.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">2 min ago</text>
+<line x1="24" y1="182" x2="366" y2="182" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Rahul arrived safely at Station.">
+<circle cx="29" cy="218.0" r="5" fill="#3F3F46"/>
+<text x="46" y="215.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Rahul arrived safely at Station.</text>
+<text x="46" y="235.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">1 h ago</text>
+<line x1="24" y1="254" x2="366" y2="254" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Mom joined Family.">
+<text x="24" y="287.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Mom joined Family.</text>
+<text x="24" y="307.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Yesterday</text>
+<line x1="24" y1="326" x2="366" y2="326" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Asha invited you to Night shift.">
+<text x="24" y="359.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Asha invited you to Night shift.</text>
+<text x="24" y="379.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Yesterday</text>
+<line x1="24" y1="398" x2="366" y2="398" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Rahul has not confirmed arrival at Gym.">
+<text x="24" y="431.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Rahul has not confirmed arrival at Gym.</text>
+<text x="24" y="451.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">2 days ago</text>
+<line x1="24" y1="470" x2="366" y2="470" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Button / Open Following">
+<rect x="24" y="744" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="195.0" y="775.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Open Following</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="1530" y="5420" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">22  Circles</text>
+<text x="1530" y="5448" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/circle (Circles tab)</text>
+<g id="22 Circles" transform="translate(1530 5464)">
+<clipPath id="frame22"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame22)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="App header">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="142" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#27272A" text-anchor="start">Circles</text>
+<g id="Tabs">
+<text x="100" y="186" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Circles</text>
+<text x="290" y="186" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="500" fill="#71717A" text-anchor="middle">Contacts</text>
+<line x1="0" y1="200" x2="390" y2="200" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="24" y="197" width="152" height="3" rx="0" fill="#3F3F46"/>
+</g>
+<g id="Button / New circle">
+<rect x="24" y="220" width="166" height="46" rx="14" fill="#3F3F46"/>
+<text x="107.0" y="248.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">New circle</text>
+</g>
+<g id="Button / Join with code">
+<rect x="200" y="220" width="166" height="46" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="283.0" y="248.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Join with code</text>
+</g>
+<g id="Invite">
+<rect id="Card" x="24" y="284" width="342" height="106" rx="16" fill="#F4F4F5" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="316" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="start">Asha invited you to Night shift</text>
+<g id="Button / Accept">
+<rect x="44" y="332" width="140" height="42" rx="14" fill="#3F3F46"/>
+<text x="114.0" y="358.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Accept</text>
+</g>
+<g id="Button / Decline">
+<rect x="194" y="332" width="140" height="42" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="264.0" y="358.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Decline</text>
+</g>
+</g>
+<g id="Circle card / Family">
+<rect id="Card" x="24" y="408" width="342" height="136" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="444" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Family</text>
+<rect x="293" y="428" width="53" height="24" rx="12" fill="#D4D4D8"/>
+<text x="319.5" y="444" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Owner</text>
+<text x="44" y="470" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">4 members</text>
+<circle cx="56" cy="504" r="14" fill="#D4D4D8"/>
+<text x="56" y="508.9" font-family="Inter, Arial, sans-serif" font-size="11.9" font-weight="700" fill="#27272A" text-anchor="middle">A</text>
+<circle cx="82" cy="504" r="14" fill="#D4D4D8"/>
+<text x="82" y="508.9" font-family="Inter, Arial, sans-serif" font-size="11.9" font-weight="700" fill="#27272A" text-anchor="middle">B</text>
+<circle cx="108" cy="504" r="14" fill="#D4D4D8"/>
+<text x="108" y="508.9" font-family="Inter, Arial, sans-serif" font-size="11.9" font-weight="700" fill="#27272A" text-anchor="middle">C</text>
+<circle cx="134" cy="504" r="14" fill="#D4D4D8"/>
+<text x="134" y="508.9" font-family="Inter, Arial, sans-serif" font-size="11.9" font-weight="700" fill="#27272A" text-anchor="middle">D</text>
+<text x="346" y="510" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#71717A" text-anchor="end">Code K7P2QX   Copy   Share</text>
+</g>
+<g id="Circle card / Flatmates">
+<rect id="Card" x="24" y="558" width="342" height="136" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="594" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Flatmates</text>
+<rect x="293" y="578" width="53" height="24" rx="12" fill="#D4D4D8"/>
+<text x="319.5" y="594" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Owner</text>
+<text x="44" y="620" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">3 members</text>
+<circle cx="56" cy="654" r="14" fill="#D4D4D8"/>
+<text x="56" y="658.9" font-family="Inter, Arial, sans-serif" font-size="11.9" font-weight="700" fill="#27272A" text-anchor="middle">A</text>
+<circle cx="82" cy="654" r="14" fill="#D4D4D8"/>
+<text x="82" y="658.9" font-family="Inter, Arial, sans-serif" font-size="11.9" font-weight="700" fill="#27272A" text-anchor="middle">B</text>
+<circle cx="108" cy="654" r="14" fill="#D4D4D8"/>
+<text x="108" y="658.9" font-family="Inter, Arial, sans-serif" font-size="11.9" font-weight="700" fill="#27272A" text-anchor="middle">C</text>
+<text x="346" y="660" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#71717A" text-anchor="end">Code M3ZT8A   Copy   Share</text>
+</g>
+<g id="Bottom navigation">
+<rect x="0" y="760" width="390" height="84" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="760" x2="390" y2="760" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="31" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="40" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Home</text>
+<rect x="99" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="108" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Trip</text>
+<rect x="150" y="772" width="52" height="28" rx="14" fill="#D4D4D8"/>
+<rect x="167" y="777" width="18" height="18" rx="4" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="176" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Circles</text>
+<rect x="235" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="244" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Places</text>
+<g id="SOS button">
+<circle cx="336" cy="790" r="32" fill="#3F3F46" stroke="#A1A1AA" stroke-width="4"/>
+<text x="336" y="796" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">SOS</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2000" y="5420" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">23  Contacts</text>
+<text x="2000" y="5448" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/circle (Contacts tab)</text>
+<g id="23 Contacts" transform="translate(2000 5464)">
+<clipPath id="frame23"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame23)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="App header">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="142" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#27272A" text-anchor="start">Circles</text>
+<g id="Tabs">
+<text x="100" y="186" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="500" fill="#71717A" text-anchor="middle">Circles</text>
+<text x="290" y="186" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Contacts</text>
+<line x1="0" y1="200" x2="390" y2="200" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="214" y="197" width="152" height="3" rx="0" fill="#3F3F46"/>
+</g>
+<g id="Search">
+<rect x="24" y="220" width="342" height="48" rx="24" fill="#F4F4F5"/>
+<text x="52" y="250" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">Search by name</text>
+</g>
+<g id="Row / Mom">
+<circle cx="44" cy="320.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="327.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">M</text>
+<text x="78" y="317.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Mom</text>
+<text x="78" y="337.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Family</text>
+<text x="366" y="325.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Call</text>
+<line x1="24" y1="356" x2="366" y2="356" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Priya">
+<circle cx="44" cy="392.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="399.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">P</text>
+<text x="78" y="389.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Priya</text>
+<text x="78" y="409.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Night shift</text>
+<text x="366" y="397.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Call</text>
+<line x1="24" y1="428" x2="366" y2="428" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Rahul">
+<circle cx="44" cy="464.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="471.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">R</text>
+<text x="78" y="461.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Rahul</text>
+<text x="78" y="481.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Flatmates, Family</text>
+<text x="366" y="469.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Call</text>
+<line x1="24" y1="500" x2="366" y2="500" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Zoya">
+<circle cx="44" cy="536.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="543.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">Z</text>
+<text x="78" y="533.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Zoya</text>
+<text x="78" y="553.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Flatmates</text>
+<text x="366" y="541.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Call</text>
+<line x1="24" y1="572" x2="366" y2="572" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Bottom navigation">
+<rect x="0" y="760" width="390" height="84" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="760" x2="390" y2="760" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="31" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="40" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Home</text>
+<rect x="99" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="108" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Trip</text>
+<rect x="150" y="772" width="52" height="28" rx="14" fill="#D4D4D8"/>
+<rect x="167" y="777" width="18" height="18" rx="4" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="176" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Circles</text>
+<rect x="235" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="244" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Places</text>
+<g id="SOS button">
+<circle cx="336" cy="790" r="32" fill="#3F3F46" stroke="#A1A1AA" stroke-width="4"/>
+<text x="336" y="796" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">SOS</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2470" y="5420" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">24  Circle detail</text>
+<text x="2470" y="5448" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/circle/:id</text>
+<g id="24 Circle detail" transform="translate(2470 5464)">
+<clipPath id="frame24"><rect x="0" y="0" width="390" height="1060" rx="28"/></clipPath>
+<g clip-path="url(#frame24)"><rect id="Background" x="0" y="0" width="390" height="1060" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Circle</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Title row">
+<text x="24" y="150" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#27272A" text-anchor="start">Family</text>
+<text x="240" y="148" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="start">Rename</text>
+<rect x="313" y="132" width="53" height="24" rx="12" fill="#D4D4D8"/>
+<text x="339.5" y="148" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Owner</text>
+</g>
+<g id="Join code">
+<rect id="Card" x="24" y="176" width="342" height="170" rx="16" fill="#F4F4F5" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="208" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="start">Join code</text>
+<text x="44" y="230.0" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">Anyone with this code joins at once, so share</text>
+<text x="44" y="247.4" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">it only with people you trust.</text>
+<text x="44" y="296" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#27272A" text-anchor="start">K7P2QX</text>
+<text x="346" y="294" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Copy   Share</text>
+<text x="44" y="330" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#71717A" text-anchor="start">Rotate code</text>
+</g>
+<text x="24" y="386" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Members</text>
+<g id="Row / Asha (you)">
+<circle cx="44" cy="438.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="445.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">A</text>
+<text x="78" y="435.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Asha (you)</text>
+<text x="78" y="455.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Owner</text>
+<line x1="24" y1="470" x2="366" y2="470" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Mom">
+<circle cx="44" cy="502.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="509.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">M</text>
+<text x="78" y="499.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Mom</text>
+<text x="78" y="519.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Joined 3 Nov</text>
+<text x="366" y="507.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Remove</text>
+<line x1="24" y1="534" x2="366" y2="534" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Rahul">
+<circle cx="44" cy="566.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="573.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">R</text>
+<text x="78" y="563.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Rahul</text>
+<text x="78" y="583.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Joined 5 Nov</text>
+<text x="366" y="571.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Remove</text>
+<line x1="24" y1="598" x2="366" y2="598" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="634" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Add people</text>
+<g id="Add people search">
+<rect x="24" y="654" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="44" y="686" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">Their full name</text>
+</g>
+<text x="24" y="726.0" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">Type at least 3 letters. They must have a SafeCircle</text>
+<text x="24" y="743.4" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">account.</text>
+<g id="Row / Priya Nair">
+<circle cx="44" cy="781.0" r="20" fill="#D4D4D8"/>
+<text x="44" y="788.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">P</text>
+<text x="78" y="786.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Priya Nair</text>
+<text x="366" y="786.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Invite</text>
+<line x1="24" y1="808" x2="366" y2="808" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="836" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="start">Get email alerts only (no app)</text>
+<g id="Button / Leave circle">
+<rect x="24" y="870" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="195.0" y="901.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Leave circle</text>
+</g>
+<g id="Button / Delete circle">
+<rect x="24" y="934" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="195.0" y="965.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Delete circle</text>
+</g></g>
+<rect x="0" y="0" width="390" height="1060" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2940" y="5420" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">25  New circle (dialog)</text>
+<text x="2940" y="5448" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">Circles &gt; New circle</text>
+<g id="25 New circle (dialog)" transform="translate(2940 5464)">
+<clipPath id="frame25"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame25)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="App header">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<rect id="Scrim" x="0" y="0" width="390" height="844" fill="#18181B" fill-opacity="0.45"/>
+<g id="Dialog">
+<rect x="20" y="260" width="350" height="270" rx="24" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="304.0" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="700" fill="#27272A" text-anchor="start">New circle</text>
+<g id="Input / Circle name">
+<text x="44" y="350.7" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Circle name</text>
+<rect x="44" y="358.7" width="302" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="60" y="389.7" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">Family, Flatmates, Night shift</text>
+</g>
+<g id="Button / Cancel">
+<rect x="44" y="452.7" width="145.0" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="116.5" y="483.7" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Cancel</text>
+</g>
+<g id="Button / Create">
+<rect x="201.0" y="452.7" width="145.0" height="52" rx="14" fill="#3F3F46"/>
+<text x="273.5" y="483.7" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Create</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="3410" y="5420" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">26  Join with code (dialog)</text>
+<text x="3410" y="5448" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">Circles &gt; Join with code</text>
+<g id="26 Join with code (dialog)" transform="translate(3410 5464)">
+<clipPath id="frame26"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame26)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="App header">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<rect id="Scrim" x="0" y="0" width="390" height="844" fill="#18181B" fill-opacity="0.45"/>
+<g id="Dialog">
+<rect x="20" y="260" width="350" height="290" rx="24" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<text x="44" y="304.0" font-family="Inter, Arial, sans-serif" font-size="19" font-weight="700" fill="#27272A" text-anchor="start">Join with code</text>
+<text x="44" y="332.7" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">Ask the circle owner for their 6-letter</text>
+<text x="44" y="353.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="start">code.</text>
+<g id="Input / Circle code">
+<text x="44" y="397.3" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Circle code</text>
+<rect x="44" y="405.3" width="302" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="60" y="436.3" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">ABC123</text>
+</g>
+<g id="Button / Cancel">
+<rect x="44" y="499.3" width="145.0" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="116.5" y="530.3" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Cancel</text>
+</g>
+<g id="Button / Join">
+<rect x="201.0" y="499.3" width="145.0" height="52" rx="14" fill="#3F3F46"/>
+<text x="273.5" y="530.3" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Join</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+</g>
+<g id="Places and settings">
+<text x="120" y="6734" font-family="Inter, Arial, sans-serif" font-size="40" font-weight="800" fill="#27272A">Places and settings</text>
+<text x="120" y="6790" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">27  Safe places</text>
+<text x="120" y="6818" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/places</text>
+<g id="27 Safe places" transform="translate(120 6834)">
+<clipPath id="frame27"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame27)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="App header">
+<circle cx="36" cy="72" r="12" fill="#3F3F46"/>
+<text x="56" y="78" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">SafeCircle</text>
+<text x="366" y="77" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#71717A" text-anchor="end">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="142" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="800" fill="#27272A" text-anchor="start">Safe places</text>
+<g id="Chip / Police">
+<rect x="24" y="162" width="75.6" height="34" rx="17" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="61.8" y="184" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">Police</text>
+</g>
+<g id="Chip / Hospitals">
+<rect x="107.6" y="162" width="98.39999999999999" height="34" rx="17" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1"/>
+<text x="156.79999999999998" y="184" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="middle">Hospitals</text>
+</g>
+<g id="Chip / Open shops">
+<rect x="214.0" y="162" width="106.0" height="34" rx="17" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1"/>
+<text x="267.0" y="184" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="middle">Open shops</text>
+</g>
+<g id="View toggle">
+<rect x="24" y="210" width="342" height="40" rx="20" fill="#F4F4F5"/>
+<rect x="28" y="214" width="167.0" height="32" rx="16" fill="#FFFFFF"/>
+<text x="109.5" y="236" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#27272A" text-anchor="middle">List view</text>
+<text x="280.5" y="236" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#71717A" text-anchor="middle">Map view</text>
+</g>
+<g id="Row / Cubbon Park Police Station">
+<rect x="24" y="288.0" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="64" y="297.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Cubbon Park Police Station</text>
+<text x="64" y="317.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">0.6 km   Open now</text>
+<text x="366" y="305.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Directions</text>
+<line x1="24" y1="338" x2="366" y2="338" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Halasuru Police Station">
+<rect x="24" y="364.0" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="64" y="373.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Halasuru Police Station</text>
+<text x="64" y="393.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">1.4 km</text>
+<text x="366" y="381.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Directions</text>
+<line x1="24" y1="414" x2="366" y2="414" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Ashok Nagar Police Station">
+<rect x="24" y="440.0" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="64" y="449.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Ashok Nagar Police Station</text>
+<text x="64" y="469.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">2.1 km</text>
+<text x="366" y="457.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Directions</text>
+<line x1="24" y1="490" x2="366" y2="490" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Women Police Station">
+<rect x="24" y="516.0" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="64" y="525.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Women Police Station</text>
+<text x="64" y="545.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">3.0 km</text>
+<text x="366" y="533.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Directions</text>
+<line x1="24" y1="566" x2="366" y2="566" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Bottom navigation">
+<rect x="0" y="760" width="390" height="84" rx="0" fill="#FFFFFF"/>
+<line x1="0" y1="760" x2="390" y2="760" stroke="#D4D4D8" stroke-width="1"/>
+<rect x="31" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="40" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Home</text>
+<rect x="99" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="108" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Trip</text>
+<rect x="167" y="777" width="18" height="18" rx="4" fill="none" stroke="#3F3F46" stroke-width="1"/>
+<text x="176" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="500" fill="#71717A" text-anchor="middle">Circles</text>
+<rect x="218" y="772" width="52" height="28" rx="14" fill="#D4D4D8"/>
+<rect x="235" y="777" width="18" height="18" rx="4" fill="#3F3F46" stroke="#3F3F46" stroke-width="1"/>
+<text x="244" y="816" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#27272A" text-anchor="middle">Places</text>
+<g id="SOS button">
+<circle cx="336" cy="790" r="32" fill="#3F3F46" stroke="#A1A1AA" stroke-width="4"/>
+<text x="336" y="796" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#FFFFFF" text-anchor="middle">SOS</text>
+</g>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="590" y="6790" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">28  Settings</text>
+<text x="590" y="6818" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/settings</text>
+<g id="28 Settings" transform="translate(590 6834)">
+<clipPath id="frame28"><rect x="0" y="0" width="390" height="1180" rx="28"/></clipPath>
+<g clip-path="url(#frame28)"><rect id="Background" x="0" y="0" width="390" height="1180" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Settings</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="140" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Safety</text>
+<g id="Row / Shake to trigger SOS">
+<text x="24" y="189.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Shake to trigger SOS</text>
+<text x="24" y="209.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Shake your phone to start an SOS</text>
+<rect x="318" y="178.0" width="48" height="28" rx="14" fill="#3F3F46"/>
+<circle cx="352" cy="192.0" r="10" fill="#FFFFFF"/>
+<line x1="24" y1="228" x2="366" y2="228" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="250.0" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">The SOS button on screen always works, with or</text>
+<text x="24" y="267.4" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">without shake.</text>
+<g id="Button / Save safety settings">
+<rect x="24" y="272" width="342" height="48" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="195.0" y="301.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Save safety settings</text>
+</g>
+<text x="24" y="360" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Your PINs</text>
+<g id="Row / Safe PIN">
+<text x="24" y="409.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Safe PIN</text>
+<text x="24" y="429.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Ends a trip or cancels an SOS.</text>
+<text x="366" y="417.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Change</text>
+<line x1="24" y1="448" x2="366" y2="448" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Duress PIN">
+<text x="24" y="481.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Duress PIN</text>
+<text x="24" y="501.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Looks the same, but silently alerts your circle.</text>
+<text x="366" y="489.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" fill="#27272A" text-anchor="end">Change</text>
+<line x1="24" y1="520" x2="366" y2="520" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="560" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Display</text>
+<g id="Row / High contrast mode">
+<text x="24" y="608.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">High contrast mode</text>
+<rect x="318" y="589.0" width="48" height="28" rx="14" fill="#3F3F46"/>
+<circle cx="352" cy="603.0" r="10" fill="#FFFFFF"/>
+<line x1="24" y1="630" x2="366" y2="630" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="670" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Learned routes</text>
+<text x="24" y="692.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Routes you take often, used to spot an unusual</text>
+<text x="24" y="710.85" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">trip.</text>
+<g id="Row / Home to Library">
+<rect x="24" y="730.0" width="24" height="24" rx="6" fill="#D4D4D8"/>
+<text x="64" y="739.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Home to Library</text>
+<text x="64" y="759.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Taken 12 times</text>
+<line x1="24" y1="776" x2="366" y2="776" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Button / Delete learned routes">
+<rect x="24" y="792" width="342" height="48" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="195.0" y="821.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Delete learned routes</text>
+</g>
+<text x="24" y="888" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Your data</text>
+<g id="Row / Privacy policy">
+<text x="24" y="936.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Privacy policy</text>
+<text x="366" y="937.0" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#71717A" text-anchor="end">&gt;</text>
+<line x1="24" y1="958" x2="366" y2="958" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Delete account">
+<text x="24" y="990.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Delete account</text>
+<text x="366" y="991.0" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="500" fill="#71717A" text-anchor="end">&gt;</text>
+<line x1="24" y1="1012" x2="366" y2="1012" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Button / Sign out">
+<rect x="24" y="1042" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="1.5"/>
+<text x="195.0" y="1073.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#27272A" text-anchor="middle">Sign out</text>
+</g></g>
+<rect x="0" y="0" width="390" height="1180" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="1060" y="6790" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">29  Change PIN</text>
+<text x="1060" y="6818" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">Settings &gt; Change</text>
+<g id="29 Change PIN" transform="translate(1060 6834)">
+<clipPath id="frame29"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame29)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Change safe PIN</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="PIN / Current safe PIN">
+<text x="24" y="144" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Current safe PIN</text>
+<rect x="24" y="152" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="180" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="180" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="180" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="180" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="180" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="180" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<g id="PIN / New safe PIN">
+<text x="24" y="246" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">New safe PIN</text>
+<rect x="24" y="254" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="282" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="282" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="282" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="282" r="6" fill="#3F3F46" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="282" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="282" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<g id="PIN / Type it again">
+<text x="24" y="348" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Type it again</text>
+<rect x="24" y="356" width="342" height="56" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<circle cx="120.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="150.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="180.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="210.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="240.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+<circle cx="270.0" cy="384" r="6" fill="none" stroke="#A1A1AA" stroke-width="1"/>
+</g>
+<text x="24" y="440.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">This must be different from your duress PIN.</text>
+<g id="Button / Save">
+<rect x="24" y="744" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="775.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Save</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="1530" y="6790" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">30  Privacy policy</text>
+<text x="1530" y="6818" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/privacy</text>
+<g id="30 Privacy policy" transform="translate(1530 6834)">
+<clipPath id="frame30"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame30)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Privacy policy</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="140" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">What we collect</text>
+<rect x="24" y="158" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="178" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="198" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="218" width="205.2" height="9" rx="4" fill="#D4D4D8"/>
+<text x="24" y="280" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Who can see your trip</text>
+<rect x="24" y="298" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="318" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="338" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="358" width="205.2" height="9" rx="4" fill="#D4D4D8"/>
+<text x="24" y="420" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">How long we keep it</text>
+<rect x="24" y="438" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="458" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="478" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="498" width="205.2" height="9" rx="4" fill="#D4D4D8"/>
+<text x="24" y="560" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#27272A" text-anchor="start">Your choices</text>
+<rect x="24" y="578" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="598" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="618" width="324.9" height="9" rx="4" fill="#D4D4D8"/>
+<rect x="24" y="638" width="205.2" height="9" rx="4" fill="#D4D4D8"/></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2000" y="6790" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">31  Delete account</text>
+<text x="2000" y="6818" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/delete-account</text>
+<g id="31 Delete account" transform="translate(2000 6834)">
+<clipPath id="frame31"><rect x="0" y="0" width="390" height="960" rx="28"/></clipPath>
+<g clip-path="url(#frame31)"><rect id="Background" x="0" y="0" width="390" height="960" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<g id="Header">
+<text x="24" y="80" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="500" fill="#27272A" text-anchor="start">&lt;</text>
+<text x="48" y="79" font-family="Inter, Arial, sans-serif" font-size="18" font-weight="700" fill="#27272A" text-anchor="start">Delete account</text>
+<line x1="0" y1="100" x2="390" y2="100" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<text x="24" y="140" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" fill="#27272A" text-anchor="start">Deleting your account removes:</text>
+<circle cx="30" cy="162" r="3" fill="#3F3F46"/>
+<text x="44" y="166.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#27272A" text-anchor="start">Your account: name, email address, phone</text>
+<text x="44" y="184.85" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#27272A" text-anchor="start">number, password and PINs.</text>
+<circle cx="30" cy="207.7" r="3" fill="#3F3F46"/>
+<text x="44" y="211.7" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#27272A" text-anchor="start">All your trips, with their locations,</text>
+<text x="44" y="230.54999999999998" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#27272A" text-anchor="start">check-ins, SOS events and alerts.</text>
+<circle cx="30" cy="253.39999999999998" r="3" fill="#3F3F46"/>
+<text x="44" y="257.4" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#27272A" text-anchor="start">Live trip links and responses you gave on</text>
+<text x="44" y="276.25" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#27272A" text-anchor="start">other people's trips.</text>
+<circle cx="30" cy="299.09999999999997" r="3" fill="#3F3F46"/>
+<text x="44" y="303.09999999999997" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#27272A" text-anchor="start">Notifications to and from you, learned routes</text>
+<text x="44" y="321.95" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#27272A" text-anchor="start">and circle invites.</text>
+<g id="Input / Email">
+<text x="24" y="370.79999999999995" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Email</text>
+<rect x="24" y="378.79999999999995" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="409.79999999999995" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">you@example.com</text>
+</g>
+<g id="Input / Password">
+<text x="24" y="456.79999999999995" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Password</text>
+<rect x="24" y="464.79999999999995" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="40" y="495.79999999999995" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#71717A" text-anchor="start">********</text>
+</g>
+<g id="Input / Safe PIN">
+<text x="24" y="542.8" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#27272A" text-anchor="start">Safe PIN</text>
+<rect x="24" y="550.8" width="342" height="52" rx="12" fill="#FFFFFF" stroke="#A1A1AA" stroke-width="1.5"/>
+<text x="24" y="620.8" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="400" fill="#71717A" text-anchor="start">Leave empty only if you never set a PIN.</text>
+</g>
+<g id="Button / Delete my account">
+<rect x="24" y="670.1999999999999" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="2.5"/>
+<text x="195.0" y="701.1999999999999" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#27272A" text-anchor="middle">Delete my account</text>
+</g>
+<g id="Button / Back">
+<text x="195.0" y="765.1999999999999" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="middle">Back</text>
+</g></g>
+<rect x="0" y="0" width="390" height="960" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+<text x="2470" y="6790" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#27272A">32  Update required</text>
+<text x="2470" y="6818" font-family="Inter, Arial, sans-serif" font-size="16" fill="#71717A">/update</text>
+<g id="32 Update required" transform="translate(2470 6834)">
+<clipPath id="frame32"><rect x="0" y="0" width="390" height="844" rx="28"/></clipPath>
+<g clip-path="url(#frame32)"><rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<rect x="155.0" y="240" width="80" height="80" rx="6" fill="#D4D4D8"/>
+<text x="195.0" y="380" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="800" fill="#27272A" text-anchor="middle">Update SafeCircle</text>
+<text x="195.0" y="412.0" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="middle">This version is too old to keep you safe.</text>
+<text x="195.0" y="432.3" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="middle">Install the latest version to continue.</text>
+<g id="Button / Open Play Store">
+<rect x="24" y="724" width="342" height="52" rx="14" fill="#3F3F46"/>
+<text x="195.0" y="755.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">Open Play Store</text>
+</g></g>
+<rect x="0" y="0" width="390" height="844" rx="28" fill="none" stroke="#A1A1AA" stroke-width="2"/>
+</g>
+</g>
+</svg>

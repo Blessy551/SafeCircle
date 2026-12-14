@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="844" viewBox="0 0 390 844">
+<g id="15 SOS sent">
+<rect id="Background" x="0" y="0" width="390" height="844" rx="0" fill="#FFFFFF"/>
+<g id="Status bar">
+<text x="28" y="30" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">9:41</text>
+<rect x="330" y="20" width="30" height="12" rx="3" fill="none" stroke="#27272A" stroke-width="1"/>
+<rect x="333" y="23" width="20" height="6" rx="1" fill="#27272A"/>
+</g>
+<circle cx="195.0" cy="160.0" r="40.0" fill="#D4D4D8"/>
+<text x="195.0" y="250" font-family="Inter, Arial, sans-serif" font-size="28" font-weight="800" fill="#27272A" text-anchor="middle">SOS sent</text>
+<text x="195.0" y="280" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#71717A" text-anchor="middle">Alerted by email and SMS</text>
+<g id="Alerted people">
+<rect id="Card" x="24" y="310" width="342" height="200" rx="16" fill="#FFFFFF" stroke="#D4D4D8" stroke-width="1"/>
+<g id="Row / Mom">
+<circle cx="60" cy="342.0" r="20" fill="#D4D4D8"/>
+<text x="60" y="349.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">M</text>
+<text x="94" y="339.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Mom</text>
+<text x="94" y="359.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Family</text>
+<line x1="40" y1="374" x2="350" y2="374" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Rahul">
+<circle cx="60" cy="406.0" r="20" fill="#D4D4D8"/>
+<text x="60" y="413.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">R</text>
+<text x="94" y="403.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Rahul</text>
+<text x="94" y="423.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Flatmates</text>
+<line x1="40" y1="438" x2="350" y2="438" stroke="#D4D4D8" stroke-width="1"/>
+</g>
+<g id="Row / Priya">
+<circle cx="60" cy="470.0" r="20" fill="#D4D4D8"/>
+<text x="60" y="477.0" font-family="Inter, Arial, sans-serif" font-size="17.0" font-weight="700" fill="#27272A" text-anchor="middle">P</text>
+<text x="94" y="467.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="start">Priya</text>
+<text x="94" y="487.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Night shift</text>
+</g>
+</g>
+<text x="24" y="540.0" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">Your live location is shared with them until you</text>
+<text x="24" y="558.85" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#71717A" text-anchor="start">cancel.</text>
+<g id="Button / Call 112">
+<rect x="24" y="600" width="342" height="52" rx="14" fill="#FFFFFF" stroke="#3F3F46" stroke-width="2.5"/>
+<text x="195.0" y="631.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="800" fill="#27272A" text-anchor="middle">Call 112</text>
+</g>
+<g id="Button / Back">
+<text x="195.0" y="695.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="600" fill="#27272A" text-anchor="middle">Back</text>
+</g>
+</g>
+</svg>

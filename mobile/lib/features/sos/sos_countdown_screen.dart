@@ -181,10 +181,14 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: AppTokens.sosSoft,
+        backgroundColor: (_sent || _cancelled) ? AppTokens.background : AppTokens.sosRed,
         appBar: AppBar(
-          title: const Text('SOS'),
-          backgroundColor: AppTokens.sosSoft,
+          title: Text(
+            'SOS',
+            style: TextStyle(color: (_sent || _cancelled) ? AppTokens.ink : Colors.white),
+          ),
+          backgroundColor: (_sent || _cancelled) ? AppTokens.background : AppTokens.sosRed,
+          iconTheme: IconThemeData(color: (_sent || _cancelled) ? AppTokens.ink : Colors.white),
           leading: done ? const BackHomeButton() : null,
         ),
         body: SafeArea(
@@ -213,53 +217,139 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
                 : _sent
                     ? _SosResultView(result: _result!, onBack: () => goHome(context))
                     : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          const Spacer(),
                           Semantics(
                             liveRegion: true,
-                            child: HeroCard(
-                              tone: HeroTone.crimson,
-                              eyebrow: 'SOS',
-                              title: _sending ? 'Sending now...' : 'Sending SOS to your circle...',
-                              titleSize: 26,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    _secondsLeft.toString().padLeft(2, '0'),
-                                    style: AppFonts.display(const TextStyle(
-                                      fontSize: 72,
-                                      height: 1,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white,
-                                    )),
+                            child: Column(
+                              children: [
+                                const Eyebrow('Emergency', color: AppTokens.accent),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _sending ? 'Sending now...' : 'Sending SOS to your circle',
+                                  textAlign: TextAlign.center,
+                                  style: AppFonts.display(const TextStyle(
+                                    fontSize: 28,
+                                    height: 1.12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  )),
+                                ),
+                                const SizedBox(height: 28),
+                                SizedBox(
+                                  width: 156,
+                                  height: 156,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      SizedBox(
+                                        width: 156,
+                                        height: 156,
+                                        child: CircularProgressIndicator(
+                                          value: _sending ? null : _secondsLeft / 5,
+                                          strokeWidth: 7,
+                                          color: AppTokens.accent,
+                                          backgroundColor: Colors.white.withValues(alpha: 0.16),
+                                        ),
+                                      ),
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            _secondsLeft.toString(),
+                                            style: AppFonts.display(const TextStyle(
+                                              fontSize: 56,
+                                              height: 1,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.white,
+                                            )),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          const Eyebrow('Seconds', color: Colors.white70),
+                                        ],
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 10),
-                                  const Padding(
-                                    padding: EdgeInsets.only(bottom: 10),
-                                    child: Eyebrow('Seconds', color: Colors.white),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 24),
-                          ElevatedButton.icon(
+                          const SizedBox(height: 28),
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                            ),
+                            child: const Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(LucideIcons.check, size: 16, color: AppTokens.accent),
+                                    SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        'Live location shared with your circle',
+                                        style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w500),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Icon(LucideIcons.check, size: 16, color: AppTokens.accent),
+                                    SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        'Email and SMS, even if you lose signal',
+                                        style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w500),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Spacer(),
+                          ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(56),
-                              backgroundColor: AppTokens.navy,
+                              minimumSize: const Size.fromHeight(52),
+                              backgroundColor: Colors.white,
+                              foregroundColor: AppTokens.sosRed,
+                            ),
+                            onPressed: _sending
+                                ? null
+                                : () {
+                                    _timer?.cancel();
+                                    _dispatchSos();
+                                  },
+                            child: const Text('Send now', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(52),
+                              backgroundColor: Colors.transparent,
+                              foregroundColor: Colors.white,
+                              side: BorderSide(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
                             ),
                             onPressed: _sending ? null : _handleCancel,
-                            icon: const Icon(LucideIcons.x),
-                            label: Text(s.cancel, style: const TextStyle(fontSize: 18)),
+                            icon: const Icon(LucideIcons.x, size: 18),
+                            label: Text(
+                              s.cancel,
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            ),
                           ),
                           if (_hasSafePin) ...[
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 8),
                             const Text(
                               'Enter your PIN to cancel SOS',
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppTokens.ink),
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white70),
                             ),
                           ],
                         ],
