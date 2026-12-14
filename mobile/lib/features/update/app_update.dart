@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/sos_button.dart';
 
 /// The build number after "+" in pubspec.yaml, which is the Android versionCode. The Flutter
@@ -53,19 +54,14 @@ class UpdateRequiredScreen extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 480),
               child: ListView(
                 shrinkWrap: true,
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(16),
                 children: [
-                  const Icon(LucideIcons.download, size: 40, color: AppTokens.navy),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Update SafeCircle',
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppTokens.ink),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'This version no longer works with SafeCircle. Update the app to keep sharing trips '
-                    'with your circle. SOS still works from this screen.',
-                    style: TextStyle(fontSize: 17, height: 1.45, color: AppTokens.ink),
+                  const HeroCard(
+                    tone: HeroTone.blue,
+                    eyebrow: 'Update required',
+                    title: 'Update Safe Circle',
+                    body: 'This version no longer works with Safe Circle. Update the app to keep sharing trips '
+                        'with your circle. SOS still works from this screen.',
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton.icon(

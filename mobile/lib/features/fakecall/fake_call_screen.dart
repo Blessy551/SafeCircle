@@ -7,6 +7,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../services/haptics/haptics.dart';
 import '../../services/sos/sos_sender.dart';
 import 'fake_call_scheduler.dart';
@@ -203,7 +204,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF234957), AppTokens.navy, Color(0xFF0E2128)],
+            colors: [AppTokens.navyLight, AppTokens.navy, Color(0xFF061E26)],
           ),
         ),
         child: SafeArea(
@@ -218,7 +219,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
                 const SizedBox(height: 28),
                 CircleAvatar(
                   radius: 52,
-                  backgroundColor: AppTokens.mintDeep,
+                  backgroundColor: AppTokens.accent,
                   child: Text(
                     _initials,
                     style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: AppTokens.navy),
@@ -228,7 +229,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
                 Text(
                   _caller,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w600, color: Colors.white),
+                  style: AppFonts.display(const TextStyle(fontSize: 40, fontWeight: FontWeight.w600, color: Colors.white)),
                 ),
                 const SizedBox(height: 6),
                 const Text('Mobile', style: TextStyle(fontSize: 17, color: AppTokens.onNavyMuted)),
@@ -275,16 +276,16 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
                     _roundButton(
                       icon: LucideIcons.phoneOff,
                       label: ringing ? 'Decline' : 'End',
-                      color: AppTokens.accent,
-                      iconColor: AppTokens.navy,
+                      color: AppTokens.sosRed,
+                      iconColor: Colors.white,
                       onTap: _hangUp,
                     ),
                     if (ringing)
                       _roundButton(
                         icon: LucideIcons.phone,
                         label: 'Accept',
-                        color: AppTokens.mintDeep,
-                        iconColor: AppTokens.navy,
+                        color: AppTokens.safeGreen,
+                        iconColor: Colors.white,
                         onTap: _answer,
                       ),
                   ],
@@ -318,18 +319,25 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
     final tripRunning = ref.watch(activeTripProvider) != null;
 
     return Scaffold(
-      appBar: AppBar(title: Text(s.fakeCall), leading: const BackHomeButton()),
+      appBar: AppBar(toolbarHeight: 44, leading: const BackHomeButton()),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: [
+            HeroCard(
+              tone: HeroTone.amber,
+              eyebrow: s.fakeCall,
+              title: 'Get a call to leave.',
+              body: 'Your phone rings with the name you choose. Nobody else is told.',
+            ),
+            const SizedBox(height: 16),
             TextField(
               controller: _callerCtrl,
               enabled: !waiting,
               decoration: const InputDecoration(labelText: 'Caller name'),
             ),
             const SizedBox(height: 16),
-            const Text('Delay', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const Text('Ring after', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -339,7 +347,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
                   ChoiceChip(
                     label: Text(label),
                     selected: _delay == delay,
-                    selectedColor: AppTokens.mintDeep,
+                    showCheckmark: false,
                     onSelected: waiting ? null : (_) => setState(() => _delay = delay),
                   ),
               ],

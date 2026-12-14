@@ -140,16 +140,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          // Bottom room for the floating bar and SOS button.
           padding: EdgeInsets.fromLTRB(
             MediaQuery.sizeOf(context).width > 752 ? (MediaQuery.sizeOf(context).width - 720) / 2 : 16,
             8,
             MediaQuery.sizeOf(context).width > 752 ? (MediaQuery.sizeOf(context).width - 720) / 2 : 16,
-            120,
+            24,
           ),
           children: [
             const IntroCard(
-              eyebrow: 'SafeCircle',
+              tone: HeroTone.amber,
+              eyebrow: 'Your account',
               title: 'Settings',
               body: 'Safety controls, PINs, learned routes, and your account data.',
             ),
@@ -354,7 +354,7 @@ class _ProfileCard extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppFonts.heading(const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: Colors.white)),
+                  style: AppFonts.display(const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white)),
                 ),
                 Text(
                   email,
@@ -373,10 +373,10 @@ class _ProfileCard extends StatelessWidget {
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(8),
                 side: const BorderSide(color: Color(0x33FFFFFF)),
               ),
-              textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
             child: const Text('Edit profile'),
           ),
@@ -445,7 +445,8 @@ class _Card extends StatelessWidget {
               type: MaterialType.transparency,
               child: Padding(padding: padding.add(const EdgeInsets.only(left: 4)), child: child),
             ),
-            Positioned(left: 0, top: 0, bottom: 0, width: 5, child: ColoredBox(color: accent)),
+            // A short coloured bar marks each section, as the design's section headings do.
+            Positioned(left: 0, top: 18, height: 22, width: 4, child: ColoredBox(color: accent)),
           ],
         ),
       ),

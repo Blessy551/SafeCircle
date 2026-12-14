@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,7 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../providers/family_providers.dart';
 import '../theme/app_theme.dart';
 
-/// Small spaced capitals above a title, like "LIVE MAP".
+/// Small spaced capitals above a title, like "TRIP PLANNER".
 class Eyebrow extends StatelessWidget {
   final String text;
   final Color color;
@@ -16,56 +17,210 @@ class Eyebrow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text.toUpperCase(),
-      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.6, color: color),
+      style: AppFonts.heading(TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: color)),
     );
   }
 }
 
-/// Top of a page: an eyebrow, a large title and the notifications bell.
-class PageHeader extends StatelessWidget {
-  final String eyebrow;
-  final String title;
+/// The kolam: a diamond of dots threaded with small loops, in the corner of title cards
+/// and in the logo.
+class KolamMotif extends StatelessWidget {
+  final double size;
+  final Color color;
 
-  const PageHeader({super.key, required this.eyebrow, required this.title});
+  const KolamMotif({super.key, this.size = 44, this.color = Colors.white});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 16, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+    return ExcludeSemantics(
+      child: SizedBox(width: size, height: size, child: CustomPaint(painter: _KolamPainter(color))),
+    );
+  }
+}
+
+class _KolamPainter extends CustomPainter {
+  final Color color;
+
+  const _KolamPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final step = size.width / 6;
+    final dot = Paint()..color = color;
+    final loop = Paint()
+      ..color = color.withValues(alpha: 0.9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1, size.width / 34);
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.rotate(math.pi / 4);
+    // A 3 x 3 grid of dots, each ringed, with loops joining neighbours.
+    for (var i = -1; i <= 1; i++) {
+      for (var j = -1; j <= 1; j++) {
+        final p = Offset(i * step, j * step);
+        canvas.drawCircle(p, size.width / 28, dot);
+        canvas.drawCircle(p, step * 0.42, loop);
+      }
+    }
+    final outer = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset.zero, width: step * 3.1, height: step * 3.1),
+      Radius.circular(step * 0.7),
+    );
+    canvas.drawRRect(outer, loop);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _KolamPainter oldDelegate) => oldDelegate.color != color;
+}
+
+/// The coloured title card at the top of a screen: eyebrow, serif title, a line of
+/// text and the kolam in the corner.
+class HeroCard extends StatelessWidget {
+  final HeroTone tone;
+  final String eyebrow;
+  final String title;
+  final String? body;
+  final Widget? leading;
+  final Widget? child;
+  final double titleSize;
+
+  const HeroCard({
+    super.key,
+    this.tone = HeroTone.teal,
+    required this.eyebrow,
+    required this.title,
+    this.body,
+    this.leading,
+    this.child,
+    this.titleSize = 30,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final light = AppTheme.heroIsLight(tone);
+    final fg = light ? AppTokens.ink : Colors.white;
+    final muted = light ? AppTokens.ink.withValues(alpha: 0.75) : AppTokens.onNavyMuted;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 16, 16, 18),
+      decoration: AppTheme.heroDecoration(tone),
+      child: Stack(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Eyebrow(eyebrow, color: AppTokens.skyDeep),
-                const SizedBox(height: 2),
-                Semantics(
+          Positioned(top: 0, right: 0, child: KolamMotif(color: light ? AppTokens.navy : Colors.white)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 56),
+                child: Row(
+                  children: [
+                    if (leading != null) ...[leading!, const SizedBox(width: 6)],
+                    Flexible(child: Eyebrow(eyebrow, color: fg)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(right: 40),
+                child: Semantics(
                   header: true,
                   child: Text(
                     title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppFonts.heading(const TextStyle(
-                      fontSize: 28,
-                      height: 1.2,
+                    style: AppFonts.display(TextStyle(
+                      fontSize: titleSize,
+                      height: 1.08,
                       fontWeight: FontWeight.w600,
-                      color: AppTokens.ink,
+                      color: fg,
                     )),
                   ),
                 ),
+              ),
+              if (body != null) ...[
+                const SizedBox(height: 8),
+                Text(body!, style: AppFonts.body(TextStyle(fontSize: 13.5, height: 1.4, color: muted))),
               ],
-            ),
+              if (child != null) ...[const SizedBox(height: 14), child!],
+            ],
           ),
-          const NotificationBell(),
         ],
       ),
     );
   }
 }
 
-/// White rounded bell with a coral dot while anything is unread.
+/// Older name for the title card; teal by default.
+class IntroCard extends HeroCard {
+  const IntroCard({super.key, super.tone, required super.eyebrow, required super.title, required String body})
+      : super(body: body);
+}
+
+/// Soft mint note with a bold first line, like "Before your first trip".
+class NoteCard extends StatelessWidget {
+  final String title;
+  final String? body;
+  final Color color;
+
+  const NoteCard({super.key, required this.title, this.body, this.color = AppTokens.mint});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTokens.ink)),
+          if (body != null) ...[
+            const SizedBox(height: 3),
+            Text(body!, style: const TextStyle(fontSize: 13, height: 1.4, color: AppTokens.inkMuted)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A plain section heading inside a page, like "Your PINs".
+class SectionLabel extends StatelessWidget {
+  final String text;
+
+  const SectionLabel(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 18, bottom: 8),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: AppFonts.heading(const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppTokens.ink))),
+      ),
+    );
+  }
+}
+
+/// Logo: the kolam on a deep teal disc.
+class BrandMark extends StatelessWidget {
+  final double size;
+
+  const BrandMark({super.key, this.size = 30});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(color: AppTokens.navy, shape: BoxShape.circle),
+      child: KolamMotif(size: size * 0.62, color: Colors.white),
+    );
+  }
+}
+
+/// "Alerts" pill with a bell, filled amber while anything is unread.
 class NotificationBell extends ConsumerWidget {
   const NotificationBell({super.key});
 
@@ -74,37 +229,25 @@ class NotificationBell extends ConsumerWidget {
     final unread = ref.watch(notificationsProvider).unread;
     return Semantics(
       button: true,
-      label: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
+      label: unread > 0 ? 'Alerts, $unread unread' : 'Alerts',
       excludeSemantics: true,
       child: Material(
-        color: AppTokens.surface,
-        elevation: 4,
-        shadowColor: AppTokens.shadow,
-        borderRadius: BorderRadius.circular(16),
+        color: unread > 0 ? AppTokens.accent : AppTokens.surface,
+        shape: const StadiumBorder(side: BorderSide(color: AppTokens.line)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          customBorder: const StadiumBorder(),
           onTap: () => context.push('/notifications'),
-          child: SizedBox(
-            width: 52,
-            height: 52,
-            child: Stack(
-              alignment: Alignment.center,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(LucideIcons.bell, color: AppTokens.navy, size: 22),
-                if (unread > 0)
-                  Positioned(
-                    top: 11,
-                    right: 12,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: AppTokens.sosCoral,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppTokens.surface, width: 1.5),
-                      ),
-                    ),
-                  ),
+                const Icon(LucideIcons.bell, color: AppTokens.navy, size: 16),
+                const SizedBox(width: 6),
+                Text(
+                  unread > 0 ? 'Alerts $unread' : 'Alerts',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTokens.ink),
+                ),
               ],
             ),
           ),
@@ -114,54 +257,36 @@ class NotificationBell extends ConsumerWidget {
   }
 }
 
-/// The soft tinted card under a page title: eyebrow, large heading and one line.
-class IntroCard extends StatelessWidget {
-  final String eyebrow;
-  final String title;
-  final String body;
+/// Square icon tile used in lists: a person, a place, a circle.
+class IconTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final double size;
 
-  const IntroCard({super.key, required this.eyebrow, required this.title, required this.body});
+  const IconTile({super.key, required this.icon, this.color = AppTokens.mint, this.size = 36});
 
   @override
   Widget build(BuildContext context) {
+    final dark = color == AppTokens.navy || color == AppTokens.sky || color == AppTokens.lilac || color == AppTokens.sosRed;
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFE2EDF1), Color(0xFFEAF1F4)],
-        ),
-        borderRadius: BorderRadius.circular(AppTokens.cardRadius),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Eyebrow(eyebrow),
-          const SizedBox(height: 6),
-          Text(
-            title,
-            style: AppFonts.heading(const TextStyle(fontSize: 26, height: 1.2, fontWeight: FontWeight.w600, color: AppTokens.ink)),
-          ),
-          const SizedBox(height: 8),
-          Text(body, style: const TextStyle(fontSize: 15, height: 1.45, color: AppTokens.inkMuted)),
-        ],
-      ),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(size * 0.28)),
+      child: Icon(icon, size: size * 0.5, color: dark ? Colors.white : AppTokens.navy),
     );
   }
 }
 
-/// Coloured circle with initials. The colour is picked from the name so a person
-/// keeps the same colour on every screen.
+/// Initials in a square tile. The colour is picked from the name so a person keeps the
+/// same colour everywhere.
 class InitialsAvatar extends StatelessWidget {
   final String name;
   final double size;
   final Color? ring;
 
-  const InitialsAvatar({super.key, required this.name, this.size = 44, this.ring});
+  const InitialsAvatar({super.key, required this.name, this.size = 40, this.ring});
 
-  static const _colours = [AppTokens.sosCoral, AppTokens.sky, AppTokens.accent, AppTokens.lilac, AppTokens.navy];
+  static const _colours = [AppTokens.sky, AppTokens.accent, AppTokens.lilac, AppTokens.mintDeep, AppTokens.navy];
 
   static Color colourFor(String name) {
     var h = 0;
@@ -179,20 +304,78 @@ class InitialsAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = colourFor(name);
-    // Navy text on the light fills, where white would be hard to read.
-    final fg = bg == AppTokens.accent || bg == AppTokens.sky ? AppTokens.navy : Colors.white;
+    final fg = bg == AppTokens.accent || bg == AppTokens.mintDeep ? AppTokens.navy : Colors.white;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: bg,
-        shape: BoxShape.circle,
-        border: ring == null ? null : Border.all(color: ring!, width: 3),
+        borderRadius: BorderRadius.circular(size * 0.28),
+        border: ring == null ? null : Border.all(color: ring!, width: 2),
       ),
       child: Text(
         initialsOf(name),
-        style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: size * 0.36),
+        style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: size * 0.36),
+      ),
+    );
+  }
+}
+
+/// A white list row with a hairline border: icon, title, subtitle and an action on the right.
+class ListRowCard extends StatelessWidget {
+  final Widget leading;
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final String? semanticsLabel;
+
+  const ListRowCard({
+    super.key,
+    required this.leading,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.semanticsLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: onTap != null,
+      label: semanticsLabel,
+      child: Material(
+        color: AppTokens.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppTokens.line),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                leading,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTokens.ink)),
+                      if (subtitle != null && subtitle!.isNotEmpty)
+                        Text(subtitle!, style: const TextStyle(fontSize: 12.5, color: AppTokens.inkMuted)),
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -8,6 +8,7 @@ import '../../core/navigation/go_home.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/circle_widgets.dart';
 import '../../core/widgets/pin_gate_dialog.dart';
 import 'circle_dialogs.dart';
@@ -200,24 +201,33 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text(name, style: t.headlineSmall)),
-                  if (owner) ...[
-                    TextButton.icon(
-                      onPressed: _busy ? null : () => _rename(name),
-                      icon: const Icon(LucideIcons.pencil, size: 18),
-                      label: const Text('Rename'),
-                    ),
-                    const Tag('Owner'),
-                  ],
-                ],
+              HeroCard(
+                tone: HeroTone.green,
+                eyebrow: owner ? 'Circle · Owner' : 'Circle',
+                title: name,
+                body: memberCountText(members.length),
+                child: owner
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            backgroundColor: Colors.transparent,
+                            side: const BorderSide(color: Color(0x66FFFFFF)),
+                            minimumSize: const Size(48, 40),
+                          ),
+                          onPressed: _busy ? null : () => _rename(name),
+                          icon: const Icon(LucideIcons.pencil, size: 16),
+                          label: const Text('Rename'),
+                        ),
+                      )
+                    : null,
               ),
               const SizedBox(height: 12),
               if (_error != null) ...[ErrorNotice(text: _error!), const SizedBox(height: 12)],
               Container(
                 padding: const EdgeInsets.all(18),
-                decoration: card,
+                decoration: AppTheme.cardDecoration(color: AppTokens.skySoft),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -230,7 +240,7 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        SelectableText(code, style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 3, fontSize: 22, color: AppTokens.navy)),
+                        SelectableText(code, style: AppFonts.display(const TextStyle(fontWeight: FontWeight.w600, letterSpacing: 3, fontSize: 26, color: AppTokens.sky))),
                         TextButton.icon(onPressed: () => copyCode(context, code), icon: const Icon(LucideIcons.copy, size: 18), label: const Text('Copy')),
                         TextButton.icon(onPressed: () => shareCode(context, name, code), icon: const Icon(LucideIcons.share2, size: 18), label: const Text('Share')),
                         if (owner)

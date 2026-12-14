@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../core/widgets/pin_field.dart';
 
 /// Changes the safe PIN or the duress PIN. Both need the current safe PIN.
@@ -61,8 +62,16 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
+              HeroCard(
+                eyebrow: 'Your PINs',
+                title: 'Change $_name',
+                body: widget.duress
+                    ? 'Enter your safe PIN first, then the new duress PIN.'
+                    : 'Enter your current safe PIN, then the new one.',
+              ),
+              const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: AppTheme.cardDecoration(highContrast: ref.watch(highContrastProvider)),

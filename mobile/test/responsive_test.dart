@@ -7,6 +7,7 @@ import 'package:safecircle/core/providers/app_providers.dart';
 import 'package:safecircle/core/theme/app_theme.dart';
 import 'package:safecircle/features/auth/login_screen.dart';
 import 'package:safecircle/core/widgets/app_shell.dart';
+import 'package:safecircle/core/widgets/page_header.dart';
 import 'package:safecircle/main.dart';
 import 'package:safecircle/services/api/api_client.dart';
 
@@ -182,19 +183,25 @@ void main() {
     _expectNoOverflow(tester, '/login');
   });
 
-  testWidgets('phone: page header, navy bar with Home, Trips, Circle, Places, Settings, and SOS', (tester) async {
+  testWidgets('phone: header with Settings and Alerts, bar with Home, Trip, Circles, Places and SOS', (tester) async {
     await _openApp(tester, _phone);
     expect(find.byType(AppShell), findsOneWidget);
-    for (final tab in ['Home', 'Trips', 'Circle', 'Places', 'Settings']) {
+    for (final tab in ['Home', 'Trip', 'Circles', 'Places']) {
       expect(find.bySemanticsLabel(tab), findsOneWidget, reason: tab);
     }
-    // SOS floats above the bar on every page.
-    expect(find.bySemanticsLabel('Send SOS alert to your circle'), findsWidgets);
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byType(NotificationBell), findsOneWidget);
+    // SOS sits in the bar on every page.
+    expect(find.bySemanticsLabel('Send SOS alert to your circle'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Trips'));
+    await tester.tap(find.bySemanticsLabel('Trip'));
     await _settle(tester);
     expect(find.text('Where are you going?'), findsOneWidget);
     expect(find.bySemanticsLabel('Send SOS alert to your circle'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await _settle(tester);
+    expect(find.text('Settings'), findsWidgets);
     await _close(tester);
   });
 
@@ -203,16 +210,16 @@ void main() {
     for (final tab in ['Home', 'Trips', 'Circle', 'Places', 'Settings']) {
       expect(find.widgetWithText(TextButton, tab), findsOneWidget, reason: tab);
     }
-    expect(find.bySemanticsLabel('Trips'), findsNothing);
+    expect(find.bySemanticsLabel('Circles'), findsNothing);
     await _close(tester);
   });
 
-  testWidgets('phone: live trip map is full width and at least half the screen', (tester) async {
+  testWidgets('phone: live trip map spans the page and is a large share of the screen', (tester) async {
     await _openApp(tester, _phone, withTrip: true);
     await _visit(tester, '/live-trip');
     final map = tester.getRect(find.bySemanticsLabel(RegExp('Live trip map')));
-    expect(map.width, _phone.width);
-    expect(map.height, greaterThanOrEqualTo(_phone.height / 2));
+    expect(map.width, _phone.width - 32);
+    expect(map.height, greaterThanOrEqualTo(_phone.height * 0.4));
     await _close(tester);
   });
 
@@ -224,7 +231,11 @@ void main() {
     expect(find.text('Following you'), findsOneWidget);
 
     final map = find.bySemanticsLabel(RegExp('Live trip map'));
-    await tester.drag(map, const Offset(0, -150));
+    await tester.ensureVisible(map);
+    await _settle(tester);
+    // From the left edge, clear of the map buttons, and sideways so the page's own
+    // vertical scrolling does not take the drag.
+    await tester.dragFrom(tester.getRect(map).centerLeft + const Offset(30, 0), const Offset(150, 0));
     await _settle(tester);
     expect(find.text('Recenter'), findsOneWidget);
 

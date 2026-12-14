@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/page_header.dart';
 import '../../services/api/api_client.dart';
 
 /// What deleting an account removes. Shown before anything is asked.
@@ -113,18 +114,34 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     return Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          const Text(
-            'Deleting your account removes:',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppTokens.ink),
+          const HeroCard(
+            tone: HeroTone.blue,
+            eyebrow: 'Account',
+            title: 'Delete your account',
+            body: 'Your data is removed and cannot be brought back.',
           ),
-          const SizedBox(height: 8),
-          for (final item in deletedItems)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text('- $item', style: const TextStyle(fontSize: 16, height: 1.4, color: AppTokens.ink)),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: AppTokens.accentSoft, borderRadius: BorderRadius.circular(12)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Deleting your account removes:',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppTokens.ink),
+                ),
+                const SizedBox(height: 8),
+                for (final item in deletedItems)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text('- $item', style: const TextStyle(fontSize: 14, height: 1.4, color: AppTokens.ink)),
+                  ),
+              ],
             ),
+          ),
           const SizedBox(height: 8),
           const Text(
             'This cannot be undone. Your circle will no longer be able to follow you or get your SOS.',
