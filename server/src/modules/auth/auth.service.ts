@@ -149,7 +149,7 @@ export async function refreshTokens(
 ): Promise<{ accessToken: string; refreshToken: string }> {
   let payload: { sub?: string; type?: string };
   try {
-    payload = jwt.verify(rawRefreshToken, env.JWT_REFRESH_SECRET) as {
+    payload = jwt.verify(rawRefreshToken, env.JWT_REFRESH_SECRET, { algorithms: ['HS256'] }) as {
       sub?: string;
       type?: string;
     };
@@ -221,7 +221,7 @@ async function pruneRefreshTokens(userId: string, now: Date): Promise<void> {
 
 export async function logout(rawRefreshToken: string): Promise<void> {
   try {
-    const payload = jwt.verify(rawRefreshToken, env.JWT_REFRESH_SECRET) as { sub?: string };
+    const payload = jwt.verify(rawRefreshToken, env.JWT_REFRESH_SECRET, { algorithms: ['HS256'] }) as { sub?: string };
     if (!payload.sub) return;
     const tokenHash = sha256(rawRefreshToken);
     await UserModel.updateOne(

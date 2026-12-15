@@ -8,6 +8,7 @@ dotenv.config({ path: path.resolve(process.cwd(), '../.env') });
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
+  LOCATION_KEY: z.string().regex(/^[a-fA-F0-9]{64}$/),
   MONGO_URI: z.string().min(1).default('mongodb://localhost:27017/safecircle'),
   JWT_SECRET: z.string().min(16).default('dev-access-secret-change-me-32-chars'),
   JWT_REFRESH_SECRET: z.string().min(16).default('dev-refresh-secret-change-me-32-chars'),

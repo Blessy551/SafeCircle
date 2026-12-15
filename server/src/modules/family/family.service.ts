@@ -29,10 +29,10 @@ async function assertInDirectory(viewerId: string, personId: string): Promise<vo
  * A viewer sees a trip only when they are in one of its circles (after an SOS, that is every
  * circle of the traveller). Each query below filters on this, so the database enforces it.
  */
-const sharedWith = (circleIds: unknown[]) => ({ circleIds: { $in: circleIds } });
+const sharedWith = (circleIds: (mongoose.Types.ObjectId | string)[]) => ({ circleIds: { $in: circleIds } });
 
 /** A trip under duress comes first: the traveller may have been made to start a new one. */
-async function openTripFor(personId: string, viewerCircles: unknown[]) {
+async function openTripFor(personId: string, viewerCircles: (mongoose.Types.ObjectId | string)[]) {
   const open = { userId: personId, status: { $in: OPEN_STATUSES }, ...sharedWith(viewerCircles) };
   return (
     (await TripModel.findOne({ ...open, duress: { $ne: null } }).sort({ startedAt: -1 })) ??
@@ -44,7 +44,7 @@ async function openTripFor(personId: string, viewerCircles: unknown[]) {
  * The person's current trip as far as the viewer may see it. A trip shared only with circles the
  * viewer is not in does not exist for them: they get null, never its destination or location.
  */
-async function currentTripFor(personId: string, viewerCircles: unknown[]) {
+async function currentTripFor(personId: string, viewerCircles: (mongoose.Types.ObjectId | string)[]) {
   const open = await openTripFor(personId, viewerCircles);
   if (open) return open;
   return TripModel.findOne({

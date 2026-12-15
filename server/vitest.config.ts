@@ -1,7 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    env: { LOCATION_KEY: randomBytes(32).toString('hex') },
     environment: 'node',
     globals: true,
     testTimeout: 30000,

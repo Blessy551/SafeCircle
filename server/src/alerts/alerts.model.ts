@@ -1,3 +1,4 @@
+import { privateField } from '../lib/locationCrypto.js';
 import mongoose, { type Document, Schema, type Types } from 'mongoose';
 
 export type AlertReason =
@@ -46,9 +47,9 @@ const alertSchema = new Schema<IAlert>(
     userId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     channel: { type: String, enum: ['email', 'sms'], required: true },
     to: { type: String, required: true },
-    subject: { type: String, default: undefined },
-    body: { type: String, required: true },
-    html: { type: String, default: undefined },
+    subject: privateField<string>('subject'),
+    body: privateField<string>('body', true),
+    html: privateField<string>('html'),
     status: {
       type: String,
       enum: ['pending', 'retry', 'sent', 'failed', 'skipped'],
@@ -65,5 +66,7 @@ const alertSchema = new Schema<IAlert>(
 );
 
 alertSchema.index({ status: 1, nextAttemptAt: 1 });
+
+alertSchema.set('toJSON', { getters: true, virtuals: false });
 
 export const AlertModel = mongoose.model<IAlert>('Alert', alertSchema);

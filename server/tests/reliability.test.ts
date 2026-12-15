@@ -410,7 +410,7 @@ describe('Reliability fixes', () => {
     await processDueAlerts(new Date(Date.now() + 1000));
 
     expect(sent).toEqual(['real sos']);
-    const stale = await AlertModel.findOne({ body: 'stale missed check-in' });
+    const stale = await AlertModel.findOne({ tripId, reason: 'missed_checkin' });
     expect(stale?.status).toBe('skipped');
   });
 });

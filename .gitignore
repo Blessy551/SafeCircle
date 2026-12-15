@@ -1,3 +1,6 @@
+*.pem
+.mongo-admin
+.location-key.sha256
 # Env
 .env
 .env.*

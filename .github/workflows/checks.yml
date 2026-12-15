@@ -1,0 +1,142 @@
+name: SafeCircle checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [server, web]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - if: matrix.project == 'server'
+        run: npm test
+      # Report all findings. Only the existing constrained-array Zod advisory is deferred.
+      - if: always()
+        run: |
+          npm audit --omit=dev --json > audit.json || {
+            cat audit.json
+            jq -e '.vulnerabilities != null and ([.vulnerabilities[].via[] | objects | select(.source != 1243066)] | length == 0)' audit.json
+          }
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        working-directory: mobile
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git --redact /repo
+
+  rollout-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash infra/rollout.test.sh
+
+  package:
+    permissions:
+      contents: read
+      actions: read
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [node, mobile, secrets, rollout-test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - working-directory: mobile
+        run: flutter build web --release --pwa-strategy=none --dart-define=SAFECIRCLE_API_URL=https://safecircle-app.duckdns.org/api
+      - working-directory: web
+        run: npm ci && VITE_API_BASE_URL=/api npm run build -- --base=/circle/
+      - name: Package the tested revision
+        run: |
+          mkdir -p bundle/server
+          cp -r server/{package.json,package-lock.json,tsconfig.json,src,scripts} bundle/server/
+          cp infra/server/Dockerfile bundle/server/
+          cp infra/docker-compose.prod.yml bundle/docker-compose.yml
+          cp infra/{Caddyfile,rollout.sh} bundle/
+          cp -r mobile/build/web bundle/app
+          cp -r web/dist bundle/circle
+          tar czf release.tgz -C bundle .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-${{ github.sha }}
+          path: release.tgz
+          retention-days: 7
+      - name: Require a configured approval gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/production" |
+            jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length > 0))'
+
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: safecircle-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://safecircle-app.duckdns.org
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-${{ github.sha }}
+      - name: Reject superseded releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - name: Deploy and verify on EC2
+        env:
+          DEPLOY_KEY: ${{ secrets.EC2_SSH_KEY }}
+          HOST_KEYS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${DEPLOY_KEY:?Missing EC2_SSH_KEY}" "${HOST_KEYS:?Missing EC2_KNOWN_HOSTS}"
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$HOST_KEYS" > "$RUNNER_TEMP/hosts"
+          unset DEPLOY_KEY HOST_KEYS
+          trap 'rm -f "$RUNNER_TEMP/key" "$RUNNER_TEMP/hosts"' EXIT
+          ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/hosts" \
+            ubuntu@safecircle-app.duckdns.org '
+              set -eu
+              cd /home/ubuntu/safecircle
+              stage=$(mktemp -d .candidate.XXXXXXXX)
+              tar xzf - -C "$stage"
+              exec bash "$stage/rollout.sh" "$stage"
+            ' < release.tgz
