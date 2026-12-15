@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../trip/trip_actions.dart';
 import '../../core/navigation/go_home.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -372,6 +373,7 @@ class _SosResultView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
+    final emergency = ref.watch(activeTripProvider)?['emergencySosId'] != null;
     final String headline;
     final Color bg;
     final Color fg;
@@ -389,8 +391,7 @@ class _SosResultView extends ConsumerWidget {
         bg = AppTokens.accentSoft;
         fg = AppTokens.ink;
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
       children: [
         Semantics(
           liveRegion: true,
@@ -402,7 +403,7 @@ class _SosResultView extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         if (result.outcome == SosOutcome.delivered && result.alerted.isNotEmpty) ...[
-          const SectionLabel('Alerted by email and SMS'),
+          const SectionLabel('SOS recipients'),
           const SizedBox(height: 8),
           for (final name in result.alerted)
             Padding(
@@ -410,7 +411,6 @@ class _SosResultView extends ConsumerWidget {
               child: ListRowCard(
                 leading: InitialsAvatar(name: name, size: 36),
                 title: name,
-                trailing: const Icon(LucideIcons.checkCircle, color: AppTokens.safeGreen),
               ),
             ),
         ],
@@ -419,7 +419,7 @@ class _SosResultView extends ConsumerWidget {
             padding: EdgeInsets.only(top: 8),
             child: Text('Your location could not be read yet. It will be shared as soon as GPS has a fix.'),
           ),
-        const Spacer(),
+        const SizedBox(height: 16),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(backgroundColor: AppTokens.sosRed),
           onPressed: () => launchUrl(Uri.parse('tel:112')),
@@ -427,7 +427,19 @@ class _SosResultView extends ConsumerWidget {
           label: const Text('Call 112'),
         ),
         const SizedBox(height: 12),
-        OutlinedButton(onPressed: onBack, child: const Text('Back')),
+        if (result.outcome == SosOutcome.delivered && emergency) ...[
+          ElevatedButton(
+            onPressed: () async {
+              if (await markTripArrived(context, ref) && context.mounted) onBack();
+            },
+            child: const Text("I'm safe"),
+          ),
+          const SizedBox(height: 8),
+        ],
+        OutlinedButton(
+          onPressed: onBack,
+          child: Text(emergency ? 'Home, keep SOS active' : 'Back'),
+        ),
       ],
     );
   }

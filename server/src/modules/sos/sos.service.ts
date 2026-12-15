@@ -191,6 +191,8 @@ export async function triggerEmergencySos(
       // A parallel retry created it first.
       if ((err as { code?: number })?.code !== 11000) throw err;
       trip = await TripModel.findOne({ userId, emergencySosId: input.sosId });
+      // A different SOS or a normal trip can also win the single-trip index.
+      trip ??= await TripModel.findOne({ userId, ...SHOWN_OPEN });
       if (!trip) throw err;
     }
   }

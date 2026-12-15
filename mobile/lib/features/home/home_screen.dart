@@ -107,7 +107,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // Every slot keeps its place whether or not a trip is running, so the map below is
     // never rebuilt from scratch when the trip card comes or goes.
     final children = <Widget>[
-      _Greeting(firstName: firstName, onTrip: activeTrip != null),
+      _Greeting(firstName: firstName, onTrip: activeTrip != null, emergency: activeTrip?['emergencySosId'] != null),
       const SizedBox(height: 14),
       activeTrip == null
           ? _WalkHomeCard(
@@ -116,11 +116,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             )
           : TripStatusCard(
               trip: activeTrip,
-              arrivedLabel: s.markArrivedSafe,
+              arrivedLabel: "I'm safe",
               onArrived: () => markTripArrived(context, ref),
               onOpen: () => context.go('/live-trip'),
             ),
       const SizedBox(height: 12),
+      if (activeTrip == null)
+        OutlinedButton.icon(
+          icon: const Icon(LucideIcons.circleCheck),
+          label: const Text("I'm safe"),
+          onPressed: () async {
+            if (await confirmSafety(context, ref) && mounted) _note('Safety confirmed.');
+          },
+        )
+      else
+        const SizedBox.shrink(),
+      const SizedBox(height: 8),
       _QuickActions(fakeCallLabel: s.fakeCall),
       const SizedBox(height: 12),
       _CircleStatusCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
@@ -184,8 +195,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 class _Greeting extends StatelessWidget {
   final String firstName;
   final bool onTrip;
+  final bool emergency;
 
-  const _Greeting({required this.firstName, required this.onTrip});
+  const _Greeting({required this.firstName, required this.onTrip, required this.emergency});
 
   String _timeGreeting() {
     final hour = DateTime.now().hour;
@@ -197,9 +209,11 @@ class _Greeting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final greeting = firstName.isEmpty ? '${_timeGreeting()}.' : '${_timeGreeting()}, $firstName.';
-    final subtitle = onTrip
-        ? 'Your trip is live. Your circle can follow your route.'
-        : 'You are not on a trip. Nobody can see your location.';
+    final subtitle = emergency
+        ? 'SOS active. Your circle can follow your location.'
+        : onTrip
+            ? 'Your trip is live. Your circle can follow your route.'
+            : 'You are not on a trip. Nobody can see your location.';
     return Padding(
       padding: const EdgeInsets.only(left: 2, top: 6),
       child: Column(

@@ -10,9 +10,14 @@ export class SnsAlertProvider implements AlertProvider {
   }
 
   async send(a: AlertPayload): Promise<{ id: string }> {
+    // The profile form accepts display separators. Never infer a country code.
+    const phone = a.to.replace(/[\s()-]/g, '');
+    if (!/^\+[1-9]\d{5,14}$/.test(phone)) {
+      throw new Error('SMS requires an international phone number including the country code.');
+    }
     const res = await this.client.send(
       new PublishCommand({
-        PhoneNumber: a.to,
+        PhoneNumber: phone,
         Message: a.body,
         MessageAttributes: {
           'AWS.SNS.SMS.SenderID': {

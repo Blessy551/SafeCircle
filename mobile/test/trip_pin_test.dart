@@ -27,11 +27,14 @@ class _FakeApi extends ApiClient {
   Future<Map<String, dynamic>> request(String method, String path,
       {Map<String, dynamic>? body, bool auth = true, Duration? timeout}) async {
     calls.add(('$method $path', body));
-    if (path == '/trips/t1/arrive') {
+    if (path == '/trips/t1/arrive' || path == '/me/sos/safe') {
       if (body?['pin'] != '1357' && body?['pin'] != '2468') {
         throw ApiException(403, 'INVALID_PIN', 'Incorrect PIN. 4 tries left.');
       }
       return {'trip': {..._trip, 'status': 'arrived'}};
+    }
+    if (path == '/me/sos') {
+      return {'trip': {..._trip, 'status': 'sos', 'emergencySosId': 'e1'}};
     }
     if (method == 'PUT' && path == '/me') {
       return {
@@ -138,6 +141,54 @@ void main() {
   setUp(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('flutter_foreground_task/methods'), (_) async => false);
+  });
+
+  testWidgets('home safety confirmation can be retried without a visible trip', (tester) async {
+    final api = _FakeApi();
+    await _open(tester, api);
+    await _visit(tester, '/home');
+    await _tap(tester, "I'm safe");
+    for (final pin in ['0000', '2468']) {
+      await tester.enterText(find.byType(TextField), pin);
+      await _tap(tester, "I'm safe");
+    }
+    expect(find.text('Confirm you are safe'), findsNothing);
+    await _tap(tester, "I'm safe");
+    await tester.enterText(find.byType(TextField), '1357');
+    await _tap(tester, "I'm safe");
+    expect(api.sent('POST /me/sos/safe').map((body) => body?['pin']), ['0000', '2468', '1357']);
+    await _close(tester);
+  });
+
+  testWidgets('a sent standalone SOS can be ended directly without opening a trip page', (tester) async {
+    final api = _FakeApi();
+    final container = await _open(tester, api);
+    await _visit(tester, '/sos-countdown');
+    await _settle(tester);
+    await _settle(tester);
+    expect(find.text('Home, keep SOS active'), findsOneWidget);
+    await _tap(tester, "I'm safe");
+    await tester.enterText(find.byType(TextField), '1357');
+    await _tap(tester, 'End SOS');
+    expect(container.read(activeTripProvider), isNull);
+    expect(api.sent('POST /trips/t1/arrive'), hasLength(1));
+    expect(api.sent('POST /trips'), isEmpty);
+    await _close(tester);
+  });
+
+  testWidgets('standalone SOS hides the ETA and can be ended from home', (tester) async {
+    final api = _FakeApi();
+    final container = await _open(tester, api);
+    container.read(activeTripProvider.notifier).state = {..._trip, 'status': 'sos', 'emergencySosId': 'e1'};
+    await _visit(tester, '/home');
+    expect(find.textContaining('Arrive by'), findsNothing);
+    expect(find.text('Central library'), findsNothing);
+    await _tap(tester, "I'm safe");
+    await tester.enterText(find.byType(TextField), '1357');
+    await _tap(tester, 'End SOS');
+    expect(container.read(activeTripProvider), isNull);
+    expect(api.sent('POST /trips/t1/arrive'), hasLength(1));
+    await _close(tester);
   });
 
   testWidgets('a wrong PIN keeps the trip, and both PINs end it on the same screen', (tester) async {
