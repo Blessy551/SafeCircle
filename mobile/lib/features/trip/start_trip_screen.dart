@@ -331,6 +331,11 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   }
 
   Future<void> _startTrip() async {
+    if (_starting) return;
+    if (ref.read(activeTripProvider) != null) {
+      context.go('/home');
+      return;
+    }
     setState(() {
       _submitted = true;
       _error = null;

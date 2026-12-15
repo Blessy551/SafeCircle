@@ -2,7 +2,7 @@ import { AppError } from '../../lib/errors.js';
 import { requirePin } from '../auth/auth.service.js';
 import { triggerSos } from '../sos/sos.service.js';
 import { isShownOpen, type ITrip, OPEN_STATUSES, shownStatus, TripModel } from './trips.model.js';
-import { arriveTrip, cancelTrip, getTrip } from './trips.service.js';
+import { arriveTrip, cancelTrip, getTrip, isTransitionConflict } from './trips.service.js';
 
 type EndStatus = 'arrived' | 'cancelled';
 
@@ -47,7 +47,23 @@ export async function endTripWithPin(
   }
 
   const ended = to === 'arrived' ? await arriveTrip(userId, tripId) : await cancelTrip(userId, tripId);
-  const older = await TripModel.find({ userId, status: { $in: OPEN_STATUSES }, duress: { $ne: null } });
-  for (const t of older) await arriveTrip(userId, String(t._id));
+  await resolveDuressTrips(userId);
   return { trip: ended, ended: true };
+}
+
+async function resolveDuressTrips(userId: string) {
+  const older = await TripModel.find({ userId, status: 'sos', duress: { $ne: null } }).select('_id');
+  for (const t of older) {
+    try {
+      await arriveTrip(userId, String(t._id), { duressOnly: true });
+    } catch (err) {
+      if (!isTransitionConflict(err)) throw err;
+    }
+  }
+}
+
+/** Same response for either accepted PIN, including when there is no pending alert. */
+export async function confirmSafety(userId: string, pin: string) {
+  if ((await requirePin(userId, pin)) === 'safe') await resolveDuressTrips(userId);
+  return { ok: true };
 }

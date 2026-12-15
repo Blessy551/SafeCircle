@@ -21,6 +21,7 @@ import {
   isShownOpen,
   type ITrip,
   OPEN_STATUSES,
+  SHOWN_OPEN,
   shownStatus,
   type TravelMode,
   type TripDuress,
@@ -132,7 +133,11 @@ export async function startTrip(
     }
   }
 
+  const conflict = () => new AppError(409, 'TRIP_ALREADY_OPEN', 'End your current trip or SOS before starting another trip.');
+  // Include trips created before the unique index was introduced.
+  if (!opts.emergencySosId && await TripModel.exists({ userId, ...SHOWN_OPEN })) throw conflict();
   const trip = await TripModel.create({
+    enforceSingleTrip: true,
     userId,
     circleIds,
     buddyUserId: input.buddyUserId || null,
@@ -147,6 +152,10 @@ export async function startTrip(
     checkinWindowMs,
     ...(opts.emergencySosId ? { emergencySosId: opts.emergencySosId } : {}),
     ...(opts.duress ? { duress: opts.duress } : {}),
+  }).catch((err: unknown) => {
+    if (!opts.emergencySosId && err instanceof mongoose.mongo.MongoServerError &&
+        err.code === 11000 && err.keyPattern?.enforceSingleTrip) throw conflict();
+    throw err;
   });
 
   const shareLinks = await ensureShareLinks(trip, { pin: input.pin });
@@ -277,12 +286,13 @@ async function finalizeTripRetention(tripId: string, endedAt: Date): Promise<voi
   ]);
 }
 
-export async function arriveTrip(userId: string, tripId: string): Promise<ITrip> {
+export async function arriveTrip(userId: string, tripId: string, opts: { duressOnly?: boolean } = {}): Promise<ITrip> {
   const endedAt = new Date();
   const { trip, previousStatus } = await transitionTripStatus({
     tripId,
     userId,
     from: ['active', 'checkin_due', 'alert', 'sos'],
+    ...(opts.duressOnly ? { extraFilter: { status: 'sos', duress: { $ne: null } } } : {}),
     to: 'arrived',
     set: { endedAt, endedReason: 'arrived', duress: null },
   });

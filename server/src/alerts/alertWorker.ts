@@ -19,19 +19,12 @@ export interface AlertProviders {
 }
 
 export function createDefaultProviders(): AlertProviders {
-  if (env.ALERT_PROVIDER === 'aws') {
-    return {
-      email: new SesAlertProvider(),
-      sms: new SnsAlertProvider(),
-    };
-  }
   const consoleProvider = new ConsoleAlertProvider();
-  if (env.ALERT_PROVIDER === 'smtp') {
-    return { email: new SmtpAlertProvider(), sms: consoleProvider };
-  }
+  const sms = env.SMS_PROVIDER ?? (env.ALERT_PROVIDER === 'aws' ? 'sns' : 'console');
   return {
-    email: consoleProvider,
-    sms: consoleProvider,
+    email: env.ALERT_PROVIDER === 'aws' ? new SesAlertProvider()
+      : env.ALERT_PROVIDER === 'smtp' ? new SmtpAlertProvider() : consoleProvider,
+    sms: sms === 'sns' ? new SnsAlertProvider() : consoleProvider,
   };
 }
 

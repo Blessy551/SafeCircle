@@ -366,3 +366,48 @@ describe('cancelling an SOS', () => {
     expect([res.status, res.body]).toEqual([200, { cancelled: true }]);
   });
 });
+
+describe('home safety confirmation', () => {
+  it('keeps a silent SOS after duress, then resolves it once without a visible trip', async () => {
+    await post('/me/sos/cancel', { pin: DURESS, sosId: newUuid() }).expect(200);
+    const trip = await TripModel.findOne({ userId: riya.id }).orFail();
+    expect(await myTrips()).toEqual([]);
+    const safe = (pin: string) => post('/me/sos/safe', { pin });
+    await safe(WRONG).expect(403);
+    const masked = await safe(DURESS).expect(200);
+    expect((await TripModel.findById(trip._id))?.status).toBe('sos');
+    const real = await safe(SAFE).expect(200);
+    expect(real.body).toEqual(masked.body);
+    expect(real.body).toEqual({ ok: true });
+    await safe(SAFE).expect(200);
+    expect((await TripModel.findById(trip._id))?.status).toBe('arrived');
+    await vi.waitFor(async () => expect(await AlertModel.countDocuments({
+      tripId: trip._id, reason: 'all_clear',
+    })).toBe(1));
+  });
+
+  it('honours lockout and leaves ordinary trips open', async () => {
+    const { tripId } = await startTrip();
+    await post('/me/sos/safe', { pin: SAFE }).expect(200);
+    for (let i = 0; i < 5; i++) await post('/me/sos/safe', { pin: WRONG });
+    await post('/me/sos/safe', { pin: SAFE }).expect(429);
+    expect((await TripModel.findById(tripId))?.status).toBe('active');
+  });
+});
+
+it('allows just one concurrent start, keeps SOS available and releases the trip after arrival', async () => {
+  const start = () => post('/trips', {
+    circleIds: [circleId],
+    destination: { ...HERE, label: 'Library' },
+    expectedArrival: new Date(Date.now() + 1800000).toISOString(),
+  });
+  const replies = await Promise.all([start(), start()]);
+  expect(replies.map(r => r.status).sort()).toEqual([201, 409]);
+  expect(replies.find(r => r.status === 409)?.body.error.code).toBe('TRIP_ALREADY_OPEN');
+  const id = replies.find(r => r.status === 201)!.body.trip._id;
+  const sos = await post('/me/sos', { sosId: newUuid() }).expect(201);
+  expect(sos.body.trip._id).toBe(id);
+  await start().expect(409);
+  await post('/trips/' + id + '/arrive', { pin: SAFE }).expect(200);
+  await start().expect(201);
+});

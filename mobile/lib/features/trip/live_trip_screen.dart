@@ -294,6 +294,12 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
           ],
         );
       case ScreenSize.mobile:
+        if (trip['emergencySosId'] != null) {
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [SizedBox(height: viewHeight * 0.42, child: map), const SizedBox(height: 12), ...details],
+          );
+        }
         // Map-first layout: live map at the top, then a clean summary card and actions below.
         final eta = DateTime.tryParse((trip['expectedArrival'] as String?) ?? '')?.toLocal();
         final started = DateTime.tryParse((trip['createdAt'] as String?) ?? '')?.toLocal();

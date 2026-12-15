@@ -53,6 +53,7 @@ export interface ITrip extends Document {
   endedAt?: Date | null;
   endedReason?: string | null;
   checkinWindowMs?: number | null;
+  enforceSingleTrip?: boolean;
   /** Set when the trip was opened by an SOS pressed with no trip running. */
   emergencySosId?: string | null;
   duress?: TripDuress | null;
@@ -105,6 +106,7 @@ const tripSchema = new Schema<ITrip>(
     endedAt: { type: Date, default: null },
     endedReason: { type: String, default: null },
     checkinWindowMs: { type: Number, default: null },
+    enforceSingleTrip: { type: Boolean, select: false },
     emergencySosId: { type: String, default: undefined },
     lastActivityAt: { type: Date, default: () => new Date() },
     sosReminderAt: { type: Date, default: null },
@@ -126,6 +128,7 @@ const tripSchema = new Schema<ITrip>(
       getters: true, virtuals: false,
       transform: (_doc, ret: Record<string, unknown>) => {
         const duress = ret.duress as TripDuress | null | undefined;
+        delete ret.enforceSingleTrip;
         delete ret.duress;
         // Server bookkeeping; under duress even its name would hint at an SOS.
         delete ret.sosReminderAt;
@@ -145,6 +148,17 @@ const tripSchema = new Schema<ITrip>(
 );
 
 tripSchema.index({ userId: 1, status: 1 });
+// Older databases may contain overlapping trips. Guard new inserts atomically without
+// blocking startup or disclosing an emergency that looks closed to the traveller.
+tripSchema.index({ userId: 1, enforceSingleTrip: 1 }, {
+  unique: true,
+  name: 'one_visible_trip',
+  partialFilterExpression: {
+    enforceSingleTrip: true,
+    status: { $in: OPEN_STATUSES },
+    'duress.shownStatus': { $in: [null, ...OPEN_STATUSES] },
+  },
+});
 tripSchema.index({ emergencySosId: 1 }, { unique: true, sparse: true });
 
 export const TripModel = mongoose.model<ITrip>('Trip', tripSchema);
