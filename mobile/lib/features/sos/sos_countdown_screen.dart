@@ -15,7 +15,8 @@ import '../../services/sos/sms_fallback.dart';
 import '../../services/sos/sos_sender.dart';
 
 class SosCountdownScreen extends ConsumerStatefulWidget {
-  const SosCountdownScreen({super.key});
+  final String? helpId;
+  const SosCountdownScreen({super.key, this.helpId});
 
   @override
   ConsumerState<SosCountdownScreen> createState() => _SosCountdownScreenState();
@@ -38,7 +39,12 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   @override
   void initState() {
     super.initState();
-    _startCountdown();
+    if (widget.helpId == null) {
+      _startCountdown();
+    } else {
+      _sending = true;
+      unawaited(_dispatchSos());
+    }
   }
 
   void _startCountdown({bool resume = false}) {
@@ -61,11 +67,19 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   bool _cancelAttempted = false;
 
   Future<void> _dispatchSos() async {
-    if (mounted) setState(() => _sending = true);
-    final result = await sendSos(ref, triggeredBy: 'button');
+    if (_sent || (_sending && widget.helpId == null)) return;
+    if (!_sending) setState(() => _sending = true);
+    final api = ref.read(apiClientProvider);
+    final session = api.session;
+    final helpId = widget.helpId;
+    final result = helpId == null
+        ? await sendSos(ref, triggeredBy: 'button')
+        : await checkinHelpResult(ref, helpId);
+    if (!mounted || session != api.session) return;
     switch (result.outcome) {
       case SosOutcome.delivered:
         Haptics.pattern(Haptics.sosConfirmed);
+      case SosOutcome.failed:
       case SosOutcome.queued:
         Haptics.pattern(Haptics.sosQueued);
         await _openSmsFallback(result.location);
@@ -384,6 +398,10 @@ class _SosResultView extends ConsumerWidget {
         fg = Colors.white;
       case SosOutcome.queued:
         headline = s.offlineSos;
+        bg = AppTokens.accentSoft;
+        fg = AppTokens.ink;
+      case SosOutcome.failed:
+        headline = 'SOS could not be sent or saved. Try again or call 112.';
         bg = AppTokens.accentSoft;
         fg = AppTokens.ink;
       case SosOutcome.noContacts:

@@ -41,7 +41,9 @@ Future<void> main() async {
   final container = ProviderContainer(
     overrides: [fakeCallNotifierProvider.overrideWithValue(fakeCallNotifier)],
   );
+  await container.read(apiClientProvider).loadTokens();
   await container.read(outboxServiceProvider).init();
+  await container.read(outboxServiceProvider).bindLegacyEntries();
   try {
     await container.read(sosRecipientsCacheProvider).init();
   } catch (e) {
@@ -49,6 +51,7 @@ Future<void> main() async {
   }
   await _restoreDisplaySettings(container);
   await container.read(authProvider.notifier).init();
+  unawaited(container.read(outboxServiceProvider).flush());
   await checkForcedUpdate(container);
   // Only the web landing page uses Inter. The app never waits on a font download, which on a
   // weak signal would hold back the first screen, and the SOS button, by up to 3 seconds.
@@ -156,7 +159,9 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
             GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
           ],
         ),
-        GoRoute(path: '/sos-countdown', builder: (_, __) => const SosCountdownScreen()),
+        GoRoute(path: '/sos-countdown', builder: (_, state) => SosCountdownScreen(
+          helpId: state.extra is String ? state.extra as String : null,
+        )),
         GoRoute(path: '/update', builder: (_, __) => const UpdateRequiredScreen()),
         GoRoute(path: '/privacy', builder: (_, __) => const PrivacyScreen()),
         GoRoute(path: '/delete-account', builder: (_, __) => const DeleteAccountScreen()),

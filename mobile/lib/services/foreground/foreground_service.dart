@@ -12,6 +12,23 @@ class ForegroundTripService {
     return where.isEmpty ? 'Sharing your location on the way' : 'Sharing your location on the way to $where';
   }
 
+  // Only use the status shown to the traveller.
+  static String statusText(String destination, String? status) => switch (status) {
+        'checkin_due' => 'Check-in due. Open SafeCircle to respond.',
+        'alert' => 'Alert sent. Open SafeCircle to check in.',
+        'sos' => 'SOS active. Your circle can follow your location.',
+        _ => notificationText(destination),
+      };
+
+  static Future<void> update(String destination, String status) async {
+    if (!_supported || !await FlutterForegroundTask.isRunningService) return;
+    final result = await FlutterForegroundTask.updateService(
+      notificationTitle: 'SafeCircle trip active',
+      notificationText: statusText(destination, status),
+    );
+    if (result is ServiceRequestFailure) debugPrint('Trip notification update failed: ${result.error}');
+  }
+
   static void init() {
     if (!_supported) return;
     FlutterForegroundTask.init(
@@ -33,10 +50,10 @@ class ForegroundTripService {
 
   /// Starts the service, or updates its text if it already runs. Tapping the notification opens
   /// the app. Must be called while the app is on screen and location is allowed (Android 14+).
-  static Future<void> start(String destinationLabel) async {
+  static Future<void> start(String destinationLabel, {String? status}) async {
     if (!_supported) return;
     const title = 'SafeCircle trip active';
-    final text = notificationText(destinationLabel);
+    final text = statusText(destinationLabel, status);
     final ServiceRequestResult result;
     if (await FlutterForegroundTask.isRunningService) {
       result = await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text);

@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../core/config/app_config.dart';
+import '../../core/widgets/route_map.dart';
 import '../../core/lifecycle/app_on_screen.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
@@ -226,7 +226,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                       onReady: () => _mapReady = true,
                     ),
                     const SizedBox(height: 10),
-                    Text('Destination: ${(trip['destination'] as Map)['label']}', style: t.bodyMedium),
+                    if (trip['emergency'] != true) Text('Destination: ${(trip['destination'] as Map)['label']}', style: t.bodyMedium),
                   ],
                 ],
               ),
@@ -334,8 +334,14 @@ class _TripMap extends StatelessWidget {
     LatLng ll(Map m) => LatLng((m['lat'] as num).toDouble(), (m['lng'] as num).toDouble());
     final dest = ll(trip['destination'] as Map);
     final last = trip['lastLocation'] as Map?;
-    final points = path.map(ll).toList();
+    final lines = routeSegments(path.map((p) => (
+      point: ll(p), time: DateTime.tryParse(p['ts'] as String? ?? ''),
+      accuracy: (p['accuracy'] as num?)?.toDouble() ?? 0.0,
+    )));
     final sos = trip['status'] == 'sos';
+    if (trip['emergency'] == true && last == null) {
+      return const Center(child: Text('Waiting for GPS location.'));
+    }
 
     return Semantics(
       label: last != null
@@ -353,25 +359,15 @@ class _TripMap extends StatelessWidget {
             onMapReady: onReady,
           ),
           children: [
-            TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
-            if (points.length > 1)
-              PolylineLayer(polylines: [Polyline(points: points, strokeWidth: 4, color: AppTokens.navy)]),
+            const StreetTiles(),
+            if (lines.isNotEmpty)
+              PolylineLayer(polylines: [for (final line in lines) Polyline(points: line, strokeWidth: 4, color: AppTokens.navy)]),
             MarkerLayer(
               markers: [
-                Marker(point: dest, width: 32, height: 32, child: const Icon(LucideIcons.flag, color: AppTokens.navy)),
+                if (trip['emergency'] != true)
+                  Marker(point: dest, width: 36, height: 36, child: const MapBadge(destination: true)),
                 if (last != null)
-                  Marker(
-                    point: ll(last),
-                    width: 28,
-                    height: 28,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: sos ? AppTokens.sosRed : AppTokens.accent,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppTokens.navy, width: 4),
-                      ),
-                    ),
-                  ),
+                  Marker(point: ll(last), width: 34, height: 34, child: MapBadge(sos: sos)),
               ],
             ),
             const MapCredit(),

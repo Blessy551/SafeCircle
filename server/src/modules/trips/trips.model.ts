@@ -52,6 +52,8 @@ export interface ITrip extends Document {
   startedAt: Date;
   endedAt?: Date | null;
   endedReason?: string | null;
+  activeCheckinId?: string;
+  extensionIds?: string[];
   checkinWindowMs?: number | null;
   enforceSingleTrip?: boolean;
   /** Set when the trip was opened by an SOS pressed with no trip running. */
@@ -105,6 +107,8 @@ const tripSchema = new Schema<ITrip>(
     startedAt: { type: Date, default: () => new Date(), required: true },
     endedAt: { type: Date, default: null },
     endedReason: { type: String, default: null },
+    activeCheckinId: String,
+    extensionIds: { type: [String], default: undefined },
     checkinWindowMs: { type: Number, default: null },
     enforceSingleTrip: { type: Boolean, select: false },
     emergencySosId: { type: String, default: undefined },
@@ -129,6 +133,8 @@ const tripSchema = new Schema<ITrip>(
       transform: (_doc, ret: Record<string, unknown>) => {
         const duress = ret.duress as TripDuress | null | undefined;
         delete ret.enforceSingleTrip;
+        delete ret.extensionIds;
+        delete ret.activeCheckinId;
         delete ret.duress;
         // Server bookkeeping; under duress even its name would hint at an SOS.
         delete ret.sosReminderAt;

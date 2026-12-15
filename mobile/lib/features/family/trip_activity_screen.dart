@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../../core/config/app_config.dart';
+import '../../core/widgets/route_map.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -44,7 +44,8 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
 
   Future<void> _refresh() async {
     ref.invalidate(familyStatusProvider);
-    await ref.refresh(tripActivityProvider.future);
+    ref.invalidate(tripActivityProvider);
+    await ref.read(tripActivityProvider.future);
   }
 
   @override
@@ -164,7 +165,7 @@ class _OverviewMap extends StatelessWidget {
                 : null,
           ),
           children: [
-            TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
+            const StreetTiles(),
             MarkerLayer(
               markers: [
                 for (final x in located)

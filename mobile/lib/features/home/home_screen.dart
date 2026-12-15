@@ -6,7 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../../core/config/app_config.dart';
+import '../../core/widgets/route_map.dart';
 import '../../core/lifecycle/app_on_screen.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
@@ -32,6 +32,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Timer? _refresh;
   final _map = MapController();
   bool _mapReady = false;
+  bool _centredOnCircle = false;
   LatLng? _me;
   bool _locating = false;
 
@@ -112,7 +113,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       activeTrip == null
           ? _WalkHomeCard(
               onStart: () => context.go('/start-trip'),
-              onSearch: () => context.go('/start-trip'),
             )
           : TripStatusCard(
               trip: activeTrip,
@@ -132,8 +132,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       else
         const SizedBox.shrink(),
       const SizedBox(height: 8),
-      _QuickActions(fakeCallLabel: s.fakeCall),
-      const SizedBox(height: 12),
       _CircleStatusCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
       const SizedBox(height: 12),
       _LiveMapCard(
@@ -141,6 +139,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         locating: _locating,
         onCenter: () => _locate(ask: true),
       ),
+      const SizedBox(height: 12),
+      _QuickActions(fakeCallLabel: s.fakeCall),
       const SizedBox(height: 12),
       _MyCircleCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
     ];
@@ -168,9 +168,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onTap: () => context.push('/family/person/${p['userId']}'),
             ),
           ),
-      if (_me != null) Marker(point: _me!, width: 28, height: 28, child: const _YouAreHere()),
+      if (_me != null) Marker(point: _me!, width: 34, height: 34, child: const _YouAreHere()),
     ];
     final firstOther = markers.isEmpty ? null : markers.first.point;
+    if (!_centredOnCircle && _me == null && firstOther != null) {
+      _centredOnCircle = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _mapReady && _me == null) _map.move(firstOther, 15);
+      });
+    }
     return FlutterMap(
       mapController: _map,
       options: MapOptions(
@@ -184,7 +190,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         },
       ),
       children: [
-        TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
+        const StreetTiles(),
         MarkerLayer(markers: markers),
         const MapCredit(),
       ],
@@ -508,19 +514,10 @@ class _YouAreHere extends StatelessWidget {
   const _YouAreHere();
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'You are here',
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppTokens.sky,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 4),
-          boxShadow: const [BoxShadow(color: AppTokens.shadow, blurRadius: 8, offset: Offset(0, 2))],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Semantics(
+    label: 'You are here',
+    child: const ExcludeSemantics(child: MapBadge()),
+  );
 }
 
 /// Three clean white action cards: Fake call, Safe places, Following.
@@ -589,13 +586,12 @@ class _Tile extends StatelessWidget {
         color: AppTokens.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppTokens.line),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 14, 10, 14),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -613,13 +609,7 @@ class _Tile extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppTokens.ink),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 11.5, color: AppTokens.inkMuted),
-                ),
+
               ],
             ),
           ),
@@ -629,12 +619,11 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// Space Cadet card that starts a trip: "Where are you going?" with search field and Tan CTA.
+/// Keep one clear route into the trip planner.
 class _WalkHomeCard extends StatelessWidget {
   final VoidCallback onStart;
-  final VoidCallback onSearch;
 
-  const _WalkHomeCard({required this.onStart, required this.onSearch});
+  const _WalkHomeCard({required this.onStart});
 
   @override
   Widget build(BuildContext context) {
@@ -642,58 +631,16 @@ class _WalkHomeCard extends StatelessWidget {
       eyebrow: 'Your next trip',
       title: 'Where are you going?',
       titleSize: 24,
-      body: 'Pick a destination and who follows. They see you until you arrive.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            button: true,
-            label: 'Search for a destination',
-            excludeSemantics: true,
-            child: Material(
-              color: AppTokens.surface,
-              borderRadius: BorderRadius.circular(AppTokens.fieldRadius),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppTokens.fieldRadius),
-                onTap: onSearch,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                  child: Row(
-                    children: [
-                      Icon(LucideIcons.search, size: 18, color: AppTokens.inkMuted),
-                      SizedBox(width: 10),
-                      Flexible(
-                        child: Text(
-                          'Search a place or address',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 14, color: AppTokens.inkMuted),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          ElevatedButton(
-            onPressed: onStart,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTokens.accent,
-              foregroundColor: AppTokens.ink,
-              minimumSize: const Size.fromHeight(48),
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text('Start a trip', overflow: TextOverflow.ellipsis),
-                SizedBox(width: 8),
-                Icon(LucideIcons.arrowRight, size: 18),
-              ],
-            ),
-          ),
-        ],
+      child: ElevatedButton.icon(
+        onPressed: onStart,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppTokens.accent,
+          foregroundColor: AppTokens.ink,
+          minimumSize: const Size.fromHeight(48),
+        ),
+        label: const Text('Start a trip'),
+        icon: const Icon(LucideIcons.arrowRight, size: 18),
+        iconAlignment: IconAlignment.end,
       ),
     );
   }

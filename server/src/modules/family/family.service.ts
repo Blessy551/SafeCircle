@@ -61,6 +61,7 @@ function tripSummary(trip: ITrip, last: KnownLocation | null) {
     statusLabel: getStatusLabel(trip.status),
     open: OPEN_STATUSES.includes(trip.status),
     silent: Boolean(trip.duress),
+    emergency: Boolean(trip.emergencySosId),
     destination: trip.destination,
     expectedArrival: trip.expectedArrival,
     startedAt: trip.startedAt,
@@ -107,7 +108,7 @@ export async function personTrip(viewerId: string, personId: string) {
     name: user.name,
     phone: user.phone,
     trip: tripSummary(trip, last),
-    path: points.map((p) => ({ lat: p.lat, lng: p.lng })),
+    path: points.map((p) => ({ lat: p.lat, lng: p.lng, ts: p.ts, accuracy: p.accuracy })),
     responses: acks.map((a) => responseJson(a, viewerId)),
   };
 }
@@ -233,7 +234,20 @@ export async function notifyContactResponse(
 }
 
 export async function listNotifications(userId: string) {
-  const items = await NotificationModel.find({ userId }).sort({ createdAt: -1 }).limit(30);
+  const recent = await NotificationModel.find({ userId }).sort({ createdAt: -1 }).limit(30);
+  // Reconcile at read time too: a delayed handler may finish after the all-clear.
+  const ids = recent.flatMap(n => n.tripId ? [n.tripId] : []);
+  const trips = ids.length ? await TripModel.find({ _id: { $in: ids } }).select('status duress') : [];
+  const byId = new Map(trips.map(t => [String(t._id), t]));
+  const items = recent.filter(n => {
+    const trip = byId.get(String(n.tripId));
+    switch (n.kind) {
+      case 'sos': return trip?.status === 'sos';
+      case 'sos_still_open': return trip?.status === 'sos' && !trip.duress;
+      case 'missed_checkin': return trip?.status === 'alert';
+      default: return true;
+    }
+  });
   return {
     unread: items.filter((n) => !n.readAt).length,
     notifications: items.map((n) => ({

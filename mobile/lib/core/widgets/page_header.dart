@@ -202,7 +202,29 @@ class SectionLabel extends StatelessWidget {
   }
 }
 
-/// Logo: the kolam on a deep teal disc.
+class _PinPainter extends CustomPainter {
+  const _PinPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 48);
+    final outline = Path()
+      ..moveTo(24, 38)
+      ..quadraticBezierTo(12, 28, 12, 21)
+      ..cubicTo(12, 5, 36, 5, 36, 21)
+      ..quadraticBezierTo(36, 28, 24, 38)
+      ..close();
+    canvas.drawPath(outline, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..color = Colors.white);
+    canvas.drawCircle(const Offset(24, 21), 5, Paint()..color = AppTokens.accent);
+  }
+
+  @override
+  bool shouldRepaint(_PinPainter oldDelegate) => false;
+}
+
 class BrandMark extends StatelessWidget {
   final double size;
 
@@ -215,7 +237,7 @@ class BrandMark extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: const BoxDecoration(color: AppTokens.navy, shape: BoxShape.circle),
-      child: KolamMotif(size: size * 0.62, color: Colors.white),
+      child: CustomPaint(size: Size.square(size), painter: const _PinPainter()),
     );
   }
 }
