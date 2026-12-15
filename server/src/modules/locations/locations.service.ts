@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { emitToTrip } from '../../realtime/socket.js';
-import { type ITrip, TripModel } from '../trips/trips.model.js';
+import { type ITrip, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
 import { keepLinksAlive } from '../trips/trips.service.js';
 import { type ILocationPoint, LocationModel } from './locations.model.js';
 import { newestPoint } from './positions.service.js';
@@ -74,23 +74,30 @@ export async function recordLocations(
 
   if (!trip.origin && sorted.length > 0) {
     await TripModel.updateOne(
-      { _id: trip._id, origin: null },
+      { _id: trip._id, origin: null, status: { $in: OPEN_STATUSES } },
       { $set: { origin: { lat: sorted[0].lat, lng: sorted[0].lng } } },
     );
   }
 
   if (inserted > 0) {
+    // A retry may mix already stored points and new ones. Only the actual inserts
+    // qualify as new evidence for a deviation.
+    const added = sorted.filter((_, i) => Object.hasOwn(bulkResult.upsertedIds, i));
     // New points: the trip is not stale, and its links stay valid for another 12 h.
-    await TripModel.updateOne({ _id: trip._id }, { $set: { lastActivityAt: new Date() } });
-    await keepLinksAlive(String(trip._id));
+    await TripModel.updateOne(
+      { _id: trip._id, status: { $in: OPEN_STATUSES } },
+      { $set: { lastActivityAt: new Date() } },
+    );
+    const current = await keepLinksAlive(String(trip._id));
+    if (!current) return { inserted, total: sorted.length };
 
     // A batch that was stuck offline can be older than what followers already see.
-    const newest = await newestPoint(trip);
-    if (newest && sorted.some((p) => p.pointId === newest.pointId)) emitPosition(trip, newest);
+    const newest = await newestPoint(current);
+    if (newest && added.some((p) => p.pointId === newest.pointId)) emitPosition(current, newest);
 
     eventBus.emit('location.received', {
       tripId: String(trip._id),
-      points: sorted.map((p) => ({
+      points: added.map((p) => ({
         pointId: p.pointId,
         lat: p.lat,
         lng: p.lng,

@@ -8,7 +8,7 @@ import { decryptToken } from '../../lib/tokenCrypto.js';
 import { disconnectShareLinks, emitToTrip } from '../../realtime/socket.js';
 import { UserModel } from '../auth/auth.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
-import { newestPoint, recentRoute } from '../locations/positions.service.js';
+import { lastKnownLocation, recentRoute } from '../locations/positions.service.js';
 import { isShownOpen, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from './responderAck.model.js';
@@ -109,17 +109,16 @@ export async function resolveAndValidateShareLink(
   }
 
   const now = new Date();
-  if (link.expiresAt <= now && (await TripModel.exists({ _id: link.tripId, status: { $in: OPEN_STATUSES } }))) {
-    // An open trip's links never expire, even if nothing has moved it along for 12 hours.
-    link.expiresAt = new Date(now.getTime() + LINK_TTL_MS);
-    await ShareLinkModel.updateOne({ _id: link._id }, { $set: { expiresAt: link.expiresAt } });
+  // HTTP views, acknowledgements and socket joins must all respect closure,
+  // even when a delayed write left the link with a future expiry.
+  const open = await TripModel.exists({ _id: link.tripId, status: { $in: OPEN_STATUSES } });
+  if (!open) {
+    throw new AppError(410, 'LINK_EXPIRED', 'This trip has ended. Thank you for following along.');
   }
   if (link.expiresAt <= now) {
-    throw new AppError(
-      410,
-      'LINK_EXPIRED',
-      'This trip has ended. Thank you for following along.',
-    );
+    // An open trip's links never expire, even if nothing has moved it along for 12 hours.
+    link.expiresAt = new Date(now.getTime() + LINK_TTL_MS);
+    await ShareLinkModel.updateOne({ _id: link._id, revokedAt: null }, { $set: { expiresAt: link.expiresAt } });
   }
 
   if (link.pinHash) {
@@ -209,7 +208,7 @@ export async function getShareView(
     UserModel.findById(trip.userId).select('name'),
     link.recipientName ? null : ContactModel.findById(link.contactId),
     recentRoute(trip),
-    newestPoint(trip),
+    lastKnownLocation(trip),
     ResponderAckModel.find({ tripId: trip._id }).sort({ at: -1 }),
   ]);
 
@@ -224,6 +223,7 @@ export async function getShareView(
       status: trip.status,
       statusLabel: getStatusLabel(trip.status),
       silent: Boolean(trip.duress),
+      emergency: Boolean(trip.emergencySosId),
       destination: trip.destination,
       travelMode: trip.travelMode ?? null,
       expectedArrival: trip.expectedArrival.toISOString(),
@@ -234,6 +234,7 @@ export async function getShareView(
     route: points.map((p) => ({
       lat: p.lat,
       lng: p.lng,
+      accuracy: p.accuracy,
       ts: p.ts.toISOString(),
     })),
     acks: acks.map((a) => ({

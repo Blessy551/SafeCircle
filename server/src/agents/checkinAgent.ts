@@ -30,9 +30,10 @@ export const LADDER_CONFIG = {
   maxExtensions: 2,
 };
 
-export async function triggerCheckin(tripId: string, reason: string): Promise<void> {
+export async function triggerCheckin(tripId: string, reason: string, eta?: number): Promise<void> {
   const trip = await TripModel.findById(tripId);
   if (!trip || trip.status !== 'active') return;
+  if (eta !== undefined && trip.expectedArrival.getTime() !== eta) return;
 
   const checkinId = newUuid();
   await CheckinModel.create({
@@ -53,7 +54,11 @@ export async function triggerCheckin(tripId: string, reason: string): Promise<vo
   });
 
   try {
-    await transitionTripStatus({ tripId, from: ['active'], to: 'checkin_due' });
+    await transitionTripStatus({
+      tripId, from: ['active'], to: 'checkin_due',
+      extraFilter: { expectedArrival: trip.expectedArrival },
+      set: { activeCheckinId: checkinId },
+    });
   } catch (err) {
     // Lost a race (for example the ETA timer and a risk event fired together, or the
     // user arrived). Undo our bookkeeping and stand down.
@@ -75,13 +80,16 @@ export function registerCheckinAgent(): void {
   eventBus.on('risk.detected', (payload) => triggerCheckin(payload.tripId, payload.type));
 
   registerTimerHandler('eta_due', async (timer) => {
-    await triggerCheckin(String(timer.tripId), 'eta_passed');
+    // A claimed timer can outlive an extension. Old timers lack the ETA snapshot.
+    const eta = timer.payload?.eta;
+    await triggerCheckin(String(timer.tripId), 'eta_passed', typeof eta === 'number' ? eta : undefined);
   });
 
   registerTimerHandler('checkin_reprompt', async (timer) => {
     const tripId = String(timer.tripId);
     const trip = await TripModel.findById(tripId);
     if (!trip || trip.status !== 'checkin_due') return;
+    if (trip.activeCheckinId && trip.activeCheckinId !== timer.payload?.checkinId) return;
 
     const checkinId = String(timer.payload?.checkinId ?? newUuid());
     await CheckinModel.updateOne({ checkinId }, { $set: { attempt: 2 } });
@@ -102,6 +110,7 @@ export function registerCheckinAgent(): void {
     const tripId = String(timer.tripId);
     const trip = await TripModel.findById(tripId);
     if (!trip || trip.status !== 'checkin_due') return;
+    if (trip.activeCheckinId && trip.activeCheckinId !== timer.payload?.checkinId) return;
 
     if (trip.buddyUserId) {
       eventBus.emit('alert.requested', {
@@ -120,12 +129,14 @@ export function registerCheckinAgent(): void {
     const tripId = String(timer.tripId);
     const trip = await TripModel.findById(tripId);
     if (!trip || trip.status !== 'checkin_due') return;
+    if (trip.activeCheckinId && trip.activeCheckinId !== timer.payload?.checkinId) return;
 
     try {
       await transitionTripStatus({
         tripId,
         from: ['checkin_due'],
         to: 'alert',
+        extraFilter: { activeCheckinId: trip.activeCheckinId ?? null },
       });
     } catch (err) {
       // The user arrived or pressed SOS at the same moment: nothing to escalate.

@@ -1,3 +1,5 @@
+import { triggerCheckin } from '../src/agents/checkinAgent.js';
+import { answerCheckin } from '../src/modules/checkins/checkins.service.js';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eventBus } from '../src/agents/eventBus.js';
@@ -215,6 +217,46 @@ describe('Agents, Timers, and Alerts', () => {
     expect(trip?.status).toBe('alert');
     const missedAlerts = await AlertModel.find({ tripId, reason: 'missed_checkin' });
     expect(missedAlerts).toHaveLength(4);
+  });
+
+  it('ignores a previous prompt timer and an offline extension retry during a new prompt', async () => {
+    const { tripId } = await setupTripFixture(false);
+    await triggerCheckin(tripId, 'long_stop');
+    const first = await TripModel.findById(tripId).orFail();
+    const answer = { checkinId: newUuid(), answer: 'not_yet' as const };
+    await answerCheckin(String(first.userId), tripId, answer);
+    await triggerCheckin(tripId, 'long_stop');
+    await answerCheckin(String(first.userId), tripId, answer);
+    await TimerModel.create({
+      type: 'checkin_alert', tripId, dueAt: new Date(0), status: 'pending',
+      payload: { checkinId: first.activeCheckinId },
+    });
+    await processDueTimers(new Date());
+    expect(await TripModel.findById(tripId)).toMatchObject({ status: 'checkin_due', extensions: 1 });
+    expect(await CheckinModel.findOne({ checkinId: first.activeCheckinId })).toMatchObject({ result: 'extended' });
+  });
+
+  it('ignores a claimed ETA timer superseded by an extension', async () => {
+    const { tripId } = await setupTripFixture(false);
+    await TimerModel.create({
+      type: 'eta_due', tripId, dueAt: new Date(0), status: 'pending', payload: { eta: 123 },
+    });
+    await processDueTimers(new Date());
+    expect((await TripModel.findById(tripId))?.status).toBe('active');
+  });
+
+  it('only forwards newly inserted GPS fixes from mixed retry batches', async () => {
+    const { tripId, token } = await setupTripFixture(false);
+    const received = vi.fn();
+    eventBus.on('location.received', received);
+    const point = { lat: 12.95, lng: 77.58, accuracy: 8, ts: new Date().toISOString(), pointId: newUuid() };
+    const next = { ...point, pointId: newUuid() };
+    for (const points of [[point], [point, next]]) {
+      const res = await request(app).post('/trips/' + tripId + '/locations')
+        .set('Authorization', 'Bearer ' + token).send({ points });
+      expect(res.body.inserted).toBe(1);
+    }
+    expect(received.mock.calls[1][0].points.map((p: { pointId: string }) => p.pointId)).toEqual([next.pointId]);
   });
 
   it('recovers stale claimed timers after simulated restart', async () => {

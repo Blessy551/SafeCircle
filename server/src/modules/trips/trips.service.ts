@@ -160,7 +160,7 @@ export async function startTrip(
 
   const shareLinks = await ensureShareLinks(trip, { pin: input.pin });
   await Promise.all([
-    scheduleTimer('eta_due', String(trip._id), expectedArrival),
+    scheduleTimer('eta_due', String(trip._id), expectedArrival, { eta: expectedArrival.getTime() }),
     scheduleTimer('trip_expire', String(trip._id), new Date(expectedArrival.getTime() + HOURS_12_MS)),
     scheduleTimer('trip_stale', String(trip._id), new Date(now.getTime() + STALE_AFTER_MS)),
   ]);
@@ -267,12 +267,22 @@ export async function transitionTripStatus(params: {
  * While a trip is open its links must not expire: each location batch and status change pushes
  * expiresAt to now + 12 h. Only links within an hour of that are touched, so most calls write nothing.
  */
-export async function keepLinksAlive(tripId: string): Promise<void> {
+export async function keepLinksAlive(tripId: string): Promise<ITrip | null> {
   const now = Date.now();
   await ShareLinkModel.updateMany(
     { tripId, revokedAt: null, expiresAt: { $lt: new Date(now + LINK_TTL_MS - 60 * 60 * 1000) } },
     { $set: { expiresAt: new Date(now + LINK_TTL_MS) } },
   );
+  // An upload may have passed the open-trip check before the final cleanup ran.
+  // Read after both writes so either this pass or normal closure covers them.
+  const current = await TripModel.findById(tripId);
+  if (current && OPEN_STATUSES.includes(current.status)) return current;
+  if (current?.endedAt) {
+    await finalizeTripRetention(tripId, current.endedAt);
+  } else if (!current) {
+    await LocationModel.deleteMany({ tripId });
+  }
+  return null;
 }
 
 async function finalizeTripRetention(tripId: string, endedAt: Date): Promise<void> {

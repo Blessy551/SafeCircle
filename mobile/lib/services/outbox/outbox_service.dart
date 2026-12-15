@@ -51,8 +51,30 @@ class OutboxService {
   StreamSubscription<List<ConnectivityResult>>? _connSub;
   Timer? _sosRetryTimer;
   bool _flushing = false;
+  bool _flushAgain = false;
+  int _generation = 0;
+  String? _lastDeliveredHelp;
+  int get generation => _generation;
+  final _delivered = StreamController<void>.broadcast();
+  Stream<void> get emergencyDelivered => _delivered.stream;
 
-  OutboxService(this._api);
+  OutboxService(this._api, {Box<Map>? box}) : _box = box;
+
+  bool _owned(Map entry) => _api.accountId != null && entry['accountId'] == _api.accountId;
+
+  // Older builds had one queue per device. Bind it only to the session present
+  // at upgrade. Never hand unclaimed items to the next person who logs in.
+  Future<void> bindLegacyEntries() async {
+    final box = _box;
+    if (box == null) return;
+    final account = _api.accountId;
+    for (final key in box.keys.toList()) {
+      final entry = box.get(key);
+      if (entry == null || entry.containsKey('accountId')) continue;
+      await box.put(key, {...entry, 'accountId': account});
+      if (account == null) debugPrint('Unclaimed offline entry retained on device.');
+    }
+  }
 
   Future<void> init() async {
     await Hive.initFlutter();
@@ -65,7 +87,7 @@ class OutboxService {
     });
 
     _sosRetryTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (hasPendingSos) {
+      if (pendingCount > 0) {
         unawaited(flush());
       }
     });
@@ -74,61 +96,107 @@ class OutboxService {
   bool get hasPendingSos {
     final box = _box;
     if (box == null) return false;
-    return box.values.any((e) => e['type'] == 'sos');
+    return box.values.any((e) => _owned(e) && _urgent(e));
   }
 
-  int get pendingCount => _box?.length ?? 0;
+  int get pendingCount => _box?.values.where(_owned).length ?? 0;
+
+  bool _urgent(Map e) => e['type'] == 'sos' ||
+      (e['type'] == 'checkin' && (e['payload'] as Map?)?['answer'] == 'help');
 
   /// Drops everything still waiting to send, SOS included. Only for an explicit sign-out,
   /// after the user was warned; an expired session keeps the outbox.
   Future<void> clear() async {
     try {
-      await _box?.clear();
+      _generation++;
+      _lastDeliveredHelp = null;
+      final box = _box;
+      if (box == null) return;
+      await box.deleteAll(box.keys.where((key) => _owned(box.get(key)!)).toList());
     } catch (e) {
       debugPrint('Could not clear the outbox: $e');
     }
   }
 
   Future<void> enqueue(OutboxEntry entry) async {
-    final box = _box ?? await Hive.openBox<Map>(_boxName);
-    await box.put(entry.id, entry.toMap());
+    await enqueueFor(entry, _api.accountId, _generation);
+  }
+
+  Future<void> enqueueFor(OutboxEntry entry, String? account, int generation) async {
+    if (generation != _generation) throw StateError('The queue was cleared.');
+    if (account == null) throw StateError('Sign in to save a pending request.');
+    final box = _box ??= await Hive.openBox<Map>(_boxName);
+    await box.put(entry.id, {...entry.toMap(), 'accountId': account});
     unawaited(flush());
   }
 
-  Future<void> flush() async {
-    if (_flushing) return;
+  /// Observe the original help request without creating a second SOS.
+  Future<bool> waitForHelp(String id) async {
     final box = _box;
-    if (box == null || box.isEmpty) return;
+    if (box == null) return false;
+    final session = _api.session;
+    final generation = _generation;
+    for (var i = 0; i < 40; i++) {
+      if (session != _api.session || generation != _generation) return false;
+      final entry = box.get(id);
+      if (entry == null) return _lastDeliveredHelp == id;
+      if (!_owned(entry) || (entry['attempts'] as int? ?? 0) > 0) return false;
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    return false;
+  }
+
+  Future<void> flush() async {
+    if (_flushing) {
+      _flushAgain = true;
+      return;
+    }
+    final box = _box;
+    if (box == null || box.isEmpty || _api.accountId == null) return;
 
     _flushing = true;
+    final generation = _generation;
+    final session = _api.session;
+    bool valid() => generation == _generation && session == _api.session;
     try {
-      final entries = box.values.map(OutboxEntry.fromMap).toList();
-      // SOS has top priority, then oldest first
+      final entries = box.values.where(_owned).toList();
       entries.sort((a, b) {
-        if (a.type == 'sos' && b.type != 'sos') return -1;
-        if (a.type != 'sos' && b.type == 'sos') return 1;
-        return a.createdAt.compareTo(b.createdAt);
+        if (_urgent(a) != _urgent(b)) return _urgent(a) ? -1 : 1;
+        return (a['createdAt'] as String).compareTo(b['createdAt'] as String);
       });
-
-      for (final entry in entries) {
+      var deferUploads = false;
+      for (final raw in entries) {
+        if (!valid()) return;
+        if (!_urgent(raw) && (deferUploads || (_flushAgain && hasPendingSos))) break;
+        final entry = OutboxEntry.fromMap(raw);
         try {
           await _dispatch(entry);
+          if (!valid()) return;
+          if (entry.type == 'checkin' && _urgent(raw)) _lastDeliveredHelp = entry.id;
           await box.delete(entry.id);
-        } catch (_) {
-          await box.put(
-            entry.id,
-            OutboxEntry(
-              id: entry.id,
-              type: entry.type,
-              payload: entry.payload,
-              createdAt: entry.createdAt,
-              attempts: entry.attempts + 1,
-            ).toMap(),
-          );
+          if (valid() && _urgent(raw)) _delivered.add(null);
+        } catch (error) {
+          if (!valid() || !box.containsKey(entry.id)) return;
+          // Only discard known permanent failures on non-emergency work.
+          if (!_urgent(raw) && error is ApiException &&
+              const {'TRIP_ENDED', 'TRIP_NOT_FOUND', 'MAX_EXTENSIONS_REACHED',
+                'INVALID_TRIP_TRANSITION'}.contains(error.code)) {
+            await box.delete(entry.id);
+            continue;
+          }
+          debugPrint('Offline ${entry.type} delivery deferred: ${error.runtimeType}');
+          await box.put(entry.id, {...raw, 'attempts': entry.attempts + 1});
+          if (error is ApiException && (error.statusCode == 0 || error.statusCode == 408)) {
+            deferUploads = true;
+          }
         }
       }
     } finally {
       _flushing = false;
+      if (_flushAgain) {
+        _flushAgain = false;
+        unawaited(flush());
+      }
     }
   }
 
@@ -137,23 +205,30 @@ class OutboxService {
     switch (entry.type) {
       case 'sos':
         // No trip running when SOS was pressed: the server opens an emergency trip.
-        await _api.request('POST', tripId == null ? '/me/sos' : '/trips/$tripId/sos', body: queuedSosBody(entry));
+        await _api.request('POST', tripId == null ? '/me/sos' : '/trips/$tripId/sos', body: queuedSosBody(entry), timeout: const Duration(seconds: 8));
         break;
       case 'locations':
-        await _api.request('POST', '/trips/$tripId/locations', body: {
-          'points': entry.payload['points'],
-        });
+        final points = entry.payload['points'] as List;
+        final session = _api.session;
+        for (var start = 0; start < points.length; start += 200) {
+          if (_api.session != session) return;
+          await _api.request('POST', '/trips/$tripId/locations', body: {
+            'points': points.skip(start).take(200).toList(),
+          }, timeout: const Duration(seconds: 8));
+        }
         break;
       case 'checkin':
         await _api.request('POST', '/trips/$tripId/checkin', body: {
           'checkinId': entry.id,
           'answer': entry.payload['answer'],
-        });
+        }, timeout: const Duration(seconds: 8));
         break;
     }
   }
 
   void dispose() {
+    _generation++;
+    _delivered.close();
     _connSub?.cancel();
     _sosRetryTimer?.cancel();
   }

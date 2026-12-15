@@ -21,13 +21,12 @@ class CheckinScreen extends ConsumerWidget {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               child: CheckinPanel(
+                onHelp: (id) => context.go('/sos-countdown', extra: id),
                 onSafe: () => markTripArrived(context, ref),
                 onAnswered: (answer) {
                   switch (answer) {
                     case 'safe':
                       context.go('/home');
-                    case 'help':
-                      context.go('/sos-countdown');
                     default:
                       goHome(context);
                   }

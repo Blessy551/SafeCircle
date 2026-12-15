@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/api/api_client.dart';
 import '../../services/location/location_service.dart';
@@ -80,20 +81,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> init() async {
-    await _api.loadTokens();
+    if (!_api.isAuthenticated) await _api.loadTokens();
     if (!_api.isAuthenticated) {
       state = const AuthState(loading: false, authenticated: false);
       return;
     }
     try {
-      final res = await _api.request('GET', '/me');
+      final res = await _api.request('GET', '/me', timeout: const Duration(seconds: 12));
       state = AuthState(
         loading: false,
         authenticated: true,
         user: res['user'] as Map<String, dynamic>,
       );
-    } catch (_) {
-      await _api.clearTokens();
+    } catch (error) {
+      // Only an explicitly rejected refresh invalidates stored credentials.
+      debugPrint('Could not restore account: ${error.runtimeType}');
       state = const AuthState(loading: false, authenticated: false);
     }
   }

@@ -7,7 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../../core/config/app_config.dart';
+import '../../core/widgets/route_map.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -568,7 +568,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
             onTap: (_, point) => _onMapTap(point),
           ),
           children: [
-            TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
+            const StreetTiles(),
             if (_route case final route? when route.path.length > 1)
               PolylineLayer(
                 polylines: [Polyline(points: route.path, strokeWidth: 6, color: AppTokens.navy)],
@@ -578,23 +578,16 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                 if (_origin != null)
                   Marker(
                     point: _origin!,
-                    width: 26,
-                    height: 26,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppTokens.accent,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppTokens.navy, width: 4),
-                      ),
-                    ),
+                    width: 34,
+                    height: 34,
+                    child: const MapBadge(),
                   ),
                 if (dest != null)
                   Marker(
                     point: dest,
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.topCenter,
-                    child: const Icon(LucideIcons.mapPin, color: AppTokens.navy, size: 40),
+                    width: 36,
+                    height: 36,
+                    child: const MapBadge(destination: true),
                   ),
               ],
             ),

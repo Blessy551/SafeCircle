@@ -3,6 +3,20 @@ import 'dart:js_interop_unsafe';
 import 'package:web/web.dart' as web;
 
 class WebBridge {
+  static bool get tripBannerAvailable => globalContext.has('toggleTripBanner');
+  static bool get tripBannerEnabled => tripBannerAvailable &&
+      globalContext.callMethod<JSBoolean>('tripBannerEnabled'.toJS).toDart;
+
+  static Future<bool> toggleTripBanner() async {
+    if (!tripBannerAvailable) return false;
+    final result = await globalContext.callMethod<JSPromise<JSBoolean>>('toggleTripBanner'.toJS).toDart;
+    return result.toDart;
+  }
+
+  static void setTripStatus(String text) {
+    if (tripBannerAvailable) globalContext.callMethod<JSAny?>('setTripStatus'.toJS, text.toJS);
+  }
+
   static JSObject? get _deviceMotion =>
       globalContext.getProperty<JSObject?>('DeviceMotionEvent'.toJS);
 

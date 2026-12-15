@@ -48,6 +48,7 @@ class TripSocketState {
 class TripSocketNotifier extends StateNotifier<TripSocketState> {
   final Ref _ref;
   io.Socket? _socket;
+  int _statusRevision = 0;
 
   TripSocketNotifier(this._ref) : super(const TripSocketState());
 
@@ -72,8 +73,7 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     socket.on('status', (data) {
       if (!_isCurrent(socket)) return;
       final next = (data as Map<dynamic, dynamic>)['state'] as String?;
-      _ref.read(checkinDueProvider.notifier).state = next == 'checkin_due';
-      if (next != null) state = state.copyWith(status: next);
+      if (next != null) _applyStatus(next);
     });
     socket.on('ack', (data) {
       if (!_isCurrent(socket)) return;
@@ -95,6 +95,12 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     socket.connect();
   }
 
+  void _applyStatus(String next) {
+    _statusRevision++;
+    _ref.read(checkinDueProvider.notifier).state = next == 'checkin_due';
+    state = state.copyWith(status: next);
+  }
+
   /// Joins with the access token as it is right now. An expired token gets one refresh and a retry.
   void _join(io.Socket socket, String tripId, {required bool renewed}) {
     final api = _ref.read(apiClientProvider);
@@ -102,7 +108,19 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     socket.emitWithAck('join_trip', {'tripId': tripId, 'token': token}, ack: (dynamic res) async {
       if (!_isCurrent(socket)) return;
       final map = res is Map ? res : const {};
-      if (map['ok'] == true) return;
+      if (map['ok'] == true) {
+        // Recover missed events after reconnect, without overwriting a newer socket event.
+        final revision = ++_statusRevision;
+        try {
+          final snapshot = await api.request('GET', '/trips/$tripId');
+          if (!_isCurrent(socket) || revision != _statusRevision) return;
+          final status = (snapshot['trip'] as Map?)?['status'];
+          if (status is String) _applyStatus(status);
+        } catch (error) {
+          debugPrint('Could not refresh trip status: ${error.runtimeType}');
+        }
+        return;
+      }
       if (map['code'] == 'TOKEN_EXPIRED' && !renewed && await api.renewSession(token) && _isCurrent(socket)) {
         _join(socket, tripId, renewed: true);
         return;

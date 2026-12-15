@@ -177,6 +177,19 @@ describe('SOS response, family alerts and trip activity', () => {
     return { tag, riya, mom, bhai, stranger, tripId, riyaId };
   }
 
+  it('removes resolved SOS prompts and ignores delivery retries after arrival', async () => {
+    const { riya, mom, tripId } = await setup();
+    const body = { sosId: newUuid() };
+    const notices = async () => (await request(app).get('/notifications').set(auth(mom))).body.notifications;
+    await request(app).post('/me/sos').set(auth(riya)).send(body).expect(201);
+    await waitFor(async () => (await notices()).some((n: { kind: string }) => n.kind === 'sos'));
+    expect(await notices()).toContainEqual(expect.objectContaining({ kind: 'sos' }));
+    await request(app).post('/trips/' + tripId + '/arrive').set(auth(riya)).send({ pin: '1357' }).expect(200);
+    const replay = await request(app).post('/me/sos').set(auth(riya)).send(body).expect(200);
+    expect(replay.body.trip.status).toBe('arrived');
+    expect(await notices()).not.toContainEqual(expect.objectContaining({ kind: 'sos' }));
+  });
+
   it('sends SOS to members of her other circles with their own links, once per person', async () => {
     const { tag, riya, tripId } = await setup();
     await request(app)

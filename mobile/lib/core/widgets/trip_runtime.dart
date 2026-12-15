@@ -37,6 +37,8 @@ class TripRuntime extends ConsumerStatefulWidget {
 class _TripRuntimeState extends ConsumerState<TripRuntime> {
   bool _shakeRunning = false;
   bool _restoring = false;
+  StreamSubscription<void>? _delivery;
+  int _session = 0;
   bool _endingTrip = false;
   Map<String, dynamic>? _notice;
   String? _ackToast;
@@ -71,6 +73,9 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   void _syncTracking(Map<String, dynamic>? trip) {
     final svc = ref.read(locationBatchServiceProvider);
     final id = trip?['_id'] as String?;
+    final socketState = ref.read(tripSocketProvider);
+    final visibleStatus = socketState.tripId == id ? socketState.status : null;
+    _syncBanner(id == null ? null : visibleStatus ?? trip?['status'] as String? ?? 'active');
     if (id == null) {
       if (svc.activeTripId != null) svc.stopTracking();
       unawaited(ForegroundTripService.stop());
@@ -79,19 +84,34 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       unawaited(() async {
         final status = await svc.startTracking(id);
         // Android 14+ refuses a location foreground service without location access.
-        if (status == GpsStatus.on && ref.read(activeTripProvider)?['_id'] == id) {
-          await ForegroundTripService.start(destination);
+        if (mounted && status == GpsStatus.on && ref.read(activeTripProvider)?['_id'] == id) {
+          final socket = ref.read(tripSocketProvider);
+          final current = socket.tripId == id ? socket.status : null;
+          await ForegroundTripService.start(destination, status: current ?? trip?['status'] as String?);
         }
       }());
     }
+  }
+
+  void _syncBanner(String? status) {
+    if (!kIsWeb) return;
+    WebBridge.setTripStatus(status == null ? '' : status == 'active'
+        ? 'Trip in progress. Open SafeCircle for details.'
+        : ForegroundTripService.statusText('', status));
   }
 
   /// The server ended the trip (expired, stale, or ended on another device). Under duress the
   /// traveller only ever gets the status they are meant to see, so this matches their screen.
   void _onServerStatus(String? status) {
     final trip = ref.read(activeTripProvider);
-    if (status == null || trip == null || _openStatuses.contains(status)) return;
+    if (status == null || trip == null) return;
     if (ref.read(tripSocketProvider).tripId != trip['_id']) return;
+    if (_openStatuses.contains(status)) {
+      _syncBanner(status);
+      final destination = (trip['destination'] as Map?)?['label'] as String? ?? '';
+      unawaited(ForegroundTripService.update(destination, status));
+      return;
+    }
     ref.read(activeTripProvider.notifier).state = null;
   }
 
@@ -124,23 +144,24 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     if (_restoring || ref.read(activeTripProvider) != null) return;
     if (!ref.read(authProvider).authenticated) return;
     _restoring = true;
+    final session = _session;
     try {
       final res = await ref.read(apiClientProvider).request('GET', '/trips');
       final trips = List<Map<String, dynamic>>.from((res['trips'] as List?) ?? []);
       final open = trips.where((t) => _openStatuses.contains(t['status'])).toList();
-      if (open.isEmpty) return;
+      if (open.isEmpty || !mounted || session != _session) return;
       final links = await _shareLinksFor(open.first['_id'] as String);
-      if (mounted && ref.read(activeTripProvider) == null) {
+      if (mounted && session == _session && ref.read(activeTripProvider) == null) {
         ref.read(activeTripProvider.notifier).state = {
           ...open.first,
           'shareLinks': links,
           'contacts': <Map<String, dynamic>>[],
         };
       }
-    } catch (_) {
-      // Offline or signed out; nothing to restore.
+    } catch (error) {
+      debugPrint('Could not restore trip: ${error.runtimeType}');
     } finally {
-      _restoring = false;
+      if (session == _session) _restoring = false;
     }
   }
 
@@ -168,6 +189,9 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   @override
   void initState() {
     super.initState();
+    _delivery = ref.read(outboxServiceProvider).emergencyDelivered.listen((_) {
+      if (mounted) unawaited(_restoreActiveTrip());
+    });
     _shake = ref.read(shakeServiceProvider);
     widget.router.routerDelegate.addListener(_onRouteChanged);
     if (kIsWeb) {
@@ -244,17 +268,13 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   }
 
   void _onCheckinAnswered(String answer) {
-    switch (answer) {
-      case 'safe':
-        widget.router.go('/home');
-      case 'help':
-        widget.router.push('/sos-countdown');
-    }
+    if (answer == 'safe') widget.router.go('/home');
   }
 
   @override
   void dispose() {
     widget.router.routerDelegate.removeListener(_onRouteChanged);
+    _delivery?.cancel();
     _lifecycle?.dispose();
     _shake.stop();
     _ackTimer?.cancel();
@@ -265,6 +285,9 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   Widget build(BuildContext context) {
     ref.listen<Map<String, dynamic>?>(activeTripProvider, (prev, next) {
       if ((prev != null) != (next != null)) _syncWakelock(next != null);
+      if (prev?['_id'] != next?['_id']) {
+        ref.read(checkinDueProvider.notifier).state = next?['status'] == 'checkin_due';
+      }
       _syncTracking(next);
       _syncSocket();
       if ((prev != null) != (next != null)) _syncShake();
@@ -285,15 +308,22 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       _syncShake();
       _syncSocket();
       if (next.authenticated && prev?.authenticated != true) {
+        unawaited(ref.read(outboxServiceProvider).flush());
         unawaited(_restoreActiveTrip());
         unawaited(ref.read(sosRecipientsCacheProvider).refresh());
       }
       if (!next.authenticated) {
+        _session++;
+        _restoring = false;
         ref.read(activeTripProvider.notifier).state = null;
         if (prev?.authenticated == true) unawaited(ref.read(sosRecipientsCacheProvider).clear());
       }
     });
     ref.listen<NotificationsState>(notificationsProvider, (_, next) {
+      final current = _notice;
+      if (current != null && !next.items.any((n) => n['id'] == current['id'] && n['read'] != true)) {
+        setState(() => _notice = null);
+      }
       // "On the way" notices are about the user's own trip: show the toast, not the circle banner.
       for (final n in next.fresh.where((n) => n['kind'] == 'on_the_way')) {
         _showAckToast(n['text'] as String? ?? '');
@@ -340,7 +370,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     final phone = context.isMobile;
     final signedIn = ref.watch(authProvider).authenticated;
     final showSos = tripActive && overlayAllowed && !phone;
-    final showCheckin = checkinDue && overlayAllowed;
+    final showCheckin = tripActive && checkinDue && overlayAllowed;
     // Banners and toasts wait while they would give the user away; they show once that screen closes.
     final disguised = _noToastPaths.contains(path);
     final notice = disguised ? null : _notice;
@@ -362,7 +392,11 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
           Positioned.fill(
             child: Offstage(
               offstage: _endingTrip,
-              child: _CheckinModal(onAnswered: _onCheckinAnswered, onSafe: _endTripFromCheckin),
+              child: _CheckinModal(
+                onAnswered: _onCheckinAnswered,
+                onHelp: (id) => widget.router.push('/sos-countdown', extra: id),
+                onSafe: _endTripFromCheckin,
+              ),
             ),
           ),
         if (ackToast != null)
@@ -417,10 +451,11 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
 /// by tapping outside: one of the answers has to be chosen.
 class _CheckinModal extends StatelessWidget {
   final void Function(String answer) onAnswered;
+  final void Function(String id) onHelp;
 
   final Future<bool> Function() onSafe;
 
-  const _CheckinModal({required this.onAnswered, required this.onSafe});
+  const _CheckinModal({required this.onAnswered, required this.onHelp, required this.onSafe});
 
   @override
   Widget build(BuildContext context) {
@@ -445,7 +480,7 @@ class _CheckinModal extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(24),
                         decoration: AppTheme.cardDecoration(),
-                        child: CheckinPanel(onAnswered: onAnswered, onSafe: onSafe),
+                        child: CheckinPanel(onAnswered: onAnswered, onHelp: onHelp, onSafe: onSafe),
                       ),
                     ),
                   ),
