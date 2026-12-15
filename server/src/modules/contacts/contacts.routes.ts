@@ -20,7 +20,7 @@ contactsRouter.get('/', async (req: AuthRequest, res, next) => {
 contactsRouter.get('/search', async (req: AuthRequest, res, next) => {
   try {
     const { name } = searchAccountsSchema.parse(req.query);
-    res.json({ accounts: await contactsService.searchAccounts(req.userId!, name) });
+    res.json(await contactsService.searchAccounts(req.userId!, name));
   } catch (err) {
     next(err);
   }
