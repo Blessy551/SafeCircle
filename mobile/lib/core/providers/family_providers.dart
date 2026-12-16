@@ -7,7 +7,7 @@ import 'app_providers.dart';
 /// Everyone who shares their trips with the user, with their current or latest trip.
 final familyStatusProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   if (!ref.watch(authProvider).authenticated) return [];
-  final res = await ref.read(apiClientProvider).request('GET', '/family/status');
+  final res = await ref.read(apiClientProvider).request('GET', '/family/status', timeout: const Duration(seconds: 12));
   return List<Map<String, dynamic>>.from((res['people'] as List?) ?? []);
 });
 
@@ -65,7 +65,7 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
     if (!_ref.read(authProvider).authenticated) return;
     final generation = ++_generation;
     try {
-      final res = await _ref.read(apiClientProvider).request('GET', '/notifications');
+      final res = await _ref.read(apiClientProvider).request('GET', '/notifications', timeout: const Duration(seconds: 12));
       if (!mounted || generation != _generation) return;
       final items = List<Map<String, dynamic>>.from((res['notifications'] as List?) ?? []);
       // The first load after sign-in is history, not news.

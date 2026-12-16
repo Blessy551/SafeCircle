@@ -86,7 +86,7 @@ export async function recordLocations(
     // New points: the trip is not stale, and its links stay valid for another 12 h.
     await TripModel.updateOne(
       { _id: trip._id, status: { $in: OPEN_STATUSES } },
-      { $set: { lastActivityAt: new Date() } },
+      { $max: { lastActivityAt: new Date(), lastContactAt: new Date() } },
     );
     const current = await keepLinksAlive(String(trip._id));
     if (!current) return { inserted, total: sorted.length };

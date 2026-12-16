@@ -19,6 +19,7 @@ export interface IEmailCode {
 }
 
 export interface IUser extends Document {
+  connectionReadAt?: Date;
   name: string;
   email: string;
   phone: string;
@@ -57,6 +58,7 @@ const emailCodeSchema = new Schema<IEmailCode>(
 
 const userSchema = new Schema<IUser>(
   {
+    connectionReadAt: { type: Date, select: false },
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },

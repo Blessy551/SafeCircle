@@ -27,7 +27,7 @@ class _FakeApi extends ApiClient {
   Future<Map<String, dynamic>> request(String method, String path,
       {Map<String, dynamic>? body, bool auth = true, Duration? timeout}) async {
     calls.add(('$method $path', body));
-    if (path == '/trips/t1/arrive' || path == '/me/sos/safe') {
+    if (path == '/trips/t1/arrive' || path == '/me/sos/safe' || path == '/me/sos/cancel') {
       if (body?['pin'] != '1357' && body?['pin'] != '2468') {
         throw ApiException(403, 'INVALID_PIN', 'Incorrect PIN. 4 tries left.');
       }
@@ -162,6 +162,24 @@ void main() {
     await _close(tester);
   });
 
+  testWidgets('wrong cancel PIN keeps the same SOS pending and allows another attempt', (tester) async {
+    final api = _FakeApi();
+    await _open(tester, api);
+    await _visit(tester, '/sos-countdown');
+    await _tap(tester, 'Cancel');
+    await tester.enterText(find.byType(TextField), '0000');
+    await _tap(tester, 'Cancel SOS');
+    expect(find.textContaining('Incorrect PIN'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+    await tester.enterText(find.byType(TextField), '1357');
+    await _tap(tester, 'Cancel SOS');
+    final requests = api.sent('POST /me/sos/cancel');
+    expect(requests.map((body) => body?['pin']), ['0000', '1357']);
+    expect(requests.map((body) => body?['sosId']).toSet(), hasLength(1));
+    expect(api.sent('POST /me/sos'), isEmpty);
+    await _close(tester);
+  });
+
   testWidgets('a sent standalone SOS can be ended directly without opening a trip page', (tester) async {
     final api = _FakeApi();
     final container = await _open(tester, api);
@@ -170,10 +188,15 @@ void main() {
     await _settle(tester);
     expect(find.text('Home, keep SOS active'), findsOneWidget);
     await _tap(tester, "I'm safe");
+    await tester.enterText(find.byType(TextField), '0000');
+    await _tap(tester, 'End SOS');
+    expect(container.read(activeTripProvider)?['status'], 'sos');
+    expect(find.textContaining('Incorrect PIN'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
     await tester.enterText(find.byType(TextField), '1357');
     await _tap(tester, 'End SOS');
     expect(container.read(activeTripProvider), isNull);
-    expect(api.sent('POST /trips/t1/arrive'), hasLength(1));
+    expect(api.sent('POST /trips/t1/arrive').map((body) => body?['pin']), ['0000', '1357']);
     expect(api.sent('POST /trips'), isEmpty);
     await _close(tester);
   });

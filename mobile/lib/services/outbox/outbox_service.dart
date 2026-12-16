@@ -56,6 +56,8 @@ class OutboxService {
   String? _lastDeliveredHelp;
   int get generation => _generation;
   final _delivered = StreamController<void>.broadcast();
+  final _uploads = StreamController<String>.broadcast();
+  Stream<String> get locationDelivered => _uploads.stream;
   Stream<void> get emergencyDelivered => _delivered.stream;
 
   OutboxService(this._api, {Box<Map>? box}) : _box = box;
@@ -165,15 +167,35 @@ class OutboxService {
         return (a['createdAt'] as String).compareTo(b['createdAt'] as String);
       });
       var deferUploads = false;
-      for (final raw in entries) {
+      for (var i = 0; i < entries.length; i++) {
+        final raw = entries[i];
         if (!valid()) return;
         if (!_urgent(raw) && (deferUploads || (_flushAgain && hasPendingSos))) break;
         final entry = OutboxEntry.fromMap(raw);
+        final ids = [entry.id];
+        // Combine adjacent GPS batches for this trip. Keep all original keys
+        // until the server accepts the upload so timeouts are safe to retry.
+        if (entry.type == 'locations' && raw['separate'] != true) {
+          final points = List<Object?>.from(entry.payload['points'] as List);
+          while (i + 1 < entries.length && points.length < 200) {
+            final next = entries[i + 1];
+            if (next['type'] != 'locations' || next['separate'] == true) break;
+            final payload = next['payload'] as Map;
+            if (payload['tripId'] != entry.payload['tripId']) break;
+            final extra = payload['points'] as List;
+            if (points.length + extra.length > 200) break;
+            points.addAll(extra);
+            ids.add(next['id'] as String);
+            i++;
+          }
+          entry.payload['points'] = points;
+        }
         try {
           await _dispatch(entry);
           if (!valid()) return;
           if (entry.type == 'checkin' && _urgent(raw)) _lastDeliveredHelp = entry.id;
-          await box.delete(entry.id);
+          await box.deleteAll(ids);
+          if (valid() && entry.type == 'locations') _uploads.add(entry.payload['tripId'] as String);
           if (valid() && _urgent(raw)) _delivered.add(null);
         } catch (error) {
           if (!valid() || !box.containsKey(entry.id)) return;
@@ -181,11 +203,14 @@ class OutboxService {
           if (!_urgent(raw) && error is ApiException &&
               const {'TRIP_ENDED', 'TRIP_NOT_FOUND', 'MAX_EXTENSIONS_REACHED',
                 'INVALID_TRIP_TRANSITION'}.contains(error.code)) {
-            await box.delete(entry.id);
+            await box.deleteAll(ids);
             continue;
           }
           debugPrint('Offline ${entry.type} delivery deferred: ${error.runtimeType}');
-          await box.put(entry.id, {...raw, 'attempts': entry.attempts + 1});
+          await box.put(entry.id, {
+            ...raw, 'attempts': entry.attempts + 1,
+            if (error is ApiException && error.statusCode == 400) 'separate': true,
+          });
           if (error is ApiException && (error.statusCode == 0 || error.statusCode == 408)) {
             deferUploads = true;
           }
@@ -228,6 +253,7 @@ class OutboxService {
 
   void dispose() {
     _generation++;
+    _uploads.close();
     _delivered.close();
     _connSub?.cancel();
     _sosRetryTimer?.cancel();

@@ -2,6 +2,8 @@
 # Automatic HTTPS via Let's Encrypt (HTTP-01 challenge)
 
 {$DOMAIN} {
+	@assets path *.js *.css *.svg *.json *.wasm *.html
+	encode @assets zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Frame-Options "DENY"

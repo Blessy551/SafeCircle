@@ -186,6 +186,9 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                                   : 'Waiting for the first location.',
                           style: const TextStyle(color: AppTokens.onNavyMuted, fontSize: 15),
                         ),
+                        if (trip?['connectionLost'] == true)
+                          const Text('No contact for at least 2 minutes. Location may be out of date.',
+                              style: TextStyle(color: Colors.white)),
                         if (silent) ...[
                           const SizedBox(height: 14),
                           ElevatedButton.icon(

@@ -14,6 +14,7 @@ import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from '../share/responderAck.model.js';
 import { NotificationModel, type NotificationKind, type TripNotificationKind } from './family.model.js';
 
+const CONTACT_GAP_MS = 120_000;
 const RECENT_MS = 12 * 60 * 60 * 1000;
 
 const VIA = ['circle'] as const;
@@ -60,6 +61,9 @@ function tripSummary(trip: ITrip, last: KnownLocation | null) {
     status: trip.status,
     statusLabel: getStatusLabel(trip.status),
     open: OPEN_STATUSES.includes(trip.status),
+    connectionLost: Boolean(trip.lastContactAt && !trip.duress &&
+      (trip.status === 'active' || trip.status === 'checkin_due') &&
+      Date.now() - trip.lastContactAt.getTime() >= CONTACT_GAP_MS),
     silent: Boolean(trip.duress),
     emergency: Boolean(trip.emergencySosId),
     destination: trip.destination,
@@ -233,6 +237,32 @@ export async function notifyContactResponse(
   );
 }
 
+// Derived on read so recovery, revocation and escalation immediately remove the notice.
+// A stable id per gap prevents repeated banners. A missing update cannot prove why it stopped.
+async function connectionNotices(userId: string) {
+  const circles = await circleIdsOf(userId);
+  if (!circles.length) return [];
+  const gaps = await TripModel.find({
+    ...sharedWith(circles), userId: { $ne: userId }, duress: null,
+    status: { $in: ['active', 'checkin_due'] },
+    lastContactAt: { $lte: new Date(Date.now() - CONTACT_GAP_MS) },
+  }).select('userId lastContactAt');
+  if (!gaps.length) return [];
+  const users = await UserModel.find({ _id: { $in: [userId, ...gaps.map(t => t.userId)] } })
+    .select('name +connectionReadAt');
+  const names = new Map(users.map(u => [String(u._id), u]));
+  const readUntil = names.get(userId)?.connectionReadAt?.getTime() ?? 0;
+  return gaps.map(trip => {
+    const at = trip.lastContactAt!.getTime() + CONTACT_GAP_MS;
+    const owner = String(trip.userId);
+    return {
+      id: `connection-${trip._id}-${at}`, kind: 'connection_lost' as const,
+      text: `No updates from ${names.get(owner)?.name ?? 'your circle member'} for at least 2 minutes. Their connection may be offline.`,
+      fromUserId: owner, tripId: String(trip._id), createdAt: new Date(at), read: at <= readUntil,
+    };
+  });
+}
+
 export async function listNotifications(userId: string) {
   const recent = await NotificationModel.find({ userId }).sort({ createdAt: -1 }).limit(30);
   // Reconcile at read time too: a delayed handler may finish after the all-clear.
@@ -248,9 +278,8 @@ export async function listNotifications(userId: string) {
       default: return true;
     }
   });
-  return {
-    unread: items.filter((n) => !n.readAt).length,
-    notifications: items.map((n) => ({
+  const notices = await connectionNotices(userId);
+  const notifications = [...notices, ...items.map((n) => ({
       id: String(n._id),
       kind: n.kind,
       text: n.text,
@@ -258,12 +287,16 @@ export async function listNotifications(userId: string) {
       tripId: n.tripId ? String(n.tripId) : null,
       createdAt: n.createdAt,
       read: Boolean(n.readAt),
-    })),
-  };
+    }))].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  return { unread: notifications.filter(n => !n.read).length, notifications };
 }
 
 export async function markAllRead(userId: string): Promise<void> {
-  await NotificationModel.updateMany({ userId, readAt: null }, { $set: { readAt: new Date() } });
+  const now = new Date();
+  await Promise.all([
+    UserModel.updateOne({ _id: userId }, { $max: { connectionReadAt: now } }, { timestamps: false }),
+    NotificationModel.updateMany({ userId, readAt: null, createdAt: { $lte: now } }, { $set: { readAt: now } }),
+  ]);
 }
 
 const FAN_OUT_TEXT: Record<ResponseKind, (responder: string, owner: string) => string> = {

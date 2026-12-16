@@ -19,7 +19,7 @@ Future<bool> confirmSafety(BuildContext context, WidgetRef ref) async {
     backLabel: 'Back',
     failureText: 'Could not confirm. Check your connection and try again.',
     submit: (pin) async {
-      await api.request('POST', '/me/sos/safe', body: {'pin': pin});
+      await api.request('POST', '/me/sos/safe', timeout: const Duration(seconds: 10), body: {'pin': pin});
     },
   );
   return result != null;
@@ -53,7 +53,7 @@ Future<bool> markTripArrived(BuildContext context, WidgetRef ref) async {
     failureText: 'Could not end the trip. Check your connection and try again.',
     submit: (pin) async {
       final loc = await location;
-      await api.request('POST', '/trips/${trip['_id']}/arrive', body: {
+      await api.request('POST', '/trips/${trip['_id']}/arrive', timeout: const Duration(seconds: 10), body: {
         'pin': pin,
         if (loc != null) 'location': loc,
       });
