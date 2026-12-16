@@ -75,7 +75,12 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
     }
     if (trips == null) return const Center(child: CircularProgressIndicator(color: AppTokens.navy));
 
-    final live = trips.where((x) => (x['trip'] as Map)['open'] == true).toList();
+    // One card and one pin per person: the server lists the most urgent, newest trip first.
+    final seen = <String>{};
+    final live = trips
+        .where((x) => (x['trip'] as Map)['open'] == true)
+        .where((x) => seen.add((x['person'] as Map)['userId'] as String))
+        .toList();
     final earlier = trips.where((x) => (x['trip'] as Map)['open'] != true).toList();
     final liveIds = live.map((x) => (x['person'] as Map)['userId'] as String).toSet();
     // Everyone you follow who is not out right now.

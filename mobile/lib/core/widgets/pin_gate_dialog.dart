@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/api/api_client.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import 'pin_field.dart';
 
 /// A PIN the server accepted. [duress] is true when it was the duress PIN: the caller must
 /// look like it did what was asked while quietly raising the alarm.
@@ -74,6 +75,7 @@ class _PinGateDialogState extends ConsumerState<PinGateDialog> {
 
   final _ctrl = TextEditingController();
   bool _checking = false;
+  bool _shown = false;
   String? _error;
   DateTime? _lockedUntil;
   Timer? _lockTimer;
@@ -180,11 +182,14 @@ class _PinGateDialogState extends ConsumerState<PinGateDialog> {
             TextField(
               controller: _ctrl,
               autofocus: true,
-              obscureText: true,
+              obscureText: !_shown,
               enabled: !locked && !_checking,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-              decoration: const InputDecoration(labelText: 'Your PIN'),
+              decoration: InputDecoration(
+                labelText: 'Your PIN',
+                suffixIcon: PinVisibilityButton(shown: _shown, onPressed: () => setState(() => _shown = !_shown)),
+              ),
               onSubmitted: (_) => _submit(),
             ),
             if (notice != null) ...[

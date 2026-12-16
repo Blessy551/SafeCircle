@@ -143,17 +143,19 @@ void main() {
         .setMockMethodCallHandler(const MethodChannel('flutter_foreground_task/methods'), (_) async => false);
   });
 
-  testWidgets('home safety confirmation can be retried without a visible trip', (tester) async {
+  testWidgets('safety confirmation in Settings can be retried without a visible trip', (tester) async {
     final api = _FakeApi();
     await _open(tester, api);
-    await _visit(tester, '/home');
-    await _tap(tester, "I'm safe");
+    await _visit(tester, '/settings');
+    await tester.ensureVisible(find.text("Confirm I'm safe"));
+    await _tap(tester, "Confirm I'm safe");
     for (final pin in ['0000', '2468']) {
       await tester.enterText(find.byType(TextField), pin);
       await _tap(tester, "I'm safe");
     }
     expect(find.text('Confirm you are safe'), findsNothing);
-    await _tap(tester, "I'm safe");
+    await tester.ensureVisible(find.text("Confirm I'm safe"));
+    await _tap(tester, "Confirm I'm safe");
     await tester.enterText(find.byType(TextField), '1357');
     await _tap(tester, "I'm safe");
     expect(api.sent('POST /me/sos/safe').map((body) => body?['pin']), ['0000', '2468', '1357']);

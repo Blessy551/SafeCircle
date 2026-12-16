@@ -296,13 +296,13 @@ async function finalizeTripRetention(tripId: string, endedAt: Date): Promise<voi
   ]);
 }
 
-export async function arriveTrip(userId: string, tripId: string, opts: { duressOnly?: boolean } = {}): Promise<ITrip> {
+export async function arriveTrip(userId: string, tripId: string, opts: { sosOnly?: boolean } = {}): Promise<ITrip> {
   const endedAt = new Date();
   const { trip, previousStatus } = await transitionTripStatus({
     tripId,
     userId,
     from: ['active', 'checkin_due', 'alert', 'sos'],
-    ...(opts.duressOnly ? { extraFilter: { status: 'sos', duress: { $ne: null } } } : {}),
+    ...(opts.sosOnly ? { extraFilter: { status: 'sos' } } : {}),
     to: 'arrived',
     set: { endedAt, endedReason: 'arrived', duress: null },
   });

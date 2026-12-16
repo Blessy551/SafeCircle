@@ -11,8 +11,8 @@ const CANCELLABLE = ['active', 'checkin_due'];
 /**
  * Ends a trip for the traveller. Every way to end one goes through here, because it needs a PIN:
  *
- * - Safe PIN: the trip really ends. So do older trips still under duress, since only the
- *   traveller knows this PIN and their screen has no other way to close those.
+ * - Safe PIN: the trip really ends. So does every other trip of theirs still in SOS, silent or
+ *   not: only the traveller knows this PIN, and their screen may have lost track of those trips.
  * - Duress PIN: same answer, but the trip stays open in SOS and the circle is alerted silently.
  * - Wrong PIN: throws, and counts toward the lockout.
  *
@@ -47,15 +47,16 @@ export async function endTripWithPin(
   }
 
   const ended = to === 'arrived' ? await arriveTrip(userId, tripId) : await cancelTrip(userId, tripId);
-  await resolveDuressTrips(userId);
+  await resolveSosTrips(userId);
   return { trip: ended, ended: true };
 }
 
-async function resolveDuressTrips(userId: string) {
-  const older = await TripModel.find({ userId, status: 'sos', duress: { $ne: null } }).select('_id');
-  for (const t of older) {
+/** Closes every trip of the user still in SOS. Followers otherwise keep seeing an old SOS. */
+async function resolveSosTrips(userId: string) {
+  const open = await TripModel.find({ userId, status: 'sos' }).select('_id');
+  for (const t of open) {
     try {
-      await arriveTrip(userId, String(t._id), { duressOnly: true });
+      await arriveTrip(userId, String(t._id), { sosOnly: true });
     } catch (err) {
       if (!isTransitionConflict(err)) throw err;
     }
@@ -64,6 +65,6 @@ async function resolveDuressTrips(userId: string) {
 
 /** Same response for either accepted PIN, including when there is no pending alert. */
 export async function confirmSafety(userId: string, pin: string) {
-  if ((await requirePin(userId, pin)) === 'safe') await resolveDuressTrips(userId);
+  if ((await requirePin(userId, pin)) === 'safe') await resolveSosTrips(userId);
   return { ok: true };
 }
