@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/widgets/route_map.dart';
 import '../../core/lifecycle/app_on_screen.dart';
 import '../../core/providers/app_providers.dart';
@@ -14,7 +16,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/page_header.dart';
 import '../../services/location/position_within.dart';
+import '../../services/permissions/trip_permissions.dart';
 import '../trip/trip_actions.dart';
+import '../trip/trip_permission_flow.dart';
 import '../trip/trip_status_card.dart';
 
 /// A scrolling page: greeting, your trip or a start card, quick tiles, destination search,
@@ -27,7 +31,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  static const _fallbackCentre = LatLng(12.9716, 77.5946);
+  /// Set once the first-run permission screens were shown on this device.
+  static const _permissionsAskedKey = 'perm.askedAtSignIn';
 
   Timer? _refresh;
   final _map = MapController();
@@ -43,8 +48,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _refresh = Timer.periodic(const Duration(seconds: 15), (_) {
       if (appOnScreen()) ref.invalidate(familyStatusProvider);
     });
-    // Without asking: Home only shows the person's spot if location is already allowed.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _locate());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askPermissionsOnce());
+  }
+
+  /// The first time someone signs in on this device (a new account or a fresh install), ask
+  /// for location and notifications with our own explanations. After that, Home only shows
+  /// the person's spot if location is already allowed.
+  Future<void> _askPermissionsOnce() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_permissionsAskedKey) != true) {
+      await prefs.setBool(_permissionsAskedKey, true);
+      final gateway = ref.read(permissionGatewayProvider);
+      if (gateway != null && mounted) {
+        await runTripPermissionFlow(context, gateway);
+      } else if (kIsWeb) {
+        // The browser shows its own prompt.
+        try {
+          await Geolocator.requestPermission();
+        } catch (e) {
+          debugPrint('Browser location prompt failed: $e');
+        }
+      }
+    }
+    if (mounted) await _locate();
   }
 
   @override
@@ -69,7 +95,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         permission = await Geolocator.requestPermission();
       }
       if (permission != LocationPermission.whileInUse && permission != LocationPermission.always) {
-        if (ask) _note('Location is off. Allow it in your settings to see where you are.');
+        if (ask && permission == LocationPermission.deniedForever && !kIsWeb) {
+          await Geolocator.openAppSettings();
+        } else if (ask) {
+          _note('Location is off. Allow it in your settings to see where you are.');
+        }
         return;
       }
       final pos = await positionWithin(const Duration(seconds: 8));
@@ -120,18 +150,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onArrived: () => markTripArrived(context, ref),
               onOpen: () => context.go('/live-trip'),
             ),
-      const SizedBox(height: 12),
-      if (activeTrip == null)
-        OutlinedButton.icon(
-          icon: const Icon(LucideIcons.circleCheck),
-          label: const Text("I'm safe"),
-          onPressed: () async {
-            if (await confirmSafety(context, ref) && mounted) _note('Safety confirmed.');
-          },
-        )
-      else
-        const SizedBox.shrink(),
-      const SizedBox(height: 8),
+      const SizedBox(height: 20),
       _CircleStatusCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
       const SizedBox(height: 12),
       _LiveMapCard(
@@ -171,7 +190,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (_me != null) Marker(point: _me!, width: 34, height: 34, child: const _YouAreHere()),
     ];
     final firstOther = markers.isEmpty ? null : markers.first.point;
-    if (!_centredOnCircle && _me == null && firstOther != null) {
+    if (firstOther == null) {
+      // No location and nobody out: a map of some default city would be misleading.
+      _mapReady = false;
+      return _LocationOff(locating: _locating, onTurnOn: () => _locate(ask: true));
+    }
+    if (!_centredOnCircle && _me == null) {
       _centredOnCircle = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _mapReady && _me == null) _map.move(firstOther, 15);
@@ -180,7 +204,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return FlutterMap(
       mapController: _map,
       options: MapOptions(
-        initialCenter: _me ?? firstOther ?? _fallbackCentre,
+        initialCenter: _me ?? firstOther,
         initialZoom: 14,
         // The mouse wheel scrolls the page rather than zooming the small map.
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.scrollWheelZoom),
@@ -379,6 +403,44 @@ class _FaceStack extends StatelessWidget {
 }
 
 /// White card with a title row and the real map below it.
+/// In place of the map while Home has no position to show.
+class _LocationOff extends StatelessWidget {
+  final bool locating;
+  final VoidCallback onTurnOn;
+
+  const _LocationOff({required this.locating, required this.onTurnOn});
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: AppTokens.mint,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(LucideIcons.mapPinOff, size: 32, color: AppTokens.navy),
+              const SizedBox(height: 10),
+              Text(
+                locating ? 'Finding where you are...' : 'Turn on location to see where you are.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: locating ? null : onTurnOn,
+                icon: const Icon(LucideIcons.locateFixed),
+                label: const Text('Turn on location'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LiveMapCard extends StatelessWidget {
   final Widget map;
   final bool locating;

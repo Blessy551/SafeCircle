@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../services/api/api_client.dart';
 import '../theme/app_theme.dart';
 
@@ -14,8 +15,8 @@ String pinSaveError(Object e) => switch (e) {
       _ => 'Could not save your PIN. Check your connection and try again.',
     };
 
-/// A hidden, digits-only PIN entry for use inside a [Form].
-class PinField extends StatelessWidget {
+/// A digits-only PIN entry for use inside a [Form], hidden until the eye button shows it.
+class PinField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
   final bool enabled;
@@ -34,19 +35,48 @@ class PinField extends StatelessWidget {
   });
 
   @override
+  State<PinField> createState() => _PinFieldState();
+}
+
+class _PinFieldState extends State<PinField> {
+  bool _shown = false;
+
+  @override
   Widget build(BuildContext context) {
+    final submit = widget.onSubmitted;
     return TextFormField(
-      controller: controller,
-      obscureText: true,
-      enabled: enabled,
-      autofocus: autofocus,
+      controller: widget.controller,
+      obscureText: !_shown,
+      enabled: widget.enabled,
+      autofocus: widget.autofocus,
       keyboardType: TextInputType.number,
       maxLength: 6,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      decoration: InputDecoration(labelText: label, counterText: ''),
-      textInputAction: onSubmitted == null ? TextInputAction.next : TextInputAction.done,
-      onFieldSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
-      validator: validator,
+      decoration: InputDecoration(
+        labelText: widget.label,
+        counterText: '',
+        suffixIcon: PinVisibilityButton(shown: _shown, onPressed: () => setState(() => _shown = !_shown)),
+      ),
+      textInputAction: submit == null ? TextInputAction.next : TextInputAction.done,
+      onFieldSubmitted: submit == null ? null : (_) => submit(),
+      validator: widget.validator,
+    );
+  }
+}
+
+/// The eye button that shows or hides what was typed in a PIN field.
+class PinVisibilityButton extends StatelessWidget {
+  final bool shown;
+  final VoidCallback onPressed;
+
+  const PinVisibilityButton({super.key, required this.shown, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: shown ? 'Hide PIN' : 'Show PIN',
+      onPressed: onPressed,
+      icon: Icon(shown ? LucideIcons.eyeOff : LucideIcons.eye, color: AppTokens.inkMuted),
     );
   }
 }

@@ -58,7 +58,12 @@ class ForegroundTripService {
     if (await FlutterForegroundTask.isRunningService) {
       result = await FlutterForegroundTask.updateService(notificationTitle: title, notificationText: text);
     } else {
-      result = await FlutterForegroundTask.startService(notificationTitle: title, notificationText: text);
+      result = await FlutterForegroundTask.startService(
+        notificationTitle: title,
+        notificationText: text,
+        // The white SafeCircle mark; the colour launcher icon would show as a white square.
+        notificationIcon: const NotificationIcon(metaDataName: 'com.safecircle.TRIP_NOTIFICATION_ICON'),
+      );
     }
     if (result is ServiceRequestFailure) {
       debugPrint('Trip foreground service did not start: ${result.error}');

@@ -386,6 +386,18 @@ describe('home safety confirmation', () => {
     })).toBe(1));
   });
 
+  it('closes a visible SOS too, so followers stop seeing it', async () => {
+    const sos = await post('/me/sos', { sosId: newUuid(), triggeredBy: 'button', location: HERE }).expect(201);
+    const tripId = sos.body.trip._id as string;
+    const momSees = async () => (await request(app).get('/family/status').set(auth(mom.token))).body.people[0].trip.status;
+    expect(await momSees()).toBe('sos');
+    await post('/me/sos/safe', { pin: DURESS }).expect(200);
+    expect((await TripModel.findById(tripId))?.status).toBe('sos');
+    await post('/me/sos/safe', { pin: SAFE }).expect(200);
+    expect((await TripModel.findById(tripId))?.status).toBe('arrived');
+    expect(await momSees()).toBe('arrived');
+  });
+
   it('honours lockout and leaves ordinary trips open', async () => {
     const { tripId } = await startTrip();
     await post('/me/sos/safe', { pin: SAFE }).expect(200);

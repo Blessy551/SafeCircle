@@ -20,7 +20,7 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Safety companion for students. Share your trip with your circle.">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0D7377">
+  <meta name="theme-color" content="#25344F">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -46,7 +46,17 @@
   <title>SafeCircle</title>
   <link rel="manifest" href="manifest.json">
 </head>
-<body style="background-color: #FAF9F6;">
+<body style="background-color: #F6F1EA; margin: 0;">
+  <!-- Start screen: the SafeCircle mark until Flutter draws its first frame. -->
+  <div id="start-logo" style="position: fixed; inset: 0; display: grid; place-items: center;">
+    <img src="icons/Icon-192.png" width="96" height="96" alt="SafeCircle" style="border-radius: 24px;">
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var logo = document.getElementById('start-logo');
+      if (logo) logo.remove();
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

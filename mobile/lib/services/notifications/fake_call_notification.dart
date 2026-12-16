@@ -30,7 +30,7 @@ class LocalFakeCallNotifier implements FakeCallNotifier {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _plugin.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        settings: const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_stat_safecircle')),
       );
       _ready = true;
     } catch (e) {
