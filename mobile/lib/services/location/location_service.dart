@@ -60,6 +60,7 @@ class LocationBatchService {
   final List<Map<String, dynamic>> _buffer = [];
   final _states = StreamController<GpsState>.broadcast();
   StreamSubscription<Position>? _posSub;
+  StreamSubscription<String>? _receipts;
   Timer? _flushTimer;
   String? _activeTripId;
   int _session = 0;
@@ -83,6 +84,9 @@ class LocationBatchService {
     stopTracking();
     final session = _session;
     _activeTripId = tripId;
+    _receipts = _outbox.locationDelivered.listen((id) {
+      if (session == _session && id == tripId) _emit(_state.copyWith(lastSentAt: DateTime.now()));
+    });
     _emit(const GpsState(status: GpsStatus.starting));
 
     final enabled = await Geolocator.isLocationServiceEnabled();
@@ -177,11 +181,12 @@ class LocationBatchService {
         createdAt: DateTime.now().toUtc().toIso8601String(),
       ),
     );
-    if (tripId == _activeTripId) _emit(_state.copyWith(lastSentAt: DateTime.now()));
   }
 
   void stopTracking() {
     _session++;
+    _receipts?.cancel();
+    _receipts = null;
     _posSub?.cancel();
     _posSub = null;
     _flushTimer?.cancel();

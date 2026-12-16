@@ -148,6 +148,7 @@ export async function startTrip(
     travelMode: input.travelMode ?? null,
     status: 'active',
     startedAt: now,
+    lastContactAt: now,
     lastActivityAt: now,
     checkinWindowMs,
     ...(opts.emergencySosId ? { emergencySosId: opts.emergencySosId } : {}),
@@ -179,6 +180,17 @@ export async function listTrips(userId: string): Promise<Array<ReturnType<ITrip[
   ]);
   const isDemo = owner ? isDemoEmail(owner.email) : false;
   return trips.map((t) => ({ ...t.toJSON(), isDemo }));
+}
+
+export async function recordContact(userId: string, tripId: string) {
+  assertObjectId(tripId, 'trip');
+  // Heartbeats never extend the ETA, reset stale-trip timers or reveal duress.
+  const trip = await TripModel.findOneAndUpdate(
+    { _id: tripId, userId, status: { $in: OPEN_STATUSES }, 'duress.shownStatus': { $ne: 'hidden' } },
+    { $max: { lastContactAt: new Date() } },
+    { returnDocument: 'after', timestamps: false },
+  ).select('status duress');
+  return { status: shownStatus(trip ?? await getTrip(userId, tripId)) };
 }
 
 export async function getTrip(userId: string, tripId: string): Promise<ITrip> {

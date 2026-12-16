@@ -94,6 +94,25 @@ void main() {
     expect(box.isEmpty, isTrue);
   });
 
+  test('weak network retains unconfirmed fixes and batches only the same trip on retry', () async {
+    final receipts = <String>[];
+    final sub = queue.locationDelivered.listen(receipts.add);
+    addTearDown(sub.cancel);
+    for (final id in ['1','2','3']) {
+      await add(id, 'locations', {'tripId': id == '3' ? 'b' : 'a', 'points': [id]});
+    }
+    api.failure = ApiException(408, 'TIMEOUT', 'Timeout');
+    await queue.flush();
+    expect(queue.pendingCount, 3);
+    expect(receipts, isEmpty);
+    api.failure = null;
+    await queue.flush();
+    await Future<void>.delayed(Duration.zero);
+    expect(api.sent, ['first:/trips/a/locations:2', 'first:/trips/a/locations:2', 'first:/trips/b/locations:1']);
+    expect(receipts, ['a', 'b']);
+    expect(queue.pendingCount, 0);
+  });
+
   test('help takes priority and GPS batches respect the server limit', () async {
     await add('1', 'locations', {'tripId': 't', 'points': List.filled(201, 0)});
     await add('2', 'checkin', {'tripId': 't', 'answer': 'help'});

@@ -144,8 +144,10 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
         final pos = gps.position;
         if (pos == null) return 'GPS on. Waiting for the first fix...';
         final sent = gps.lastSentAt;
-        final ago = sent == null ? 'not sent yet' : 'sent ${DateTime.now().difference(sent).inSeconds} seconds ago';
-        return 'GPS on, accurate to ${pos.accuracy.round()} m. Last location $ago.';
+        final upload = sent == null
+            ? 'Waiting for upload confirmation.'
+            : 'Last upload confirmed ${DateTime.now().difference(sent).inSeconds} seconds ago.';
+        return 'GPS on, accurate to ${pos.accuracy.round()} m. $upload';
       case GpsStatus.starting:
         return 'Turning on GPS...';
       case GpsStatus.denied:

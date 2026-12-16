@@ -283,6 +283,7 @@ class _CircleStatusCard extends StatelessWidget {
 
     final help = list.where((p) => status(p) == 'sos' || status(p) == 'alert').toList();
     final travelling = list.where(open).toList();
+    final disconnected = travelling.where((p) => (p['trip'] as Map)['connectionLost'] == true);
 
     late final String title;
     late final String body;
@@ -304,6 +305,11 @@ class _CircleStatusCard extends StatelessWidget {
       final p = help.first;
       title = status(p) == 'sos' ? '${first(p)} sent an SOS' : '${first(p)} may need help';
       body = 'Tap to see where they are now.';
+      onTap = () => context.push('/family/person/${p['userId']}');
+    } else if (disconnected.isNotEmpty) {
+      final p = disconnected.first;
+      title = 'No updates from ${first(p)}';
+      body = 'Their connection may be offline. Last contact was at least 2 minutes ago.';
       onTap = () => context.push('/family/person/${p['userId']}');
     } else if (travelling.isNotEmpty) {
       title = travelling.length == 1 ? '${first(travelling.first)} is on a trip' : '${travelling.length} people on a trip';

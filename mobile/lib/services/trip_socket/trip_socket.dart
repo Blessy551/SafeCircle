@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -49,6 +50,7 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
   final Ref _ref;
   io.Socket? _socket;
   int _statusRevision = 0;
+  Timer? _heartbeat;
 
   TripSocketNotifier(this._ref) : super(const TripSocketState());
 
@@ -92,7 +94,25 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
         position: LatLng((map['lat'] as num).toDouble(), (map['lng'] as num).toDouble()),
       );
     });
+    // GPS may stay still for hours. A small authenticated request also works
+    // on connections where the websocket cannot stay open.
+    _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) => _pulse(socket, tripId));
     socket.connect();
+  }
+
+  Future<void> _pulse(io.Socket socket, String tripId) async {
+    if (!_isCurrent(socket)) return;
+    final revision = ++_statusRevision;
+    try {
+      final result = await _ref.read(apiClientProvider).request(
+        'POST', '/trips/$tripId/heartbeat', timeout: const Duration(seconds: 10),
+      );
+      if (!_isCurrent(socket) || revision != _statusRevision) return;
+      final next = result['status'];
+      if (next is String && next != state.status) _applyStatus(next);
+    } catch (error) {
+      debugPrint('Trip heartbeat unavailable: ${error.runtimeType}');
+    }
   }
 
   void _applyStatus(String next) {
@@ -109,16 +129,7 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
       if (!_isCurrent(socket)) return;
       final map = res is Map ? res : const {};
       if (map['ok'] == true) {
-        // Recover missed events after reconnect, without overwriting a newer socket event.
-        final revision = ++_statusRevision;
-        try {
-          final snapshot = await api.request('GET', '/trips/$tripId');
-          if (!_isCurrent(socket) || revision != _statusRevision) return;
-          final status = (snapshot['trip'] as Map?)?['status'];
-          if (status is String) _applyStatus(status);
-        } catch (error) {
-          debugPrint('Could not refresh trip status: ${error.runtimeType}');
-        }
+        await _pulse(socket, tripId);
         return;
       }
       if (map['code'] == 'TOKEN_EXPIRED' && !renewed && await api.renewSession(token) && _isCurrent(socket)) {
@@ -137,6 +148,8 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
   }
 
   void _closeSocket() {
+    _heartbeat?.cancel();
+    _heartbeat = null;
     final socket = _socket;
     _socket = null;
     socket?.disconnect();

@@ -334,6 +334,11 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
         (n) => n['kind'] == 'sos' || n['kind'] == 'missed_checkin',
         orElse: () => fresh.first,
       );
+      if (urgent['kind'] == 'connection_lost' &&
+          (current?['kind'] == 'sos' || current?['kind'] == 'missed_checkin') &&
+          next.items.any((n) => n['id'] == current?['id'] && n['read'] != true)) {
+        return;
+      }
       if (urgent['kind'] == 'sos' || urgent['kind'] == 'missed_checkin') {
         if (kIsWeb) WebBridge.playAlertTone();
         Haptics.vibrate(800);
@@ -557,6 +562,7 @@ class _FamilyNoticeBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final sos = notice['kind'] == 'sos';
     final icon = switch (notice['kind']) {
+      'connection_lost' => LucideIcons.wifiOff,
       'sos' => LucideIcons.siren,
       'missed_checkin' => LucideIcons.bellRing,
       'arrived' => LucideIcons.badgeCheck,

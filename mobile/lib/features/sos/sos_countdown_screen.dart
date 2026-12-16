@@ -141,13 +141,13 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     final result = await showPinGateDialog(
       context,
       title: 'Enter your PIN to cancel SOS',
-      message: 'Your SOS sends unless you enter your PIN.',
+      message: 'Enter your PIN to cancel. You can retry until the 30-second limit.',
       confirmLabel: 'Cancel SOS',
       backLabel: 'Keep SOS',
       submit: (pin) async {
         _cancelAttempted = true;
         final loc = await location;
-        await api.request('POST', '/me/sos/cancel', body: {
+        await api.request('POST', '/me/sos/cancel', timeout: const Duration(seconds: 8), body: {
           'sosId': _cancelId,
           'pin': pin,
           if (loc != null) 'location': loc,
@@ -387,7 +387,8 @@ class _SosResultView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
-    final emergency = ref.watch(activeTripProvider)?['emergencySosId'] != null;
+    final active = ref.watch(activeTripProvider);
+    final emergency = active?['emergencySosId'] != null;
     final String headline;
     final Color bg;
     final Color fg;
@@ -445,7 +446,7 @@ class _SosResultView extends ConsumerWidget {
           label: const Text('Call 112'),
         ),
         const SizedBox(height: 12),
-        if (result.outcome == SosOutcome.delivered && emergency) ...[
+        if (result.outcome == SosOutcome.delivered && active != null) ...[
           ElevatedButton(
             onPressed: () async {
               if (await markTripArrived(context, ref) && context.mounted) onBack();
