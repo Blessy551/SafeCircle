@@ -39,6 +39,26 @@ describe('Safe PIN and verify-pin', () => {
     expect(res.body.error.code).toBe('PIN_CONFLICT');
   });
 
+  it('rejects the same PIN for both at setup, and a duress PIN equal to the safe PIN', async () => {
+    const token = await signUp();
+    const both = await request(app).put('/me').set(auth(token)).send({ safePin: '4321', duressPin: '4321' });
+    expect(both.status).toBe(400);
+    expect(both.body.error.code).toBe('PIN_CONFLICT');
+    await request(app).put('/me').set(auth(token)).send({ safePin: '4321' }).expect(200);
+    const dup = await request(app).put('/me').set(auth(token)).send({ duressPin: '4321', currentPin: '4321' });
+    expect(dup.status).toBe(400);
+    expect(dup.body.error.code).toBe('PIN_CONFLICT');
+  });
+
+  it('tells the safe PIN and the duress PIN apart', async () => {
+    const token = await signUp();
+    await request(app).put('/me').set(auth(token)).send({ safePin: '1111', duressPin: '2222' }).expect(200);
+    const check = (pin: string) => request(app).post('/auth/verify-pin').set(auth(token)).send({ pin });
+    expect((await check('1111')).body).toEqual({ ok: true, mode: 'cancel' });
+    expect((await check('2222')).body).toEqual({ ok: true, mode: 'duress' });
+    expect((await check('3333')).body.ok).toBe(false);
+  });
+
   it('requires the current PIN to change an existing safe PIN', async () => {
     const token = await signUp();
     await request(app).put('/me').set(auth(token)).send({ safePin: '1234' });

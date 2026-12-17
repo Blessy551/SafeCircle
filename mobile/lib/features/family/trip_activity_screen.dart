@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../../core/config/app_config.dart';
+import '../../core/widgets/route_map.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -44,7 +44,8 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
 
   Future<void> _refresh() async {
     ref.invalidate(familyStatusProvider);
-    await ref.refresh(tripActivityProvider.future);
+    ref.invalidate(tripActivityProvider);
+    await ref.read(tripActivityProvider.future);
   }
 
   @override
@@ -74,7 +75,12 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
     }
     if (trips == null) return const Center(child: CircularProgressIndicator(color: AppTokens.navy));
 
-    final live = trips.where((x) => (x['trip'] as Map)['open'] == true).toList();
+    // One card and one pin per person: the server lists the most urgent, newest trip first.
+    final seen = <String>{};
+    final live = trips
+        .where((x) => (x['trip'] as Map)['open'] == true)
+        .where((x) => seen.add((x['person'] as Map)['userId'] as String))
+        .toList();
     final earlier = trips.where((x) => (x['trip'] as Map)['open'] != true).toList();
     final liveIds = live.map((x) => (x['person'] as Map)['userId'] as String).toSet();
     // Everyone you follow who is not out right now.
@@ -164,7 +170,7 @@ class _OverviewMap extends StatelessWidget {
                 : null,
           ),
           children: [
-            TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
+            const StreetTiles(),
             MarkerLayer(
               markers: [
                 for (final x in located)

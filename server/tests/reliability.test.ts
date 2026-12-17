@@ -247,6 +247,20 @@ describe('Reliability fixes', () => {
     expect(res.body.error.code).toBe('SOS_ID_IN_USE');
   });
 
+  it('keeps escalation running if a help request cannot be recorded', async () => {
+    const a = await startTripFixture();
+    const b = await startTripFixture();
+    await triggerCheckin(b.tripId, 'eta_passed');
+    const checkin = await CheckinModel.findOne({ tripId: b.tripId }).orFail();
+    const { checkinId } = checkin;
+    await request(app).post(`/trips/${a.tripId}/sos`).set('Authorization', `Bearer ${a.token}`)
+      .send({ sosId: `checkin-help-${checkinId}` }).expect(201);
+    await request(app).post(`/trips/${b.tripId}/checkin`).set('Authorization', `Bearer ${b.token}`)
+      .send({ checkinId, answer: 'help' }).expect(409);
+    expect((await CheckinModel.findById(checkin._id).orFail()).result).toBe('pending');
+    expect(await TimerModel.countDocuments({ tripId: b.tripId, type: 'checkin_reprompt', status: 'pending' })).toBe(1);
+  });
+
   it('does not create a second SOS when "I need help" is retried', async () => {
     const { token, tripId } = await startTripFixture();
     await triggerCheckin(tripId, 'eta_passed');

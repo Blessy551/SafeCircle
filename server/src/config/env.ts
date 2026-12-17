@@ -16,7 +16,8 @@ const envSchema = z.object({
   WEB_BASE_URL: z.string().url().default('http://localhost:5173'),
   // Extra browser origins allowed by CORS, comma separated (e.g. the deployed Flutter website).
   CORS_ORIGINS: z.string().default(''),
-  // smtp: real email over SMTP, SMS still only logged. aws: SES email and SNS SMS.
+  // Without an override, retain the original email/SMS pairing.
+  SMS_PROVIDER: z.enum(['console', 'sns']).optional(),
   ALERT_PROVIDER: z.enum(['console', 'smtp', 'aws']).default('console'),
   SMTP_HOST: z.string().default(''),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
