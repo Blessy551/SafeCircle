@@ -1,10 +1,10 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../providers/family_providers.dart';
 import '../theme/app_theme.dart';
+import 'safe_circle_logo.dart';
 
 /// Small spaced capitals above a title, like "TRIP PLANNER".
 class Eyebrow extends StatelessWidget {
@@ -22,57 +22,16 @@ class Eyebrow extends StatelessWidget {
   }
 }
 
-/// The kolam: a diamond of dots threaded with small loops, in the corner of title cards
-/// and in the logo.
+/// The SafeCircle kolam in the corner of title cards: navy on light cards, light on dark ones.
 class KolamMotif extends StatelessWidget {
   final double size;
-  final Color color;
+  final bool onDark;
 
-  const KolamMotif({super.key, this.size = 44, this.color = Colors.white});
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: SizedBox(width: size, height: size, child: CustomPaint(painter: _KolamPainter(color))),
-    );
-  }
-}
-
-class _KolamPainter extends CustomPainter {
-  final Color color;
-
-  const _KolamPainter(this.color);
+  const KolamMotif({super.key, this.size = 44, this.onDark = true});
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height / 2);
-    final step = size.width / 6;
-    final dot = Paint()..color = color;
-    final loop = Paint()
-      ..color = color.withValues(alpha: 0.9)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1, size.width / 34);
-    canvas.save();
-    canvas.translate(c.dx, c.dy);
-    canvas.rotate(math.pi / 4);
-    // A 3 x 3 grid of dots, each ringed, with loops joining neighbours.
-    for (var i = -1; i <= 1; i++) {
-      for (var j = -1; j <= 1; j++) {
-        final p = Offset(i * step, j * step);
-        canvas.drawCircle(p, size.width / 28, dot);
-        canvas.drawCircle(p, step * 0.42, loop);
-      }
-    }
-    final outer = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset.zero, width: step * 3.1, height: step * 3.1),
-      Radius.circular(step * 0.7),
-    );
-    canvas.drawRRect(outer, loop);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _KolamPainter oldDelegate) => oldDelegate.color != color;
+  Widget build(BuildContext context) =>
+      onDark ? SafeCircleLogo.onDark(size: size) : SafeCircleLogo(size: size);
 }
 
 /// The coloured title card at the top of a screen: eyebrow, serif title, a line of
@@ -108,7 +67,7 @@ class HeroCard extends StatelessWidget {
       decoration: AppTheme.heroDecoration(tone),
       child: Stack(
         children: [
-          Positioned(top: 0, right: 0, child: KolamMotif(color: light ? AppTokens.navy : Colors.white)),
+          Positioned(top: 0, right: 0, child: KolamMotif(onDark: !light)),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -202,7 +161,6 @@ class SectionLabel extends StatelessWidget {
   }
 }
 
-/// Logo: the kolam on a deep teal disc.
 class BrandMark extends StatelessWidget {
   final double size;
 
@@ -215,7 +173,7 @@ class BrandMark extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: const BoxDecoration(color: AppTokens.navy, shape: BoxShape.circle),
-      child: KolamMotif(size: size * 0.62, color: Colors.white),
+      child: SafeCircleLogo.onDark(size: size * 0.74),
     );
   }
 }

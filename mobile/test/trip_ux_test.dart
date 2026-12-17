@@ -2,12 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safecircle/core/theme/app_theme.dart';
+import 'package:safecircle/core/providers/app_providers.dart';
+import 'package:safecircle/services/api/api_client.dart';
+import 'package:safecircle/services/outbox/outbox_service.dart';
 import 'package:safecircle/core/widgets/circle_widgets.dart';
 import 'package:safecircle/core/widgets/empty_state.dart';
 import 'package:safecircle/core/widgets/sos_button.dart';
 import 'package:safecircle/features/checkin/checkin_panel.dart';
 import 'package:safecircle/features/trip/start_trip_screen.dart';
 import 'package:safecircle/features/trip/trip_status_card.dart';
+
+class _Queue extends OutboxService {
+  _Queue() : super(ApiClient());
+  final entries = <OutboxEntry>[];
+  @override
+  Future<void> enqueue(OutboxEntry entry) async => entries.add(entry);
+}
 
 Future<void> _host(WidgetTester tester, Widget child) async {
   tester.view.physicalSize = const Size(1200, 2400);
@@ -106,7 +116,7 @@ void main() {
 
   testWidgets('check-in panel offers safe, more time and help', (tester) async {
     String? answer;
-    await _host(tester, CheckinPanel(onAnswered: (a) => answer = a, onSafe: () async => true));
+    await _host(tester, CheckinPanel(onHelp: (_) {}, onAnswered: (a) => answer = a, onSafe: () async => true));
     expect(find.text('Did you reach safely?'), findsOneWidget);
     expect(find.text("I'm safe"), findsOneWidget);
     expect(find.text('Need more time'), findsOneWidget);
@@ -115,6 +125,32 @@ void main() {
     await tester.tap(find.text('Need more time'));
     await tester.pump();
     expect(answer, 'not_yet');
+    await _teardown(tester);
+  });
+
+  testWidgets('phone check-in has a reachable help action and reuses its queued id', (tester) async {
+    tester.view.physicalSize = const Size(390, 760);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final queue = _Queue();
+    addTearDown(queue.dispose);
+    String? observed;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        activeTripProvider.overrideWith((ref) => _trip(status: 'checkin_due')),
+        outboxServiceProvider.overrideWithValue(queue),
+      ],
+      child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: CheckinPanel(
+        onAnswered: (_) => fail('Help must not start a second countdown'),
+        onSafe: () async => false,
+        onHelp: (id) => observed = id,
+      )))),
+    ));
+    await tester.ensureVisible(find.text('I need help'));
+    await tester.tap(find.text('I need help'));
+    await tester.pump();
+    expect(queue.entries.single.payload['answer'], 'help');
+    expect(observed, queue.entries.single.id);
     await _teardown(tester);
   });
 

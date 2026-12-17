@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../core/config/app_config.dart';
+import '../../core/widgets/route_map.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -390,10 +390,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                           ? FlutterMap(
                               options: MapOptions(initialCenter: _center, initialZoom: 14),
                               children: [
-                                TileLayer(
-                                  urlTemplate: AppConfig.osmTileUrl,
-                                  userAgentPackageName: 'com.safecircle.app',
-                                ),
+                                const StreetTiles(),
                                 MarkerLayer(
                                   markers: _places
                                       .map((p) => Marker(

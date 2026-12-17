@@ -27,6 +27,23 @@ class ApiClient {
 
   String? _accessToken;
   String? _refreshToken;
+  int _session = 0;
+  int get session => _session;
+
+  // Local queue partition only. The server authenticates every request.
+  static String? _subject(String? token) {
+    final parts = token?.split('.');
+    if (parts == null || parts.length != 3) return null;
+    try {
+      final payload = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+      final id = payload is Map ? payload['sub'] : null;
+      return id is String && id.isNotEmpty ? id : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  String? get accountId => _subject(_accessToken);
 
   /// The refresh in flight. Every 401 that arrives meanwhile waits for this same one.
   Future<bool>? _refreshing;
@@ -37,7 +54,9 @@ class ApiClient {
   Stream<void> get sessionExpired => _sessionExpired.stream;
 
   Future<void> loadTokens() async {
+    final session = _session;
     final (access, refresh) = await _tokens.read();
+    if (_session != session) return;
     _accessToken = access;
     _refreshToken = refresh;
   }
@@ -47,12 +66,20 @@ class ApiClient {
   bool get isAuthenticated => _accessToken != null && _accessToken!.isNotEmpty;
 
   Future<void> saveTokens(String access, String refresh) async {
+    _session++;
+    _refreshing = null;
+    await _storeTokens(access, refresh);
+  }
+
+  Future<void> _storeTokens(String access, String refresh) async {
     _accessToken = access;
     _refreshToken = refresh;
     await _tokens.write(access, refresh);
   }
 
   Future<void> clearTokens() async {
+    _session++;
+    _refreshing = null;
     _accessToken = null;
     _refreshToken = null;
     await _tokens.clear();
@@ -67,6 +94,12 @@ class ApiClient {
   }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
     final sentToken = _accessToken;
+    final session = _session;
+    void checkSession() {
+      if (auth && _session != session) {
+        throw ApiException(401, 'SESSION_CHANGED', 'This session has ended.');
+      }
+    }
     final headers = <String, String>{
       'Content-Type': 'application/json',
       if (auth && sentToken != null) 'Authorization': 'Bearer $sentToken',
@@ -74,14 +107,17 @@ class ApiClient {
 
     http.Response res = await _sendWithin(timeout, method, uri, headers, body);
 
+    checkSession();
     if (res.statusCode == 401 && auth && sentToken != null) {
       final refreshed = await renewSession(sentToken);
+      checkSession();
       if (refreshed) {
         headers['Authorization'] = 'Bearer $_accessToken';
         res = await _sendWithin(timeout, method, uri, headers, body);
       }
     }
 
+    checkSession();
     if (res.statusCode == 204) return {};
 
     final decoded = _decode(res);
@@ -159,13 +195,26 @@ class ApiClient {
   /// Gets a working access token after [rejectedToken] was refused. Only one refresh runs at a
   /// time; callers that arrive meanwhile share its result.
   Future<bool> renewSession(String? rejectedToken) {
-    return _refreshing ??= _renew(rejectedToken).whenComplete(() => _refreshing = null);
+    final session = _session;
+    return _refreshing ??= _renew(rejectedToken, session).whenComplete(() {
+      if (_session == session) _refreshing = null;
+    });
   }
 
-  Future<bool> _renew(String? rejectedToken) async {
+  Future<bool> _renew(String? rejectedToken, int session) async {
     // Another tab may already have rotated the tokens; then just use its new ones.
     final (storedAccess, storedRefresh) = await _tokens.read();
-    if (storedAccess != null && storedAccess.isNotEmpty && storedAccess != rejectedToken) {
+    if (session != _session || _accessToken == null) return false;
+    if (storedAccess == null || storedAccess.isEmpty || _subject(storedAccess) != accountId) {
+      // Another tab signed out or changed accounts. Never replay the request as that user.
+      _session++;
+      _refreshing = null;
+      _accessToken = null;
+      _refreshToken = null;
+      _sessionExpired.add(null);
+      return false;
+    }
+    if (storedAccess != rejectedToken) {
       _accessToken = storedAccess;
       _refreshToken = storedRefresh;
       return true;
@@ -175,6 +224,7 @@ class ApiClient {
     if (refreshToken == null) return false;
 
     for (var attempt = 0; attempt < 2; attempt++) {
+      if (_session != session) return false;
       final http.Response res;
       try {
         res = await http
@@ -192,9 +242,15 @@ class ApiClient {
         debugPrint('Session refresh failed to reach the server: $e');
         return false;
       }
+      if (_session != session) return false;
+      final (latest, _) = await _tokens.read();
+      if (_session != session || latest != storedAccess) return false;
       if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
-        await saveTokens(data['accessToken'] as String, data['refreshToken'] as String);
+        final data = _decode(res);
+        final access = data['accessToken'];
+        final refresh = data['refreshToken'];
+        if (access is! String || refresh is! String || _subject(access) != accountId) return false;
+        await _storeTokens(access, refresh);
         return true;
       }
       if (res.statusCode == 400 || res.statusCode == 401 || res.statusCode == 403) {

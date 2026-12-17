@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../../core/config/app_config.dart';
+import '../../core/widgets/route_map.dart';
 import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
@@ -16,6 +16,7 @@ import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../services/location/location_service.dart';
 import '../../services/trip_socket/trip_socket.dart';
+import '../../services/web/web_bridge.dart';
 import 'trip_actions.dart';
 import 'trip_status_card.dart';
 
@@ -45,6 +46,25 @@ class LiveTripScreen extends ConsumerStatefulWidget {
 }
 
 class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
+  bool _changingBanner = false;
+
+  Future<void> _toggleBanner() async {
+    setState(() => _changingBanner = true);
+    var ok = false;
+    try {
+      ok = await WebBridge.toggleTripBanner();
+    } catch (error) {
+      debugPrint('Could not change trip banner: ${error.runtimeType}');
+    }
+    if (!mounted) return;
+    setState(() => _changingBanner = false);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Trip notifications unavailable. Check browser permissions.')),
+      );
+    }
+  }
+
   /// Where the map starts before the first live location arrives.
   LatLng? _startPos;
   final _mapController = MapController();
@@ -75,7 +95,8 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     super.initState();
     final trip = ref.read(activeTripProvider);
     if (trip != null) {
-      final start = (trip['origin'] ?? trip['destination']) as Map<String, dynamic>;
+      final start = trip['origin'] as Map<String, dynamic>?;
+      if (start == null) return;
       _startPos = LatLng(
         (start['lat'] as num).toDouble(),
         (start['lng'] as num).toDouble(),
@@ -123,8 +144,10 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
         final pos = gps.position;
         if (pos == null) return 'GPS on. Waiting for the first fix...';
         final sent = gps.lastSentAt;
-        final ago = sent == null ? 'not sent yet' : 'sent ${DateTime.now().difference(sent).inSeconds} seconds ago';
-        return 'GPS on, accurate to ${pos.accuracy.round()} m. Last location $ago.';
+        final upload = sent == null
+            ? 'Waiting for upload confirmation.'
+            : 'Last upload confirmed ${DateTime.now().difference(sent).inSeconds} seconds ago.';
+        return 'GPS on, accurate to ${pos.accuracy.round()} m. $upload';
       case GpsStatus.starting:
         return 'Turning on GPS...';
       case GpsStatus.denied:
@@ -186,11 +209,14 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     final myPos = gps.position != null
         ? LatLng(gps.position!.latitude, gps.position!.longitude)
         : live.position ?? _startPos;
-    final path = gps.path.map((p) => LatLng(p.latitude, p.longitude)).toList();
+    final path = routeSegments(gps.path.map((p) => (
+      point: LatLng(p.latitude, p.longitude), time: p.timestamp, accuracy: p.accuracy,
+    )));
 
     final map = _TripMap(
       controller: _mapController,
       destination: destLatLng,
+      emergency: trip['emergencySosId'] != null,
       destinationLabel: dest['label'] as String? ?? 'your destination',
       me: myPos,
       path: path,
@@ -208,6 +234,12 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
           icon: LucideIcons.smartphone,
           text: 'Keep this page open and your screen on so your circle can follow you.',
         ),
+        if (WebBridge.tripBannerAvailable)
+          TextButton.icon(
+            onPressed: _changingBanner ? null : _toggleBanner,
+            icon: const Icon(LucideIcons.bell, size: 16),
+            label: Text(WebBridge.tripBannerEnabled ? 'Turn off trip notification' : 'Show trip status when minimised'),
+          ),
         const SizedBox(height: 12),
       ],
       TripStatusCard(
@@ -294,6 +326,12 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
           ],
         );
       case ScreenSize.mobile:
+        if (trip['emergencySosId'] != null) {
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [SizedBox(height: viewHeight * 0.42, child: map), const SizedBox(height: 12), ...details],
+          );
+        }
         // Map-first layout: live map at the top, then a clean summary card and actions below.
         final eta = DateTime.tryParse((trip['expectedArrival'] as String?) ?? '')?.toLocal();
         final started = DateTime.tryParse((trip['createdAt'] as String?) ?? '')?.toLocal();
@@ -405,7 +443,8 @@ class _TripMap extends StatelessWidget {
   final LatLng destination;
   final String destinationLabel;
   final LatLng? me;
-  final List<LatLng> path;
+  final List<List<LatLng>> path;
+  final bool emergency;
   final VoidCallback onReady;
   final bool following;
   final VoidCallback onUserMoved;
@@ -419,6 +458,7 @@ class _TripMap extends StatelessWidget {
     required this.destinationLabel,
     required this.me,
     required this.path,
+    required this.emergency,
     required this.onReady,
     required this.following,
     required this.onUserMoved,
@@ -429,8 +469,11 @@ class _TripMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (emergency && me == null) {
+      return const Center(child: Text('Waiting for GPS location.'));
+    }
     return Semantics(
-      label: 'Live trip map heading to $destinationLabel',
+      label: emergency ? 'Live SOS map' : 'Live trip map heading to $destinationLabel',
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppTokens.cardRadius),
@@ -454,30 +497,15 @@ class _TripMap extends StatelessWidget {
                   },
                 ),
                 children: [
-                  TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
-                  if (path.length > 1)
-                    PolylineLayer(polylines: [Polyline(points: path, strokeWidth: 5, color: AppTokens.navy)]),
+                  const StreetTiles(),
+                  if (path.isNotEmpty)
+                    PolylineLayer(polylines: [for (final line in path) Polyline(points: line, strokeWidth: 5, color: AppTokens.navy)]),
                   MarkerLayer(
                     markers: [
-                      Marker(
-                        point: destination,
-                        width: 40,
-                        height: 40,
-                        child: const Icon(LucideIcons.flag, color: AppTokens.navy, size: 30),
-                      ),
+                      if (!emergency)
+                        Marker(point: destination, width: 36, height: 36, child: const MapBadge(destination: true)),
                       if (me != null)
-                        Marker(
-                          point: me!,
-                          width: 30,
-                          height: 30,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppTokens.accent,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: AppTokens.navy, width: 4),
-                            ),
-                          ),
-                        ),
+                        Marker(point: me!, width: 34, height: 34, child: MapBadge(sos: emergency)),
                     ],
                   ),
                   const MapCredit(),

@@ -2,7 +2,7 @@ import { AppError } from '../../lib/errors.js';
 import { requirePin } from '../auth/auth.service.js';
 import { triggerSos } from '../sos/sos.service.js';
 import { isShownOpen, type ITrip, OPEN_STATUSES, shownStatus, TripModel } from './trips.model.js';
-import { arriveTrip, cancelTrip, getTrip } from './trips.service.js';
+import { arriveTrip, cancelTrip, getTrip, isTransitionConflict } from './trips.service.js';
 
 type EndStatus = 'arrived' | 'cancelled';
 
@@ -11,8 +11,8 @@ const CANCELLABLE = ['active', 'checkin_due'];
 /**
  * Ends a trip for the traveller. Every way to end one goes through here, because it needs a PIN:
  *
- * - Safe PIN: the trip really ends. So do older trips still under duress, since only the
- *   traveller knows this PIN and their screen has no other way to close those.
+ * - Safe PIN: the trip really ends. So does every other trip of theirs still in SOS, silent or
+ *   not: only the traveller knows this PIN, and their screen may have lost track of those trips.
  * - Duress PIN: same answer, but the trip stays open in SOS and the circle is alerted silently.
  * - Wrong PIN: throws, and counts toward the lockout.
  *
@@ -47,7 +47,24 @@ export async function endTripWithPin(
   }
 
   const ended = to === 'arrived' ? await arriveTrip(userId, tripId) : await cancelTrip(userId, tripId);
-  const older = await TripModel.find({ userId, status: { $in: OPEN_STATUSES }, duress: { $ne: null } });
-  for (const t of older) await arriveTrip(userId, String(t._id));
+  await resolveSosTrips(userId);
   return { trip: ended, ended: true };
+}
+
+/** Closes every trip of the user still in SOS. Followers otherwise keep seeing an old SOS. */
+async function resolveSosTrips(userId: string) {
+  const open = await TripModel.find({ userId, status: 'sos' }).select('_id');
+  for (const t of open) {
+    try {
+      await arriveTrip(userId, String(t._id), { sosOnly: true });
+    } catch (err) {
+      if (!isTransitionConflict(err)) throw err;
+    }
+  }
+}
+
+/** Same response for either accepted PIN, including when there is no pending alert. */
+export async function confirmSafety(userId: string, pin: string) {
+  if ((await requirePin(userId, pin)) === 'safe') await resolveSosTrips(userId);
+  return { ok: true };
 }
