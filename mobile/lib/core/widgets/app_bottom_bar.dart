@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../features/onboarding/tour_anchor.dart';
 import '../theme/app_theme.dart';
 
 enum BarTab { home, trip, circles, places }
@@ -72,11 +73,19 @@ class AppBottomBar extends StatelessWidget {
     Widget navItem((BarTab, String, IconData) item) {
       final (tab, label, icon) = item;
       return Expanded(
-        child: _Item(
-          label: label,
-          icon: icon,
-          selected: current == tab,
-          onTap: () => _go(context, tab),
+        child: TourAnchor(
+          stop: switch (tab) {
+            BarTab.home => TourStop.home,
+            BarTab.trip => TourStop.trip,
+            BarTab.circles => TourStop.circles,
+            BarTab.places => TourStop.places,
+          },
+          child: _Item(
+            label: label,
+            icon: icon,
+            selected: current == tab,
+            onTap: () => _go(context, tab),
+          ),
         ),
       );
     }
@@ -101,6 +110,7 @@ class AppBottomBar extends StatelessWidget {
                           fill: AppTokens.sosRed,
                           foreground: Colors.white,
                           border: Colors.white,
+                          anchor: TourStop.sos,
                           onTap: () => router.push('/sos-countdown'),
                         )
                       : _CenterCircle(
@@ -180,6 +190,9 @@ class _CenterCircle extends StatelessWidget {
   final bool compactText;
   final VoidCallback onTap;
 
+  /// Set on the SOS circle so the guided tour can point at it and let taps through to it.
+  final TourStop? anchor;
+
   const _CenterCircle({
     required this.label,
     required this.semantics,
@@ -188,7 +201,13 @@ class _CenterCircle extends StatelessWidget {
     required this.border,
     this.compactText = false,
     required this.onTap,
+    this.anchor,
   });
+
+  Widget _anchored(Widget circle) {
+    final stop = anchor;
+    return stop == null ? circle : TourAnchor(stop: stop, child: circle);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -198,7 +217,7 @@ class _CenterCircle extends StatelessWidget {
       excludeSemantics: true,
       child: Transform.translate(
         offset: const Offset(0, -8),
-        child: Container(
+        child: _anchored(Container(
           width: 60,
           height: 60,
           decoration: BoxDecoration(
@@ -230,7 +249,7 @@ class _CenterCircle extends StatelessWidget {
               ),
             ),
           ),
-        ),
+        )),
       ),
     );
   }

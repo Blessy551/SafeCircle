@@ -7,6 +7,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
 import '../../services/web/web_bridge.dart';
+import '../onboarding/onboarding_state.dart';
 import '../trip/trip_actions.dart';
 import 'change_pin_screen.dart';
 import 'check_pins_screen.dart';
@@ -46,6 +47,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   void _showMessage(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// The tour runs on Home, and not during a trip, where it would cover the trip screens.
+  void _replayTour() {
+    if (ref.read(activeTripProvider) != null) {
+      _showMessage('The app tour is available when no trip is running.');
+      return;
+    }
+    context.go('/home');
+    ref.read(tourProvider.notifier).start();
   }
 
   /// Without a safe PIN there is nothing to change yet, so both PINs are set up together.
@@ -230,6 +241,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     title: const Text('High contrast mode'),
                     value: highContrast,
                     onChanged: (v) => ref.read(highContrastProvider.notifier).state = v,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            _Card(
+              accent: AppTokens.sky,
+              padding: const EdgeInsets.all(16),
+              decoration: AppTheme.cardDecoration(highContrast: highContrast),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Getting started', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 4),
+                  const Text('See again what Safe Circle does and where everything is.'),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _replayTour,
+                    icon: const Icon(LucideIcons.mapPinned),
+                    label: const Text('Take the app tour again'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => context.push('/welcome'),
+                    icon: const Icon(LucideIcons.bookOpen),
+                    label: const Text('See the welcome again'),
                   ),
                 ],
               ),

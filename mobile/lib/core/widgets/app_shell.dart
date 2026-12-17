@@ -3,6 +3,7 @@ import '../navigation/go_home.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../features/onboarding/tour_anchor.dart';
 import '../layout/breakpoints.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
@@ -89,7 +90,7 @@ class AppShell extends ConsumerWidget {
           ],
         ),
       ),
-      floatingActionButton: showSos ? SosButton(onPressed: sos) : null,
+      floatingActionButton: showSos ? TourAnchor(stop: TourStop.sos, child: SosButton(onPressed: sos)) : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     ));
   }
@@ -116,20 +117,23 @@ class _PhoneHeader extends StatelessWidget {
               style: AppFonts.display(const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: AppTokens.ink)),
             ),
           ),
-          Semantics(
-            selected: settingsOpen,
-            child: IconButton(
-              tooltip: 'Settings',
-              onPressed: onSettings,
-              style: IconButton.styleFrom(
-                backgroundColor: settingsOpen ? AppTokens.mintDeep : AppTokens.surface,
-                side: const BorderSide(color: AppTokens.line),
+          TourAnchor(
+            stop: TourStop.settings,
+            child: Semantics(
+              selected: settingsOpen,
+              child: IconButton(
+                tooltip: 'Settings',
+                onPressed: onSettings,
+                style: IconButton.styleFrom(
+                  backgroundColor: settingsOpen ? AppTokens.mintDeep : AppTokens.surface,
+                  side: const BorderSide(color: AppTokens.line),
+                ),
+                icon: const Icon(LucideIcons.settings, size: 18, color: AppTokens.navy),
               ),
-              icon: const Icon(LucideIcons.settings, size: 18, color: AppTokens.navy),
             ),
           ),
           const SizedBox(width: 6),
-          const NotificationBell(),
+          const TourAnchor(stop: TourStop.alerts, child: NotificationBell()),
         ],
       ),
     );
@@ -138,6 +142,20 @@ class _PhoneHeader extends StatelessWidget {
 
 class _TopBar extends StatelessWidget {
   final List<(_Dest, String, IconData)> tabs;
+
+  /// The guided tour points at these tabs on wide screens.
+  static Widget _tourAnchor(_Dest dest, Widget tab) {
+    final stop = switch (dest) {
+      _Dest.home => TourStop.home,
+      _Dest.trip => TourStop.trip,
+      _Dest.circle => TourStop.circles,
+      _Dest.places => TourStop.places,
+      _Dest.settings => TourStop.settings,
+      _Dest.following => null,
+    };
+    return stop == null ? tab : TourAnchor(stop: stop, child: tab);
+  }
+
   final _Dest? current;
   final void Function(_Dest) onSelect;
   final bool showBrandName;
@@ -172,22 +190,25 @@ class _TopBar extends StatelessWidget {
                 child: Row(
                   children: [
                     for (final (dest, label, icon) in tabs)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: Semantics(
-                          selected: current == dest,
-                          child: TextButton.icon(
-                            onPressed: () => onSelect(dest),
-                            style: TextButton.styleFrom(
-                              foregroundColor: current == dest ? AppTokens.navy : AppTokens.inkMuted,
-                              backgroundColor: current == dest ? AppTokens.mintDeep : null,
-                              minimumSize: const Size(48, 48),
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      _tourAnchor(
+                        dest,
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: Semantics(
+                            selected: current == dest,
+                            child: TextButton.icon(
+                              onPressed: () => onSelect(dest),
+                              style: TextButton.styleFrom(
+                                foregroundColor: current == dest ? AppTokens.navy : AppTokens.inkMuted,
+                                backgroundColor: current == dest ? AppTokens.mintDeep : null,
+                                minimumSize: const Size(48, 48),
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                              ),
+                              icon: Icon(icon, size: 20),
+                              label: Text(label),
                             ),
-                            icon: Icon(icon, size: 20),
-                            label: Text(label),
                           ),
                         ),
                       ),

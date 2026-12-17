@@ -22,6 +22,9 @@ import 'features/fakecall/fake_call_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/landing/landing_screen.dart';
 import 'features/legal/privacy_screen.dart';
+import 'features/onboarding/onboarding_state.dart';
+import 'features/onboarding/tour_host.dart';
+import 'features/onboarding/welcome_screen.dart';
 import 'features/places/places_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/sos/sos_countdown_screen.dart';
@@ -50,7 +53,12 @@ Future<void> main() async {
     debugPrint('Could not open the SOS phone cache: $e');
   }
   await _restoreDisplaySettings(container);
+  container.read(welcomeSeenProvider.notifier).state = await readWelcomeSeen();
   await container.read(authProvider.notifier).init();
+  // Someone already signed in (an update from an older version) has no need for the welcome.
+  if (container.read(authProvider).authenticated && !container.read(welcomeSeenProvider)) {
+    await markWelcomeSeen(container.read(welcomeSeenProvider.notifier));
+  }
   unawaited(container.read(outboxServiceProvider).flush());
   await checkForcedUpdate(container);
   // Only the web landing page uses Inter. The app never waits on a font download, which on a
@@ -135,14 +143,22 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
         final auth = ref.read(authProvider);
         if (auth.loading) return null;
         // Readable without an account: the landing page, the privacy policy and account deletion.
-        if (path == '/' || path == '/privacy' || path == '/delete-account') return null;
+        // The welcome pages too: shown before the first sign-in, and again from Settings.
+        if (path == '/' || path == '/privacy' || path == '/delete-account' || path == '/welcome') return null;
         final loggingIn = state.matchedLocation == '/login';
+        final welcome = shouldShowWelcome(
+          isWeb: kIsWeb,
+          authenticated: auth.authenticated,
+          welcomeSeen: ref.read(welcomeSeenProvider),
+        );
+        if (welcome) return '/welcome';
         if (!auth.authenticated && !loggingIn) return '/login';
         if (auth.authenticated && loggingIn) return '/home';
         return null;
       },
       routes: [
         GoRoute(path: '/', builder: (_, __) => const LandingScreen()),
+        GoRoute(path: '/welcome', builder: (_, __) => const WelcomeScreen()),
         GoRoute(
           path: '/login',
           builder: (context, state) => const LoginScreen(),
@@ -195,6 +211,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
   Widget build(BuildContext context) {
     ref.listen(authProvider, (_, __) => _authChanges.value++);
     ref.listen(updateRequiredProvider, (_, __) => _authChanges.value++);
+    ref.listen(welcomeSeenProvider, (_, __) => _authChanges.value++);
     final highContrast = ref.watch(highContrastProvider);
 
     return MaterialApp.router(
@@ -205,9 +222,12 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
       routerConfig: _router,
       builder: (context, child) => Theme(
         data: AppTheme.light(highContrast: highContrast, compact: context.isMobile),
-        child: TripRuntime(
+        child: TourHost(
           router: _router,
-          child: child ?? const SizedBox.shrink(),
+          child: TripRuntime(
+            router: _router,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );
