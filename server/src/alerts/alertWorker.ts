@@ -3,7 +3,7 @@ import { DEMO_DOMAIN } from '../lib/demo.js';
 import { logger } from '../lib/logger.js';
 import { UserModel } from '../modules/auth/auth.model.js';
 import { TripModel } from '../modules/trips/trips.model.js';
-import { AlertModel, type IAlert } from './alerts.model.js';
+import { AlertModel } from './alerts.model.js';
 import { ConsoleAlertProvider } from './console.provider.js';
 import type { AlertProvider } from './provider.js';
 import { SesAlertProvider } from './ses.provider.js';
@@ -55,7 +55,7 @@ export async function processDueAlerts(now = new Date()): Promise<number> {
   while (true) {
     // Atomically claim a due alert by pushing nextAttemptAt into the future temporarily
     const claimUntil = new Date(now.getTime() + 60_000);
-    const alert: IAlert | null = await AlertModel.findOneAndUpdate(
+    const alert = await AlertModel.findOneAndUpdate(
       {
         status: { $in: ['pending', 'retry'] },
         nextAttemptAt: { $lte: now },
