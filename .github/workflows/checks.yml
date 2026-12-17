@@ -89,7 +89,7 @@ jobs:
           cp -r mobile/build/web bundle/app
           cp -r web/dist bundle/circle
           tar czf release.tgz -C bundle .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: production-${{ github.sha }}
           path: release.tgz
