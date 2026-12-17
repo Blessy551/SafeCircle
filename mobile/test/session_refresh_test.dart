@@ -26,6 +26,44 @@ class _Server {
 }
 
 void main() {
+  test('a delayed refresh cannot restore a signed-out session', () async {
+    SharedPreferences.setMockInitialValues({'accessToken': 'old', 'refreshToken': 'refresh'});
+    final api = ApiClient();
+    await api.loadTokens();
+    final started = Completer<void>();
+    final response = Completer<http.Response>();
+    final client = MockClient((req) async {
+      started.complete();
+      return response.future;
+    });
+    await http.runWithClient(() async {
+      final pending = api.renewSession('old');
+      await started.future;
+      await api.clearTokens();
+      response.complete(http.Response('{"accessToken":"late","refreshToken":"late"}', 200));
+      expect(await pending, isFalse);
+      expect(api.isAuthenticated, isFalse);
+      expect((await SharedPreferences.getInstance()).getString('accessToken'), isNull);
+    }, () => client);
+  });
+
+  test('a late 401 cannot replay a write under the next account', () async {
+    SharedPreferences.setMockInitialValues({});
+    final api = ApiClient();
+    await api.saveTokens('first', 'refresh');
+    var calls = 0;
+    final client = MockClient((req) async {
+      calls++;
+      await api.saveTokens('second', 'new');
+      return http.Response('{}', 401);
+    });
+    await http.runWithClient(() async {
+      await expectLater(api.request('POST', '/me/sos'), throwsA(isA<ApiException>()));
+      expect(calls, 1);
+      expect(api.accessToken, 'second');
+    }, () => client);
+  });
+
   test('a refresh that times out twice keeps the user signed in, and the next request recovers', () async {
     SharedPreferences.setMockInitialValues({'accessToken': 'old-access', 'refreshToken': 'old-refresh'});
     final api = ApiClient()..refreshTimeout = const Duration(milliseconds: 50);

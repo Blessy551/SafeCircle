@@ -401,7 +401,7 @@ class _Hero extends StatelessWidget {
       decoration: AppTheme.heroDecoration(HeroTone.aqua),
       child: Stack(
         children: [
-          const Positioned(top: 0, right: 0, child: KolamMotif(size: 48, color: AppTokens.navy)),
+          const Positioned(top: 0, right: 0, child: KolamMotif(size: 48, onDark: false)),
           copy,
         ],
       ),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +7,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import '../../core/config/app_config.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/widgets/route_map.dart';
 import '../../core/lifecycle/app_on_screen.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
@@ -14,7 +16,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/page_header.dart';
 import '../../services/location/position_within.dart';
+import '../../services/permissions/trip_permissions.dart';
 import '../trip/trip_actions.dart';
+import '../trip/trip_permission_flow.dart';
 import '../trip/trip_status_card.dart';
 
 /// A scrolling page: greeting, your trip or a start card, quick tiles, destination search,
@@ -27,11 +31,13 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  static const _fallbackCentre = LatLng(12.9716, 77.5946);
+  /// Set once the first-run permission screens were shown on this device.
+  static const _permissionsAskedKey = 'perm.askedAtSignIn';
 
   Timer? _refresh;
   final _map = MapController();
   bool _mapReady = false;
+  bool _centredOnCircle = false;
   LatLng? _me;
   bool _locating = false;
 
@@ -42,8 +48,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _refresh = Timer.periodic(const Duration(seconds: 15), (_) {
       if (appOnScreen()) ref.invalidate(familyStatusProvider);
     });
-    // Without asking: Home only shows the person's spot if location is already allowed.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _locate());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _askPermissionsOnce());
+  }
+
+  /// The first time someone signs in on this device (a new account or a fresh install), ask
+  /// for location and notifications with our own explanations. After that, Home only shows
+  /// the person's spot if location is already allowed.
+  Future<void> _askPermissionsOnce() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_permissionsAskedKey) != true) {
+      await prefs.setBool(_permissionsAskedKey, true);
+      final gateway = ref.read(permissionGatewayProvider);
+      if (gateway != null && mounted) {
+        await runTripPermissionFlow(context, gateway);
+      } else if (kIsWeb) {
+        // The browser shows its own prompt.
+        try {
+          await Geolocator.requestPermission();
+        } catch (e) {
+          debugPrint('Browser location prompt failed: $e');
+        }
+      }
+    }
+    if (mounted) await _locate();
   }
 
   @override
@@ -68,7 +95,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         permission = await Geolocator.requestPermission();
       }
       if (permission != LocationPermission.whileInUse && permission != LocationPermission.always) {
-        if (ask) _note('Location is off. Allow it in your settings to see where you are.');
+        if (ask && permission == LocationPermission.deniedForever && !kIsWeb) {
+          await Geolocator.openAppSettings();
+        } else if (ask) {
+          _note('Location is off. Allow it in your settings to see where you are.');
+        }
         return;
       }
       final pos = await positionWithin(const Duration(seconds: 8));
@@ -107,22 +138,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // Every slot keeps its place whether or not a trip is running, so the map below is
     // never rebuilt from scratch when the trip card comes or goes.
     final children = <Widget>[
-      _Greeting(firstName: firstName, onTrip: activeTrip != null),
+      _Greeting(firstName: firstName, onTrip: activeTrip != null, emergency: activeTrip?['emergencySosId'] != null),
       const SizedBox(height: 14),
       activeTrip == null
           ? _WalkHomeCard(
               onStart: () => context.go('/start-trip'),
-              onSearch: () => context.go('/start-trip'),
             )
           : TripStatusCard(
               trip: activeTrip,
-              arrivedLabel: s.markArrivedSafe,
+              arrivedLabel: "I'm safe",
               onArrived: () => markTripArrived(context, ref),
               onOpen: () => context.go('/live-trip'),
             ),
-      const SizedBox(height: 12),
-      _QuickActions(fakeCallLabel: s.fakeCall),
-      const SizedBox(height: 12),
+      const SizedBox(height: 20),
       _CircleStatusCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
       const SizedBox(height: 12),
       _LiveMapCard(
@@ -130,6 +158,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         locating: _locating,
         onCenter: () => _locate(ask: true),
       ),
+      const SizedBox(height: 12),
+      _QuickActions(fakeCallLabel: s.fakeCall),
       const SizedBox(height: 12),
       _MyCircleCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
     ];
@@ -157,13 +187,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onTap: () => context.push('/family/person/${p['userId']}'),
             ),
           ),
-      if (_me != null) Marker(point: _me!, width: 28, height: 28, child: const _YouAreHere()),
+      if (_me != null) Marker(point: _me!, width: 34, height: 34, child: const _YouAreHere()),
     ];
     final firstOther = markers.isEmpty ? null : markers.first.point;
+    if (firstOther == null) {
+      // No location and nobody out: a map of some default city would be misleading.
+      _mapReady = false;
+      return _LocationOff(locating: _locating, onTurnOn: () => _locate(ask: true));
+    }
+    if (!_centredOnCircle && _me == null) {
+      _centredOnCircle = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _mapReady && _me == null) _map.move(firstOther, 15);
+      });
+    }
     return FlutterMap(
       mapController: _map,
       options: MapOptions(
-        initialCenter: _me ?? firstOther ?? _fallbackCentre,
+        initialCenter: _me ?? firstOther,
         initialZoom: 14,
         // The mouse wheel scrolls the page rather than zooming the small map.
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.scrollWheelZoom),
@@ -173,7 +214,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         },
       ),
       children: [
-        TileLayer(urlTemplate: AppConfig.osmTileUrl, userAgentPackageName: 'com.safecircle.app'),
+        const StreetTiles(),
         MarkerLayer(markers: markers),
         const MapCredit(),
       ],
@@ -184,8 +225,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 class _Greeting extends StatelessWidget {
   final String firstName;
   final bool onTrip;
+  final bool emergency;
 
-  const _Greeting({required this.firstName, required this.onTrip});
+  const _Greeting({required this.firstName, required this.onTrip, required this.emergency});
 
   String _timeGreeting() {
     final hour = DateTime.now().hour;
@@ -197,9 +239,11 @@ class _Greeting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final greeting = firstName.isEmpty ? '${_timeGreeting()}.' : '${_timeGreeting()}, $firstName.';
-    final subtitle = onTrip
-        ? 'Your trip is live. Your circle can follow your route.'
-        : 'You are not on a trip. Nobody can see your location.';
+    final subtitle = emergency
+        ? 'SOS active. Your circle can follow your location.'
+        : onTrip
+            ? 'Your trip is live. Your circle can follow your route.'
+            : 'You are not on a trip. Nobody can see your location.';
     return Padding(
       padding: const EdgeInsets.only(left: 2, top: 6),
       child: Column(
@@ -239,6 +283,7 @@ class _CircleStatusCard extends StatelessWidget {
 
     final help = list.where((p) => status(p) == 'sos' || status(p) == 'alert').toList();
     final travelling = list.where(open).toList();
+    final disconnected = travelling.where((p) => (p['trip'] as Map)['connectionLost'] == true);
 
     late final String title;
     late final String body;
@@ -260,6 +305,11 @@ class _CircleStatusCard extends StatelessWidget {
       final p = help.first;
       title = status(p) == 'sos' ? '${first(p)} sent an SOS' : '${first(p)} may need help';
       body = 'Tap to see where they are now.';
+      onTap = () => context.push('/family/person/${p['userId']}');
+    } else if (disconnected.isNotEmpty) {
+      final p = disconnected.first;
+      title = 'No updates from ${first(p)}';
+      body = 'Their connection may be offline. Last contact was at least 2 minutes ago.';
       onTap = () => context.push('/family/person/${p['userId']}');
     } else if (travelling.isNotEmpty) {
       title = travelling.length == 1 ? '${first(travelling.first)} is on a trip' : '${travelling.length} people on a trip';
@@ -359,6 +409,44 @@ class _FaceStack extends StatelessWidget {
 }
 
 /// White card with a title row and the real map below it.
+/// In place of the map while Home has no position to show.
+class _LocationOff extends StatelessWidget {
+  final bool locating;
+  final VoidCallback onTurnOn;
+
+  const _LocationOff({required this.locating, required this.onTurnOn});
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: AppTokens.mint,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(LucideIcons.mapPinOff, size: 32, color: AppTokens.navy),
+              const SizedBox(height: 10),
+              Text(
+                locating ? 'Finding where you are...' : 'Turn on location to see where you are.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: locating ? null : onTurnOn,
+                icon: const Icon(LucideIcons.locateFixed),
+                label: const Text('Turn on location'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LiveMapCard extends StatelessWidget {
   final Widget map;
   final bool locating;
@@ -494,19 +582,10 @@ class _YouAreHere extends StatelessWidget {
   const _YouAreHere();
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'You are here',
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppTokens.sky,
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 4),
-          boxShadow: const [BoxShadow(color: AppTokens.shadow, blurRadius: 8, offset: Offset(0, 2))],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Semantics(
+    label: 'You are here',
+    child: const ExcludeSemantics(child: MapBadge()),
+  );
 }
 
 /// Three clean white action cards: Fake call, Safe places, Following.
@@ -575,13 +654,12 @@ class _Tile extends StatelessWidget {
         color: AppTokens.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppTokens.line),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 14, 10, 14),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -599,13 +677,7 @@ class _Tile extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppTokens.ink),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 11.5, color: AppTokens.inkMuted),
-                ),
+
               ],
             ),
           ),
@@ -615,12 +687,11 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// Space Cadet card that starts a trip: "Where are you going?" with search field and Tan CTA.
+/// Keep one clear route into the trip planner.
 class _WalkHomeCard extends StatelessWidget {
   final VoidCallback onStart;
-  final VoidCallback onSearch;
 
-  const _WalkHomeCard({required this.onStart, required this.onSearch});
+  const _WalkHomeCard({required this.onStart});
 
   @override
   Widget build(BuildContext context) {
@@ -628,58 +699,16 @@ class _WalkHomeCard extends StatelessWidget {
       eyebrow: 'Your next trip',
       title: 'Where are you going?',
       titleSize: 24,
-      body: 'Pick a destination and who follows. They see you until you arrive.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            button: true,
-            label: 'Search for a destination',
-            excludeSemantics: true,
-            child: Material(
-              color: AppTokens.surface,
-              borderRadius: BorderRadius.circular(AppTokens.fieldRadius),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppTokens.fieldRadius),
-                onTap: onSearch,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                  child: Row(
-                    children: [
-                      Icon(LucideIcons.search, size: 18, color: AppTokens.inkMuted),
-                      SizedBox(width: 10),
-                      Flexible(
-                        child: Text(
-                          'Search a place or address',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 14, color: AppTokens.inkMuted),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          ElevatedButton(
-            onPressed: onStart,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppTokens.accent,
-              foregroundColor: AppTokens.ink,
-              minimumSize: const Size.fromHeight(48),
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text('Start a trip', overflow: TextOverflow.ellipsis),
-                SizedBox(width: 8),
-                Icon(LucideIcons.arrowRight, size: 18),
-              ],
-            ),
-          ),
-        ],
+      child: ElevatedButton.icon(
+        onPressed: onStart,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppTokens.accent,
+          foregroundColor: AppTokens.ink,
+          minimumSize: const Size.fromHeight(48),
+        ),
+        label: const Text('Start a trip'),
+        icon: const Icon(LucideIcons.arrowRight, size: 18),
+        iconAlignment: IconAlignment.end,
       ),
     );
   }

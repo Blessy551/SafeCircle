@@ -10,6 +10,8 @@ class SosRecipientsCache {
   static const maxAge = Duration(days: 1);
 
   final ApiClient _api;
+  int _revision = 0;
+  String? _owner;
   List<String> _phones = const [];
   DateTime? _fetchedAt;
   Box<dynamic>? _box;
@@ -20,25 +22,31 @@ class SosRecipientsCache {
   /// has numbers. Called once from main() after Hive is set up (by the outbox).
   Future<void> init() async {
     _box = await Hive.openBox<dynamic>(_boxName);
+    _owner = _box!.get('owner') as String?;
     _phones = List<String>.from((_box!.get('phones') as List?) ?? const []);
     _fetchedAt = DateTime.tryParse(_box!.get('fetchedAt') as String? ?? '');
   }
 
-  List<String> get phones => _phones;
+  List<String> get phones => _owner != null && _owner == _api.accountId ? _phones : const [];
 
-  bool get isStale => _fetchedAt == null || DateTime.now().difference(_fetchedAt!) > maxAge;
+  bool get isStale => _owner == null || _owner != _api.accountId || _fetchedAt == null || DateTime.now().difference(_fetchedAt!) > maxAge;
 
   Future<List<String>> refresh() async {
+    final account = _api.accountId;
+    if (account == null) return const [];
+    final revision = ++_revision;
     try {
-      final res = await _api.request('GET', '/me/sos-recipients');
+      final res = await _api.request('GET', '/me/sos-recipients', timeout: const Duration(seconds: 8));
+      if (_revision != revision || account != _api.accountId) return phones;
       _phones = List<String>.from((res['phones'] as List?) ?? const []);
+      _owner = account;
       _fetchedAt = DateTime.now();
-      await _box?.putAll({'phones': _phones, 'fetchedAt': _fetchedAt!.toIso8601String()});
+      await _box?.putAll({'owner': account, 'phones': _phones, 'fetchedAt': _fetchedAt!.toIso8601String()});
     } catch (e) {
       // Offline: keep the last list. It is better than none for an SMS.
       debugPrint('Could not refresh SOS phones: $e');
     }
-    return _phones;
+    return phones;
   }
 
   Future<void> refreshIfStale() async {
@@ -46,6 +54,8 @@ class SosRecipientsCache {
   }
 
   Future<void> clear() async {
+    _revision++;
+    _owner = null;
     _phones = const [];
     _fetchedAt = null;
     try {

@@ -60,8 +60,10 @@ class LocationBatchService {
   final List<Map<String, dynamic>> _buffer = [];
   final _states = StreamController<GpsState>.broadcast();
   StreamSubscription<Position>? _posSub;
+  StreamSubscription<String>? _receipts;
   Timer? _flushTimer;
   String? _activeTripId;
+  int _session = 0;
   GpsState _state = const GpsState();
 
   LocationBatchService(this._outbox);
@@ -80,23 +82,30 @@ class LocationBatchService {
   /// so the caller can tell the user when location is off or blocked.
   Future<GpsStatus> startTracking(String tripId, {Duration interval = const Duration(seconds: 10)}) async {
     stopTracking();
+    final session = _session;
     _activeTripId = tripId;
+    _receipts = _outbox.locationDelivered.listen((id) {
+      if (session == _session && id == tripId) _emit(_state.copyWith(lastSentAt: DateTime.now()));
+    });
     _emit(const GpsState(status: GpsStatus.starting));
 
-    if (!await Geolocator.isLocationServiceEnabled()) {
+    final enabled = await Geolocator.isLocationServiceEnabled();
+    if (session != _session) return GpsStatus.off;
+    if (!enabled) {
       _emit(const GpsState(status: GpsStatus.serviceDisabled));
       return GpsStatus.serviceDisabled;
     }
 
     var perm = await Geolocator.checkPermission();
+    if (session != _session) return GpsStatus.off;
     if (perm == LocationPermission.denied) {
       perm = await Geolocator.requestPermission();
     }
+    if (session != _session) return GpsStatus.off;
     if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
       _emit(const GpsState(status: GpsStatus.denied));
       return GpsStatus.denied;
     }
-    if (_activeTripId != tripId) return GpsStatus.off; // stopped while asking
 
     _emit(_state.copyWith(status: GpsStatus.on));
 
@@ -107,14 +116,16 @@ class LocationBatchService {
         accuracy: LocationAccuracy.high,
         maxAge: const Duration(seconds: 30),
       );
+      if (session != _session) return GpsStatus.off;
       _record(first);
       await flushBatch();
     } catch (_) {
       // No fix yet; the stream below keeps trying.
     }
 
+    if (session != _session) return GpsStatus.off;
     _posSub = Geolocator.getPositionStream(locationSettings: tripLocationSettings())
-        .listen(_record, onError: (Object e) => debugPrint('Location stream error: $e'));
+        .listen((pos) { if (session == _session) _record(pos); }, onError: (Object e) => debugPrint('Location stream error: $e'));
 
     _flushTimer = Timer.periodic(interval, (_) {
       unawaited(flushBatch());
@@ -124,6 +135,8 @@ class LocationBatchService {
 
   void _record(Position pos) {
     if (_activeTripId == null) return;
+    final prior = _state.position;
+    if (prior != null && pos.timestamp.isBefore(prior.timestamp)) return;
     _buffer.add({
       'pointId': _uuid.v4(),
       'lat': pos.latitude,
@@ -143,7 +156,10 @@ class LocationBatchService {
   Future<void> sendNow() async {
     if (_activeTripId == null) return;
     try {
-      _record(await positionWithin(const Duration(seconds: 10), maxAge: const Duration(seconds: 30)));
+      final session = _session;
+      final pos = await positionWithin(const Duration(seconds: 10), maxAge: const Duration(seconds: 30));
+      if (session != _session) return;
+      _record(pos);
     } catch (_) {
       // Location unavailable; still flush whatever is buffered.
     }
@@ -165,10 +181,12 @@ class LocationBatchService {
         createdAt: DateTime.now().toUtc().toIso8601String(),
       ),
     );
-    _emit(_state.copyWith(lastSentAt: DateTime.now()));
   }
 
   void stopTracking() {
+    _session++;
+    _receipts?.cancel();
+    _receipts = null;
     _posSub?.cancel();
     _posSub = null;
     _flushTimer?.cancel();

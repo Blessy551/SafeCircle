@@ -41,6 +41,10 @@
             android:foregroundServiceType="location"
             android:exported="false" />
 
+        <!-- Small icon of the live-trip notification: white, as Android requires. -->
+        <meta-data
+            android:name="com.safecircle.TRIP_NOTIFICATION_ICON"
+            android:resource="@drawable/ic_stat_safecircle" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

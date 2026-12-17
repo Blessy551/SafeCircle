@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/providers/app_providers.dart';
-import '../../core/layout/breakpoints.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
 import '../../services/outbox/outbox_service.dart';
@@ -14,11 +13,12 @@ import '../../services/outbox/outbox_service.dart';
 /// [onAnswered] then tells the host which one was picked, so it decides where to go next.
 class CheckinPanel extends ConsumerStatefulWidget {
   final void Function(String answer) onAnswered;
+  final void Function(String id) onHelp;
 
   /// Asks for the PIN and ends the trip. False when the user backed out.
   final Future<bool> Function() onSafe;
 
-  const CheckinPanel({super.key, required this.onAnswered, required this.onSafe});
+  const CheckinPanel({super.key, required this.onAnswered, required this.onHelp, required this.onSafe});
 
   @override
   ConsumerState<CheckinPanel> createState() => _CheckinPanelState();
@@ -67,16 +67,24 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
         if (await widget.onSafe()) onAnswered(answer);
         return;
       }
+      final id = const Uuid().v4();
+      final onHelp = widget.onHelp;
+      final due = ref.read(checkinDueProvider.notifier);
+      final onAnswered = widget.onAnswered;
       await ref.read(outboxServiceProvider).enqueue(
             OutboxEntry(
-              id: const Uuid().v4(),
+              id: id,
               type: 'checkin',
               payload: {'tripId': trip['_id'], 'answer': answer},
               createdAt: DateTime.now().toUtc().toIso8601String(),
             ),
           );
-      ref.read(checkinDueProvider.notifier).state = false;
-      widget.onAnswered(answer);
+      due.state = false;
+      if (answer == 'help') {
+        onHelp(id);
+      } else {
+        onAnswered(answer);
+      }
     } catch (_) {
       if (mounted) setState(() => _error = 'Your answer could not be saved. Try again.');
     } finally {
@@ -185,24 +193,17 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
           onPressed: busy ? null : () => _answer('not_yet'),
         ),
         const SizedBox(height: 16),
-        // Phones have SOS in the bottom bar, so the design leaves this out there;
-        // larger screens have no bar under the check-in, so it stays.
-        if (context.isMobile)
-          const NoteCard(
-            title: 'Your circle is on standby',
-            body: 'If you do not answer, they are told. Need help now? Tap SOS below.',
-          )
-        else
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              foregroundColor: AppTokens.sosRed,
-              minimumSize: const Size.fromHeight(48),
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            onPressed: busy ? null : () => _answer('help'),
-            icon: const Icon(LucideIcons.siren),
-            label: Text(s.checkinHelp),
+        // The modal blocks the bottom bar, so help must also be reachable here.
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: AppTokens.sosRed,
+            minimumSize: const Size.fromHeight(48),
+            textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
+          onPressed: busy ? null : () => _answer('help'),
+          icon: const Icon(LucideIcons.siren),
+          label: Text(s.checkinHelp),
+        ),
         if (_error != null) ...[
           const SizedBox(height: 8),
           Text(_error!, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
