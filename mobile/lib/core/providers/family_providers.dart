@@ -7,7 +7,7 @@ import 'app_providers.dart';
 /// Everyone who shares their trips with the user, with their current or latest trip.
 final familyStatusProvider = FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   if (!ref.watch(authProvider).authenticated) return [];
-  final res = await ref.read(apiClientProvider).request('GET', '/family/status');
+  final res = await ref.read(apiClientProvider).request('GET', '/family/status', timeout: const Duration(seconds: 12));
   return List<Map<String, dynamic>>.from((res['people'] as List?) ?? []);
 });
 
@@ -35,6 +35,7 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
   Timer? _timer;
   final Set<String> _seen = {};
   bool _primed = false;
+  int _generation = 0;
 
   static const _interval = Duration(seconds: 15);
 
@@ -47,6 +48,7 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
   }
 
   void _sync(bool authenticated) {
+    _generation++;
     _timer?.cancel();
     _timer = null;
     _seen.clear();
@@ -61,8 +63,10 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
 
   Future<void> refresh() async {
     if (!_ref.read(authProvider).authenticated) return;
+    final generation = ++_generation;
     try {
-      final res = await _ref.read(apiClientProvider).request('GET', '/notifications');
+      final res = await _ref.read(apiClientProvider).request('GET', '/notifications', timeout: const Duration(seconds: 12));
+      if (!mounted || generation != _generation) return;
       final items = List<Map<String, dynamic>>.from((res['notifications'] as List?) ?? []);
       // The first load after sign-in is history, not news.
       final fresh = _primed
@@ -90,7 +94,12 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
   Future<void> markAllRead() async {
     try {
       await _ref.read(apiClientProvider).request('POST', '/notifications/read');
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('Could not mark notices read: $error');
+      return;
+    }
+    if (!mounted) return;
+    _generation++;
     state = NotificationsState(
       items: [for (final n in state.items) {...n, 'read': true}],
     );

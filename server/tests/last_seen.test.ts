@@ -1,3 +1,7 @@
+import { keepLinksAlive } from '../src/modules/trips/trips.service.js';
+import { resolveAndValidateShareLink } from '../src/modules/share/share.service.js';
+import { ShareLinkModel } from '../src/modules/share/share.model.js';
+import { TripModel } from '../src/modules/trips/trips.model.js';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerAgents } from '../src/agents/index.js';
@@ -82,6 +86,28 @@ async function followerView() {
 }
 
 describe('last seen position', () => {
+  it('reconciles a location write that finishes after trip closure', async () => {
+    const endedAt = new Date();
+    await TripModel.updateOne({ _id: tripId }, { status: 'arrived', endedAt });
+    await expect(resolveAndValidateShareLink(shareToken)).rejects.toMatchObject({ code: 'LINK_EXPIRED' });
+    await ShareLinkModel.updateMany({ tripId }, { expiresAt: endedAt });
+    await LocationModel.create({ ...point(1), tripId });
+    expect(await keepLinksAlive(tripId)).toBeNull();
+    expect(await ShareLinkModel.countDocuments({ tripId, expiresAt: { $gt: endedAt } })).toBe(0);
+    const late = await LocationModel.findOne({ tripId }).orFail();
+    expect(late.deleteAt?.getTime()).toBe(endedAt.getTime() + 86_400_000);
+  });
+
+  it('shows a shared SOS location before the GPS stream starts without inventing an accuracy', async () => {
+    const location = { lat: 12.91, lng: 77.58 };
+    const response = await request(app).post(`/trips/${tripId}/sos`).set(auth).send({ sosId: 'first', location });
+    expect(response.status).toBeLessThan(300);
+    const data = await view();
+    expect(data.lastLocation).toMatchObject(location);
+    expect(data.lastLocation.accuracy).toBeUndefined();
+    expect(data.route).toEqual([]);
+  });
+
   it('shows the newest points of a long trip, not the first 500', async () => {
     const points = Array.from({ length: 620 }, (_, i) => point(i));
     await LocationModel.insertMany(points.map((p) => ({ ...p, tripId })));

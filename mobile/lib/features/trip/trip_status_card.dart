@@ -96,10 +96,11 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final emergency = widget.trip['emergencySosId'] != null;
     final status = widget.status ?? widget.trip['status'] as String?;
     final dest = (widget.trip['destination'] as Map?)?['label'] as String? ?? 'Destination';
     final note = (widget.trip['note'] as String?)?.trim();
-    final eta = DateTime.tryParse((widget.trip['expectedArrival'] as String?) ?? '')?.toLocal();
+    final eta = emergency ? null : DateTime.tryParse((widget.trip['expectedArrival'] as String?) ?? '')?.toLocal();
     final left = eta?.difference(DateTime.now());
     final late = left != null && left.isNegative;
 
@@ -123,18 +124,20 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 3),
-                child: Icon(LucideIcons.mapPin, color: AppTokens.navy, size: 22),
-              ),
-              const SizedBox(width: 8),
-              Expanded(child: Text(dest, style: t.headlineMedium?.copyWith(fontSize: 24))),
-            ],
-          ),
+          if (!emergency) ...[
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 3),
+                  child: Icon(LucideIcons.mapPin, color: AppTokens.navy, size: 22),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text(dest, style: t.headlineMedium?.copyWith(fontSize: 24))),
+              ],
+            ),
+          ],
           if (note != null && note.isNotEmpty) ...[
             const SizedBox(height: 6),
             Padding(
@@ -172,8 +175,10 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          TripTimeline(step: tripStepFor(status)),
+          if (!emergency) ...[
+            const SizedBox(height: 20),
+            TripTimeline(step: tripStepFor(status)),
+          ],
           const SizedBox(height: 20),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
@@ -190,7 +195,9 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
                     child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
                   )
                 : const Icon(LucideIcons.circleCheck),
-            label: Text(_arriving ? 'Ending trip...' : widget.arrivedLabel),
+            label: Text(emergency
+                ? (_arriving ? 'Ending SOS...' : "I'm safe")
+                : (_arriving ? 'Ending trip...' : widget.arrivedLabel)),
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
@@ -201,7 +208,7 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
             OutlinedButton.icon(
               onPressed: widget.onOpen,
               icon: const Icon(LucideIcons.map),
-              label: const Text('Open live trip'),
+              label: Text(emergency ? 'Open live map' : 'Open live trip'),
             ),
           ],
         ],

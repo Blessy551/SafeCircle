@@ -5,7 +5,7 @@ import { logger } from '../../lib/logger.js';
 import { cancelTimersForTrip } from '../../timers/timerService.js';
 import { requirePin } from '../auth/auth.service.js';
 import { circleIdsOf, widenToAllCircles } from '../trips/followers.service.js';
-import { isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
+import { OPEN_STATUSES, isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
 import { emitStatus, isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
 import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
 
@@ -61,6 +61,9 @@ export async function triggerSos(
     throw new AppError(409, 'SOS_ID_IN_USE', 'This SOS id belongs to another trip.');
   }
 
+  // Replaying a delivered SOS after the all-clear must not reopen links or alert again.
+  if (!created && !OPEN_STATUSES.includes(trip.status)) return { trip, sosEvent, deduplicated: true };
+
   // Everything below is idempotent, so it also runs on a retry. If the first attempt
   // recorded the SOS but the server died before alerting, the client's retry still
   // gets the circle notified (the alert idempotency key prevents duplicates).
@@ -92,7 +95,7 @@ export async function triggerSos(
   }
   if (currentTrip.status === 'sos' && duress && currentTrip.duress?.shownStatus !== duress.shownStatus) {
     currentTrip = await setDuress(currentTrip, duress);
-  } else if (!duress && currentTrip.duress && isShownOpen(currentTrip)) {
+  } else if (created && !duress && currentTrip.duress && isShownOpen(currentTrip)) {
     // The traveller pressed SOS in the open, so there is nothing left to hide.
     currentTrip = await setDuress(currentTrip, null);
   }
@@ -164,6 +167,13 @@ export async function triggerEmergencySos(
   input: { sosId: string; triggeredBy: SosTrigger; location?: { lat: number; lng: number }; pressedAt?: string },
   opts: { hidden?: boolean } = {},
 ) {
+  // /me/sos may have originally used an ordinary trip, which has no emergencySosId.
+  const recorded = await SosEventModel.findOne({ sosId: input.sosId }).select('tripId');
+  if (recorded) {
+    const original = await TripModel.findOne({ _id: recorded.tripId, userId });
+    if (!original) throw new AppError(409, 'SOS_ID_IN_USE', 'This SOS id belongs to another trip.');
+    return triggerSos(userId, String(original._id), input, opts.hidden ? { showAs: shownStatus(original) } : {});
+  }
   let trip: ITrip | null =
     (await TripModel.findOne({ userId, emergencySosId: input.sosId })) ??
     (await TripModel.findOne({ userId, ...SHOWN_OPEN }).sort({ startedAt: -1 }));
@@ -191,6 +201,8 @@ export async function triggerEmergencySos(
       // A parallel retry created it first.
       if ((err as { code?: number })?.code !== 11000) throw err;
       trip = await TripModel.findOne({ userId, emergencySosId: input.sosId });
+      // A different SOS or a normal trip can also win the single-trip index.
+      trip ??= await TripModel.findOne({ userId, ...SHOWN_OPEN });
       if (!trip) throw err;
     }
   }

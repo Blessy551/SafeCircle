@@ -36,6 +36,14 @@ tripsRouter.get('/:id', async (req: AuthRequest, res, next) => {
   }
 });
 
+tripsRouter.post('/:id/heartbeat', async (req: AuthRequest, res, next) => {
+  try {
+    res.json(await tripsService.recordContact(req.userId!, String(req.params.id)));
+  } catch (err) {
+    next(err);
+  }
+});
+
 tripsRouter.post('/:id/arrive', async (req: AuthRequest, res, next) => {
   try {
     const data = endTripSchema.parse(req.body ?? {});

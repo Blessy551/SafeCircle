@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/providers/app_providers.dart';
@@ -6,7 +7,7 @@ import '../api/api_client.dart';
 import '../outbox/outbox_service.dart';
 import '../location/position_within.dart';
 
-enum SosOutcome { delivered, queued, noContacts }
+enum SosOutcome { delivered, queued, noContacts, failed }
 
 class SosResult {
   final SosOutcome outcome;
@@ -33,6 +34,13 @@ Future<Map<String, dynamic>?> quickLocation(WidgetRef ref) async {
   }
 }
 
+Future<SosResult> checkinHelpResult(WidgetRef ref, String id) async {
+  final outbox = ref.read(outboxServiceProvider);
+  final location = quickLocation(ref);
+  final delivered = await outbox.waitForHelp(id);
+  return SosResult(delivered ? SosOutcome.delivered : SosOutcome.queued, location: await location);
+}
+
 /// Sends an SOS right away, with or without a trip running.
 ///
 /// The server call is tried first so the user gets a real answer. If it fails, the same
@@ -40,10 +48,14 @@ Future<Map<String, dynamic>?> quickLocation(WidgetRef ref) async {
 /// dedupes by sosId, so the circle is alerted exactly once.
 Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
   final api = ref.read(apiClientProvider);
+  final session = api.session;
+  final outbox = ref.read(outboxServiceProvider);
+  final owner = api.accountId;
+  final generation = outbox.generation;
   final sosId = const Uuid().v4();
   final pressedAt = DateTime.now().toUtc().toIso8601String();
-  final loc = await quickLocation(ref);
   final trip = ref.read(activeTripProvider);
+  final loc = await quickLocation(ref);
   final tripId = trip?['_id'] as String?;
   final body = {
     'sosId': sosId,
@@ -53,6 +65,7 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
   };
 
   try {
+    if (api.session != session) throw StateError('Session changed');
     final res = await api
         .request('POST', tripId != null ? '/trips/$tripId/sos' : '/me/sos', body: body)
         .timeout(const Duration(seconds: 8));
@@ -79,7 +92,8 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
     // Offline or slow network: fall through to the outbox.
   }
 
-  await ref.read(outboxServiceProvider).enqueue(
+  try {
+    await outbox.enqueueFor(
         OutboxEntry(
           id: sosId,
           type: 'sos',
@@ -90,7 +104,13 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
           },
           createdAt: pressedAt,
         ),
+        owner,
+        generation,
       );
+  } catch (error) {
+    debugPrint('Could not queue SOS: ${error.runtimeType}');
+    return SosResult(SosOutcome.failed, location: loc);
+  }
   return SosResult(SosOutcome.queued, location: loc);
 }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -48,6 +49,8 @@ class TripSocketState {
 class TripSocketNotifier extends StateNotifier<TripSocketState> {
   final Ref _ref;
   io.Socket? _socket;
+  int _statusRevision = 0;
+  Timer? _heartbeat;
 
   TripSocketNotifier(this._ref) : super(const TripSocketState());
 
@@ -72,8 +75,7 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     socket.on('status', (data) {
       if (!_isCurrent(socket)) return;
       final next = (data as Map<dynamic, dynamic>)['state'] as String?;
-      _ref.read(checkinDueProvider.notifier).state = next == 'checkin_due';
-      if (next != null) state = state.copyWith(status: next);
+      if (next != null) _applyStatus(next);
     });
     socket.on('ack', (data) {
       if (!_isCurrent(socket)) return;
@@ -92,7 +94,31 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
         position: LatLng((map['lat'] as num).toDouble(), (map['lng'] as num).toDouble()),
       );
     });
+    // GPS may stay still for hours. A small authenticated request also works
+    // on connections where the websocket cannot stay open.
+    _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) => _pulse(socket, tripId));
     socket.connect();
+  }
+
+  Future<void> _pulse(io.Socket socket, String tripId) async {
+    if (!_isCurrent(socket)) return;
+    final revision = ++_statusRevision;
+    try {
+      final result = await _ref.read(apiClientProvider).request(
+        'POST', '/trips/$tripId/heartbeat', timeout: const Duration(seconds: 10),
+      );
+      if (!_isCurrent(socket) || revision != _statusRevision) return;
+      final next = result['status'];
+      if (next is String && next != state.status) _applyStatus(next);
+    } catch (error) {
+      debugPrint('Trip heartbeat unavailable: ${error.runtimeType}');
+    }
+  }
+
+  void _applyStatus(String next) {
+    _statusRevision++;
+    _ref.read(checkinDueProvider.notifier).state = next == 'checkin_due';
+    state = state.copyWith(status: next);
   }
 
   /// Joins with the access token as it is right now. An expired token gets one refresh and a retry.
@@ -102,7 +128,10 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     socket.emitWithAck('join_trip', {'tripId': tripId, 'token': token}, ack: (dynamic res) async {
       if (!_isCurrent(socket)) return;
       final map = res is Map ? res : const {};
-      if (map['ok'] == true) return;
+      if (map['ok'] == true) {
+        await _pulse(socket, tripId);
+        return;
+      }
       if (map['code'] == 'TOKEN_EXPIRED' && !renewed && await api.renewSession(token) && _isCurrent(socket)) {
         _join(socket, tripId, renewed: true);
         return;
@@ -119,6 +148,8 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
   }
 
   void _closeSocket() {
+    _heartbeat?.cancel();
+    _heartbeat = null;
     final socket = _socket;
     _socket = null;
     socket?.disconnect();

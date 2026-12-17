@@ -1,6 +1,11 @@
 import 'package:flutter/widgets.dart';
 
 class WebBridge {
+  static bool get tripBannerAvailable => false;
+  static bool get tripBannerEnabled => false;
+  static Future<bool> toggleTripBanner() async => false;
+  static void setTripStatus(String text) {}
+
   static bool get motionPermissionRequired => false;
 
   static Future<bool> requestMotionPermission() async => true;

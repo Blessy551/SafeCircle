@@ -1,3 +1,4 @@
+import { TripModel } from '../src/modules/trips/trips.model.js';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { registerAgents } from '../src/agents/index.js';
@@ -45,6 +46,36 @@ async function circleWith(owner: string, name: string, ...joiners: string[]) {
 }
 
 describe('Family status and notifications', () => {
+  it('reports a two-minute contact gap only to followers, without SOS, and clears it on recovery', async () => {
+    const owner = await register('Riya', 'owner-gap@example.com');
+    const viewer = await register('Mom', 'viewer-gap@example.com');
+    const { id } = await circleWith(owner, 'Family', viewer);
+    const start = await request(app).post('/trips').set(auth(owner)).send({
+      circleIds: [id], destination: { lat: 12, lng: 77, label: 'Home' },
+      expectedArrival: new Date(Date.now() + 1800000).toISOString(),
+    }).expect(201);
+    const tripId = start.body.trip._id;
+    const notices = async (token: string) => (await request(app).get('/notifications').set(auth(token)))
+      .body.notifications.filter((n: {kind: string}) => n.kind === 'connection_lost');
+    const gap = (ms: number) => TripModel.updateOne({ _id: tripId }, { lastContactAt: new Date(Date.now() - ms) });
+    await gap(90000);
+    expect(await notices(viewer)).toHaveLength(0);
+    await gap(120000);
+    const first = await notices(viewer);
+    expect(first).toHaveLength(1);
+    expect(first[0].text).not.toContain('SOS');
+    expect(await notices(owner)).toHaveLength(0);
+    await request(app).post('/notifications/read').set(auth(viewer));
+    expect(await notices(viewer)).toMatchObject([{ id: first[0].id, read: true }]);
+    await request(app).post(`/trips/${tripId}/heartbeat`).set(auth(viewer)).expect(404);
+    await request(app).post(`/trips/${tripId}/heartbeat`).set(auth(owner)).expect(200, { status: 'active' });
+    expect(await notices(viewer)).toHaveLength(0);
+    expect(await AlertModel.countDocuments({ tripId, reason: 'sos' })).toBe(0);
+    await gap(121000);
+    await request(app).post(`/trips/${tripId}/sos`).set(auth(owner)).send({ sosId: newUuid() }).expect(201);
+    expect(await notices(viewer)).toHaveLength(0);
+  });
+
   it('shows a trip only to the circles it was shared with, until an SOS shares it with all', async () => {
     const tag = newUuid().slice(0, 8);
     const riya = await register('Riya', `riya-${tag}@example.com`);
@@ -176,6 +207,19 @@ describe('SOS response, family alerts and trip activity', () => {
     const riyaId = (await request(app).get('/family/status').set(auth(mom))).body.people[0].userId as string;
     return { tag, riya, mom, bhai, stranger, tripId, riyaId };
   }
+
+  it('removes resolved SOS prompts and ignores delivery retries after arrival', async () => {
+    const { riya, mom, tripId } = await setup();
+    const body = { sosId: newUuid() };
+    const notices = async () => (await request(app).get('/notifications').set(auth(mom))).body.notifications;
+    await request(app).post('/me/sos').set(auth(riya)).send(body).expect(201);
+    await waitFor(async () => (await notices()).some((n: { kind: string }) => n.kind === 'sos'));
+    expect(await notices()).toContainEqual(expect.objectContaining({ kind: 'sos' }));
+    await request(app).post('/trips/' + tripId + '/arrive').set(auth(riya)).send({ pin: '1357' }).expect(200);
+    const replay = await request(app).post('/me/sos').set(auth(riya)).send(body).expect(200);
+    expect(replay.body.trip.status).toBe('arrived');
+    expect(await notices()).not.toContainEqual(expect.objectContaining({ kind: 'sos' }));
+  });
 
   it('sends SOS to members of her other circles with their own links, once per person', async () => {
     const { tag, riya, tripId } = await setup();
