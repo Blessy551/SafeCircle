@@ -7,7 +7,7 @@ export const UNUSUAL_HOUR_CHECKIN_MS = 60 * 1000;
 
 export async function recordTripRouteProfile(tripId: string): Promise<void> {
   const trip = await TripModel.findById(tripId);
-  if (!trip || trip.status !== 'arrived') return;
+  if (!trip || trip.emergencySosId || trip.status !== 'arrived') return;
 
   const locations = await LocationModel.find({ tripId: trip._id }).sort({ ts: 1 });
   const origin = trip.origin ?? (locations[0] ? { lat: locations[0].lat, lng: locations[0].lng } : null);

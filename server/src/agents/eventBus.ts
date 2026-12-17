@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
 
 export interface EventMap {
@@ -117,6 +118,14 @@ class TypedEventBus {
   private emitter = new EventEmitter();
   private registrations: Registration[] = [];
 
+  // Demo scenarios can replace a trip while its handlers are still writing child records.
+  private pending = new Map<string, Set<Promise<void>>>();
+
+  async waitForTrip(tripId: string): Promise<void> {
+    // A handler can emit another event before it finishes.
+    while (this.pending.has(tripId)) await Promise.all(this.pending.get(tripId)!);
+  }
+
   constructor() {
     this.emitter.setMaxListeners(50);
   }
@@ -133,9 +142,19 @@ class TypedEventBus {
       try {
         const result = handler(payload);
         if (result && typeof result.catch === 'function') {
-          result.catch((err: unknown) => {
+          const task = result.catch((err: unknown) => {
             logger.error({ err, event }, 'Event handler failed');
           });
+          if (env.DEMO_ENABLED && 'tripId' in payload) {
+            const { tripId } = payload;
+            const tasks = this.pending.get(tripId) ?? new Set<Promise<void>>();
+            this.pending.set(tripId, tasks);
+            tasks.add(task);
+            void task.then(() => {
+              tasks.delete(task);
+              if (!tasks.size) this.pending.delete(tripId);
+            });
+          }
         }
       } catch (err) {
         logger.error({ err, event }, 'Event handler failed');

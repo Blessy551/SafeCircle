@@ -46,6 +46,7 @@ describe('travel mode', () => {
     expect(bus.status).toBe(201);
     expect((await TripModel.findById(bus.body.trip._id))!.travelMode).toBe('bus');
     expect(await shown(bus)).toBe('bus');
+    await request(app).post('/trips/' + bus.body.trip._id + '/arrive').set(auth).send({ pin: '1357' }).expect(200);
 
     // Older app versions do not send one.
     const none = await start();

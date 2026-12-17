@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { deleteDemoData } from '../scripts/delete-demo-data.mjs';
+import { eventBus } from '../src/agents/eventBus.js';
+import { AlertModel } from '../src/alerts/alerts.model.js';
 import { registerAgents } from '../src/agents/index.js';
 import { createApp } from '../src/app.js';
 import { UserModel } from '../src/modules/auth/auth.model.js';
@@ -47,10 +49,13 @@ it('previews, then deletes demo data and leaves real data alone', async () => {
   const login = await request(app).post('/demo/login').send({ persona: 'student' });
   const student = login.body.accessToken as string;
   const studentId = login.body.user.id as string;
-  await request(app).post('/demo/scenarios/missed_checkin').set(auth(student)).expect(200);
-  await request(app).post('/demo/scenarios/sos').set(auth(student)).expect(200);
-  await vi.waitFor(async () => expect(await NotificationModel.countDocuments({ kind: 'sos' })).toBeGreaterThan(0), 3000);
+  const missed = await request(app).post('/demo/scenarios/missed_checkin').set(auth(student)).expect(200);
+  const sos = await request(app).post('/demo/scenarios/sos').set(auth(student)).expect(200);
   stopAllDemoMovers();
+  await eventBus.waitForTrip(sos.body.trip._id);
+  expect(await NotificationModel.countDocuments({ kind: 'sos' })).toBeGreaterThan(0);
+  expect(await AlertModel.countDocuments({ tripId: missed.body.trip._id })).toBe(0);
+  expect(await AlertModel.countDocuments({ tripId: sos.body.trip._id, reason: 'sos' })).toBeGreaterThan(0);
 
   // Riya's own circle, which the demo student joined.
   const circle = await CircleModel.create({
@@ -98,7 +103,10 @@ it('previews, then deletes demo data and leaves real data alone', async () => {
   expect(trip.status).toBe(201);
   const tripId = trip.body.trip._id as string;
   // Let "trip started" reach the demo follower before counting.
-  await vi.waitFor(async () => expect(await NotificationModel.countDocuments({ tripId })).toBeGreaterThan(0), 3000);
+  await eventBus.waitForTrip(tripId);
+  expect(await NotificationModel.countDocuments({ tripId })).toBeGreaterThan(0);
+  const realAlerts = await AlertModel.countDocuments({ tripId });
+  expect(realAlerts).toBeGreaterThan(0);
 
   const db = mongoose.connection.db!;
   const before = await counts();
@@ -125,6 +133,8 @@ it('previews, then deletes demo data and leaves real data alone', async () => {
   expect(await RouteProfileModel.countDocuments({})).toBe(1);
   expect(await NotificationModel.countDocuments({ $or: [{ userId: studentId }, { fromUserId: studentId }] })).toBe(0);
 
+  expect(await AlertModel.countDocuments({ tripId })).toBe(realAlerts);
+
   // No collection that hangs off a trip still points at a deleted one.
   for (const name of mongoose.modelNames()) {
     const model = mongoose.model(name);
@@ -136,4 +146,38 @@ it('previews, then deletes demo data and leaves real data alone', async () => {
   await deleteDemoData(db, { dryRun: false, log: (l: string) => again.push(l) });
   expect(again[0]).toBe('Demo users: 0');
   expect(await UserModel.countDocuments({})).toBe(1);
+});
+
+it('waits for a delayed alert handler before resetting a demo trip', async () => {
+  const login = await request(app).post('/demo/login').send({ persona: 'student' }).expect(200);
+  const headers = auth(login.body.accessToken);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let written = false;
+  const delayed = async ({ tripId }: { tripId: string }) => {
+    await gate;
+    await AlertModel.create({
+      tripId, reason: 'sos', channel: 'email', to: 'test@example.com',
+      body: 'Delayed demo alert', idempotencyKey: 'delayed-demo-alert',
+    });
+    written = true;
+  };
+  eventBus.on('alert.requested', delayed);
+  const wait = vi.spyOn(eventBus, 'waitForTrip');
+  try {
+    const sos = await request(app).post('/demo/scenarios/sos').set(headers).expect(200);
+    const tripId = sos.body.trip._id;
+    const reset = request(app).post('/demo/scenarios/reset').set(headers).expect(200).then(res => res);
+    await vi.waitFor(() => expect(wait).toHaveBeenCalledWith(tripId), 5000);
+    expect(await TripModel.exists({ _id: tripId })).toBeTruthy();
+    release();
+    await reset;
+    expect(written).toBe(true);
+    expect(await TripModel.exists({ _id: tripId })).toBeNull();
+    expect(await AlertModel.countDocuments({ tripId })).toBe(0);
+  } finally {
+    release();
+    eventBus.off('alert.requested', delayed);
+    wait.mockRestore();
+  }
 });

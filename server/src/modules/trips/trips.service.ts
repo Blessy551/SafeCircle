@@ -21,6 +21,7 @@ import {
   isShownOpen,
   type ITrip,
   OPEN_STATUSES,
+  SHOWN_OPEN,
   shownStatus,
   type TravelMode,
   type TripDuress,
@@ -132,7 +133,11 @@ export async function startTrip(
     }
   }
 
+  const conflict = () => new AppError(409, 'TRIP_ALREADY_OPEN', 'End your current trip or SOS before starting another trip.');
+  // Include trips created before the unique index was introduced.
+  if (!opts.emergencySosId && await TripModel.exists({ userId, ...SHOWN_OPEN })) throw conflict();
   const trip = await TripModel.create({
+    enforceSingleTrip: true,
     userId,
     circleIds,
     buddyUserId: input.buddyUserId || null,
@@ -143,15 +148,20 @@ export async function startTrip(
     travelMode: input.travelMode ?? null,
     status: 'active',
     startedAt: now,
+    lastContactAt: now,
     lastActivityAt: now,
     checkinWindowMs,
     ...(opts.emergencySosId ? { emergencySosId: opts.emergencySosId } : {}),
     ...(opts.duress ? { duress: opts.duress } : {}),
+  }).catch((err: unknown) => {
+    if (!opts.emergencySosId && err instanceof mongoose.mongo.MongoServerError &&
+        err.code === 11000 && err.keyPattern?.enforceSingleTrip) throw conflict();
+    throw err;
   });
 
   const shareLinks = await ensureShareLinks(trip, { pin: input.pin });
   await Promise.all([
-    scheduleTimer('eta_due', String(trip._id), expectedArrival),
+    scheduleTimer('eta_due', String(trip._id), expectedArrival, { eta: expectedArrival.getTime() }),
     scheduleTimer('trip_expire', String(trip._id), new Date(expectedArrival.getTime() + HOURS_12_MS)),
     scheduleTimer('trip_stale', String(trip._id), new Date(now.getTime() + STALE_AFTER_MS)),
   ]);
@@ -170,6 +180,17 @@ export async function listTrips(userId: string): Promise<Array<ReturnType<ITrip[
   ]);
   const isDemo = owner ? isDemoEmail(owner.email) : false;
   return trips.map((t) => ({ ...t.toJSON(), isDemo }));
+}
+
+export async function recordContact(userId: string, tripId: string) {
+  assertObjectId(tripId, 'trip');
+  // Heartbeats never extend the ETA, reset stale-trip timers or reveal duress.
+  const trip = await TripModel.findOneAndUpdate(
+    { _id: tripId, userId, status: { $in: OPEN_STATUSES }, 'duress.shownStatus': { $ne: 'hidden' } },
+    { $max: { lastContactAt: new Date() } },
+    { returnDocument: 'after', timestamps: false },
+  ).select('status duress');
+  return { status: shownStatus(trip ?? await getTrip(userId, tripId)) };
 }
 
 export async function getTrip(userId: string, tripId: string): Promise<ITrip> {
@@ -258,12 +279,22 @@ export async function transitionTripStatus(params: {
  * While a trip is open its links must not expire: each location batch and status change pushes
  * expiresAt to now + 12 h. Only links within an hour of that are touched, so most calls write nothing.
  */
-export async function keepLinksAlive(tripId: string): Promise<void> {
+export async function keepLinksAlive(tripId: string): Promise<ITrip | null> {
   const now = Date.now();
   await ShareLinkModel.updateMany(
     { tripId, revokedAt: null, expiresAt: { $lt: new Date(now + LINK_TTL_MS - 60 * 60 * 1000) } },
     { $set: { expiresAt: new Date(now + LINK_TTL_MS) } },
   );
+  // An upload may have passed the open-trip check before the final cleanup ran.
+  // Read after both writes so either this pass or normal closure covers them.
+  const current = await TripModel.findById(tripId);
+  if (current && OPEN_STATUSES.includes(current.status)) return current;
+  if (current?.endedAt) {
+    await finalizeTripRetention(tripId, current.endedAt);
+  } else if (!current) {
+    await LocationModel.deleteMany({ tripId });
+  }
+  return null;
 }
 
 async function finalizeTripRetention(tripId: string, endedAt: Date): Promise<void> {
@@ -277,12 +308,13 @@ async function finalizeTripRetention(tripId: string, endedAt: Date): Promise<voi
   ]);
 }
 
-export async function arriveTrip(userId: string, tripId: string): Promise<ITrip> {
+export async function arriveTrip(userId: string, tripId: string, opts: { sosOnly?: boolean } = {}): Promise<ITrip> {
   const endedAt = new Date();
   const { trip, previousStatus } = await transitionTripStatus({
     tripId,
     userId,
     from: ['active', 'checkin_due', 'alert', 'sos'],
+    ...(opts.sosOnly ? { extraFilter: { status: 'sos' } } : {}),
     to: 'arrived',
     set: { endedAt, endedReason: 'arrived', duress: null },
   });

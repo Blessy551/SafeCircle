@@ -11,7 +11,7 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet';
-import type { Map as LeafletMap } from 'leaflet';
+import { latLng, type Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
   AlertTriangle,
@@ -24,7 +24,6 @@ import {
   Navigation,
   Plus,
   RefreshCw,
-  Shield,
 } from 'lucide-react';
 
 const TRAVEL_TEXT = {
@@ -42,6 +41,7 @@ interface ShareViewData {
     statusLabel: string;
     /** The duress PIN was used: nobody should call the traveller. */
     silent?: boolean;
+    emergency?: boolean;
     destination: { lat: number; lng: number; label: string };
     travelMode?: keyof typeof TRAVEL_TEXT | null;
     expectedArrival: string;
@@ -51,16 +51,38 @@ interface ShareViewData {
   lastLocation: {
     lat: number;
     lng: number;
-    accuracy: number;
+    accuracy?: number;
     ts: string;
   } | null;
-  route: Array<{ lat: number; lng: number; ts: string }>;
+  route: Array<{ lat: number; lng: number; ts: string; accuracy?: number }>;
   acks: Ack[];
   role: 'watcher' | 'responder';
   contactName: string;
   /** Who this link is for; matches an ack's contactId when the response is the viewer's own. */
   viewerId?: string;
   lastOpenedAt: string;
+}
+
+function routeSegments(route: ShareViewData['route']) {
+  const lines: [number, number][][] = [];
+  let line: [number, number][] | undefined;
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1], b = route[i];
+    const seconds = (Date.parse(b.ts) - Date.parse(a.ts)) / 1000;
+    const metres = latLng(a.lat, a.lng).distanceTo(latLng(b.lat, b.lng));
+    if ((a.accuracy ?? 0) > 100 || (b.accuracy ?? 0) > 100 ||
+        Math.abs(a.lng - b.lng) > 180 || metres > 500 ||
+        !(seconds > 0 && seconds <= 90) || metres > 80 + 65 * seconds) {
+      line = undefined;
+      continue;
+    }
+    if (!line) {
+      line = [[a.lat, a.lng]];
+      lines.push(line);
+    }
+    line.push([b.lat, b.lng]);
+  }
+  return lines;
 }
 
 type AckKind = 'on_my_way' | 'checking' | 'reached';
@@ -133,12 +155,16 @@ export function CircleView() {
   const [ackError, setAckError] = useState<string | null>(null);
   const [socketConnected, setSocketConnected] = useState(false);
   const [map, setMap] = useState<LeafletMap | null>(null);
+  const [tileAttempt, setTileAttempt] = useState(0);
+  const [tileError, setTileError] = useState(false);
   const [following, setFollowing] = useState(true);
+  const viewRevision = useRef(0);
   const socketRef = useRef<Socket | null>(null);
   const stopFollowing = useCallback(() => setFollowing(false), []);
 
   const fetchShareView = useCallback(
     async (pinValue: string) => {
+      const revision = ++viewRevision.current;
       try {
         const headers: Record<string, string> = {};
         if (pinValue) {
@@ -148,9 +174,17 @@ export function CircleView() {
           headers,
         });
         const body = await res.json();
+        if (revision !== viewRevision.current) return;
 
         if (res.ok) {
-          setScreen({ kind: 'ready', data: body as ShareViewData });
+          const snapshot = body as ShareViewData;
+          setScreen(prev => {
+            if (prev.kind === 'ready' && prev.data.trip.id === snapshot.trip.id && prev.data.lastLocation &&
+                (!snapshot.lastLocation || Date.parse(prev.data.lastLocation.ts) > Date.parse(snapshot.lastLocation.ts))) {
+              return { kind: 'ready', data: { ...snapshot, lastLocation: prev.data.lastLocation, route: prev.data.route } };
+            }
+            return { kind: 'ready', data: snapshot };
+          });
           return;
         }
 
@@ -170,6 +204,7 @@ export function CircleView() {
           setScreen({ kind: 'error', message });
         }
       } catch {
+        if (revision !== viewRevision.current) return;
         setScreen({
           kind: 'error',
           message: 'Unable to reach SafeCircle. Check your internet connection and try again.',
@@ -181,7 +216,9 @@ export function CircleView() {
 
   useEffect(() => {
     // The first load runs here. Later PIN changes are loaded by handlePinSubmit.
+    setScreen({ kind: 'loading' });
     void fetchShareView('');
+    return () => { viewRevision.current++; };
   }, [fetchShareView]);
 
   // Socket.IO live updates + 10s polling fallback
@@ -194,12 +231,16 @@ export function CircleView() {
     socketRef.current = socket;
 
     // Live only once the server confirms the join; until then the 10 s polling keeps going.
+    let reconnecting = false;
     socket.on('connect', () => {
       socket.emit(
         'join_trip',
         { shareToken: token, pin: submittedPin || undefined },
         (res: { ok: boolean; code?: string } | undefined) => {
+          if (socketRef.current !== socket || !socket.connected) return;
           setSocketConnected(res?.ok === true);
+          if (res?.ok && reconnecting) void fetchShareView(submittedPin);
+          reconnecting = true;
         },
       );
     });
@@ -221,7 +262,7 @@ export function CircleView() {
             data: {
               ...prev.data,
               lastLocation: loc,
-              route: [...prev.data.route, { lat: loc.lat, lng: loc.lng, ts: loc.ts }],
+              route: [...prev.data.route, loc].slice(-500),
               trip: { ...prev.data.trip, updatedAt: loc.ts },
             },
           };
@@ -232,6 +273,8 @@ export function CircleView() {
     socket.on(
       'status',
       (st: { state: ShareViewData['trip']['status']; label: string; silent?: boolean; updatedAt: string }) => {
+        // A late poll cannot restore a resolved SOS or reopen an ended trip.
+        viewRevision.current++;
         if (st.state === 'arrived' || st.state === 'cancelled' || st.state === 'expired') {
           setScreen({
             kind: 'expired',
@@ -279,7 +322,7 @@ export function CircleView() {
       socketRef.current = null;
       setSocketConnected(false);
     };
-  }, [screen.kind, token]);
+  }, [screen.kind, token, submittedPin, fetchShareView]);
 
   // 10s polling fallback until the socket has joined the trip
   useEffect(() => {
@@ -352,7 +395,7 @@ export function CircleView() {
     <div className="sc-page">
       <header className="sc-appbar">
         <div className="sc-brand">
-          <Shield size={24} aria-hidden="true" />
+          <img src={`${import.meta.env.BASE_URL}safecircle.svg`} alt="" width={32} height={32} />
           <span>SafeCircle</span>
         </div>
         {screen.kind === 'ready' && (
@@ -490,7 +533,7 @@ export function CircleView() {
               </h1>
               <p style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <MapPin size={18} aria-hidden="true" />
-                <span>Destination: {screen.data.trip.destination.label}</span>
+                {!screen.data.trip.emergency && <span>Destination: {screen.data.trip.destination.label}</span>}
               </p>
               {screen.data.trip.travelMode && (
                 <p style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -515,13 +558,12 @@ export function CircleView() {
             <section aria-label="Live trip map">
               <div className="sc-map-wrap">
                 {(() => {
+                  if (screen.data.trip.emergency && !screen.data.lastLocation) return <p>Waiting for GPS location.</p>;
                   const centerLat =
                     screen.data.lastLocation?.lat ?? screen.data.trip.destination.lat;
                   const centerLng =
                     screen.data.lastLocation?.lng ?? screen.data.trip.destination.lng;
-                  const polylinePositions = screen.data.route.map(
-                    (pt) => [pt.lat, pt.lng] as [number, number],
-                  );
+                  const polylinePositions = routeSegments(screen.data.route);
                   return (
                     <MapContainer
                       center={[centerLat, centerLng]}
@@ -532,17 +574,20 @@ export function CircleView() {
                     >
                       <TileLayer
                         attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
-                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                        key={tileAttempt}
+                        maxNativeZoom={19}
+                        eventHandlers={{ tileerror: () => setTileError(true) }}
+                        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                       />
                       <FollowMap lat={centerLat} lng={centerLng} following={following} />
                       <StopFollowOnDrag onDrag={stopFollowing} />
-                      {polylinePositions.length > 1 && (
+                      {polylinePositions.length > 0 && (
                         <Polyline
                           positions={polylinePositions}
                           pathOptions={{ color: '#193540', weight: 4 }}
                         />
                       )}
-                      <CircleMarker
+                      {!screen.data.trip.emergency && <CircleMarker
                         center={[
                           screen.data.trip.destination.lat,
                           screen.data.trip.destination.lng,
@@ -558,11 +603,11 @@ export function CircleView() {
                         <Tooltip permanent direction="top">
                           Destination: {screen.data.trip.destination.label}
                         </Tooltip>
-                      </CircleMarker>
+                      </CircleMarker>}
                       {screen.data.lastLocation && (
                         <>
                           {/* They are somewhere inside this circle: the radius is in metres. */}
-                          <Circle
+                          {screen.data.lastLocation.accuracy != null && <Circle
                             center={[
                               screen.data.lastLocation.lat,
                               screen.data.lastLocation.lng,
@@ -574,7 +619,7 @@ export function CircleView() {
                               fillOpacity: 0.25,
                               weight: 2,
                             }}
-                          />
+                          />}
                           <CircleMarker
                             center={[
                               screen.data.lastLocation.lat,
@@ -599,6 +644,10 @@ export function CircleView() {
                   );
                 })()}
                 <div className="sc-map-controls">
+                  {tileError && <button type="button" className="sc-map-btn" onClick={() => {
+                    setTileError(false);
+                    setTileAttempt(n => n + 1);
+                  }}>Retry map</button>}
                   <button
                     type="button"
                     className="sc-map-btn"
@@ -635,8 +684,8 @@ export function CircleView() {
               </div>
               <p className="sc-muted" style={{ fontSize: 14, marginTop: 8 }}>
                 {screen.data.lastLocation
-                  ? `Map text summary: ${screen.data.trip.userName} is at coordinates ${screen.data.lastLocation.lat.toFixed(4)}, ${screen.data.lastLocation.lng.toFixed(4)}, heading to ${screen.data.trip.destination.label}.`
-                  : `Map text summary: Destination is ${screen.data.trip.destination.label}. Waiting for GPS location.`}
+                  ? `Map text summary: ${screen.data.trip.userName} is at coordinates ${screen.data.lastLocation.lat.toFixed(4)}, ${screen.data.lastLocation.lng.toFixed(4)}${screen.data.trip.emergency ? "" : `, heading to ${screen.data.trip.destination.label}`}.`
+                  : screen.data.trip.emergency ? 'Waiting for GPS location.' : `Map text summary: Destination is ${screen.data.trip.destination.label}. Waiting for GPS location.`}
               </p>
             </section>
 

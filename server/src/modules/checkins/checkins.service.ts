@@ -2,7 +2,7 @@ import { eventBus } from '../../agents/eventBus.js';
 import { LADDER_CONFIG } from '../../agents/checkinAgent.js';
 import { AppError } from '../../lib/errors.js';
 import { cancelTimersForTrip, scheduleTimer } from '../../timers/timerService.js';
-import { triggerSos } from '../sos/sos.service.js';
+import { triggerTripSos } from '../sos/sos.service.js';
 import { TripModel } from '../trips/trips.model.js';
 import { endTripWithPin } from '../trips/endTrip.service.js';
 import { transitionTripStatus } from '../trips/trips.service.js';
@@ -28,7 +28,7 @@ export async function answerCheckin(
     const { trip: updated, ended } = await endTripWithPin(userId, tripId, 'arrived', input);
     if (ended) {
       await CheckinModel.updateOne(
-        { tripId: trip._id, checkinId: input.checkinId },
+        { tripId: trip._id, checkinId: trip.activeCheckinId ?? input.checkinId },
         { $set: { respondedAt: new Date(), result: 'safe' } },
       );
       await cancelTimersForTrip(tripId);
@@ -46,6 +46,8 @@ export async function answerCheckin(
   }
 
   if (input.answer === 'not_yet') {
+    if (trip.extensionIds?.includes(input.checkinId)) return { trip };
+    const extensionIds = [...(trip.extensionIds ?? []), input.checkinId];
     if (trip.extensions >= LADDER_CONFIG.maxExtensions) {
       throw new AppError(
         409,
@@ -63,7 +65,7 @@ export async function answerCheckin(
       const shown = await TripModel.findOneAndUpdate(
         { _id: trip._id, 'duress.shownStatus': 'checkin_due' },
         {
-          $set: { 'duress.shownStatus': 'active', expectedArrival: newExpectedArrival, lastActivityAt: new Date() },
+          $set: { 'duress.shownStatus': 'active', extensionIds, expectedArrival: newExpectedArrival, lastActivityAt: new Date() },
           $inc: { extensions: 1 },
         },
         { new: true },
@@ -76,18 +78,18 @@ export async function answerCheckin(
       userId,
       from: ['checkin_due'],
       to: 'active',
-      extraFilter: { extensions: { $lt: LADDER_CONFIG.maxExtensions } },
-      set: { expectedArrival: newExpectedArrival },
+      extraFilter: { extensions: { $lt: LADDER_CONFIG.maxExtensions }, activeCheckinId: trip.activeCheckinId ?? null },
+      set: { expectedArrival: newExpectedArrival, extensionIds },
       inc: { extensions: 1 },
     });
 
     await CheckinModel.updateOne(
-      { tripId: trip._id, checkinId: input.checkinId },
+      { tripId: trip._id, checkinId: trip.activeCheckinId ?? input.checkinId },
       { $set: { respondedAt: new Date(), result: 'extended' } },
     );
 
     await cancelTimersForTrip(tripId, ['checkin_reprompt', 'checkin_buddy', 'checkin_alert', 'eta_due']);
-    await scheduleTimer('eta_due', tripId, newExpectedArrival);
+    await scheduleTimer('eta_due', tripId, newExpectedArrival, { eta: newExpectedArrival.getTime() });
 
     eventBus.emit('checkin.answered', {
       tripId,
@@ -98,18 +100,17 @@ export async function answerCheckin(
     return { trip: updated };
   }
 
-  // answer === 'help' -> fires SOS
-  await CheckinModel.updateOne(
-    { tripId: trip._id, checkinId: input.checkinId },
-    { $set: { respondedAt: new Date(), result: 'help' } },
-  );
-  // The check-in ladder stops; the stale timer stays, so a forgotten SOS still gets its reminder.
-  await cancelTimersForTrip(tripId, ['eta_due', 'checkin_reprompt', 'checkin_buddy', 'checkin_alert', 'alert_repeat']);
-
-  const sosRes = await triggerSos(userId, tripId, {
+  // Record the SOS before acknowledging help. A failed send must leave escalation running.
+  // The SOS service cancels the ladder once the emergency is recorded.
+  const sosRes = await triggerTripSos(userId, tripId, {
     sosId: `checkin-help-${input.checkinId}`,
     triggeredBy: 'button',
   });
+  if (sosRes.deduplicated) return sosRes;
+  await CheckinModel.updateOne(
+    { tripId: trip._id, checkinId: trip.activeCheckinId ?? input.checkinId },
+    { $set: { respondedAt: new Date(), result: 'help' } },
+  );
 
   eventBus.emit('checkin.answered', {
     tripId,

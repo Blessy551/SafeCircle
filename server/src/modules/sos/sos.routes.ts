@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { type AuthRequest, requireAuth } from '../auth/auth.middleware.js';
+import { verifyPinSchema } from '../auth/auth.schema.js';
+import { confirmSafety } from '../trips/endTrip.service.js';
 import { sosRecipientPhones } from '../trips/followers.service.js';
 import { cancelSosSchema, triggerSosSchema } from './sos.schema.js';
 import * as sosService from './sos.service.js';
@@ -22,6 +24,15 @@ sosRouter.post('/', async (req: AuthRequest, res, next) => {
 export const emergencySosRouter = Router();
 
 emergencySosRouter.use(requireAuth);
+
+emergencySosRouter.post('/safe', async (req: AuthRequest, res, next) => {
+  try {
+    const { pin } = verifyPinSchema.parse(req.body);
+    res.json(await confirmSafety(req.userId!, pin));
+  } catch (err) {
+    next(err);
+  }
+});
 
 emergencySosRouter.post('/cancel', async (req: AuthRequest, res, next) => {
   try {
