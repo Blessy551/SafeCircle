@@ -17,6 +17,7 @@ import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/page_header.dart';
 import '../../services/location/position_within.dart';
 import '../../services/permissions/trip_permissions.dart';
+import '../onboarding/onboarding_state.dart';
 import '../trip/trip_actions.dart';
 import '../trip/trip_permission_flow.dart';
 import '../trip/trip_status_card.dart';
@@ -69,6 +70,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           debugPrint('Browser location prompt failed: $e');
         }
       }
+    }
+    // The guided tour follows the permission screens, once per device, never during a trip.
+    if (mounted && ref.read(activeTripProvider) == null) {
+      unawaited(ref.read(tourProvider.notifier).startIfNew());
     }
     if (mounted) await _locate();
   }
