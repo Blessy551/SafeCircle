@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../trip/trip_actions.dart';
 import '../../core/navigation/go_home.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +15,8 @@ import '../../services/sos/sms_fallback.dart';
 import '../../services/sos/sos_sender.dart';
 
 class SosCountdownScreen extends ConsumerStatefulWidget {
-  const SosCountdownScreen({super.key});
+  final String? helpId;
+  const SosCountdownScreen({super.key, this.helpId});
 
   @override
   ConsumerState<SosCountdownScreen> createState() => _SosCountdownScreenState();
@@ -37,7 +39,12 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   @override
   void initState() {
     super.initState();
-    _startCountdown();
+    if (widget.helpId == null) {
+      _startCountdown();
+    } else {
+      _sending = true;
+      unawaited(_dispatchSos());
+    }
   }
 
   void _startCountdown({bool resume = false}) {
@@ -60,11 +67,19 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   bool _cancelAttempted = false;
 
   Future<void> _dispatchSos() async {
-    if (mounted) setState(() => _sending = true);
-    final result = await sendSos(ref, triggeredBy: 'button');
+    if (_sent || (_sending && widget.helpId == null)) return;
+    if (!_sending) setState(() => _sending = true);
+    final api = ref.read(apiClientProvider);
+    final session = api.session;
+    final helpId = widget.helpId;
+    final result = helpId == null
+        ? await sendSos(ref, triggeredBy: 'button')
+        : await checkinHelpResult(ref, helpId);
+    if (!mounted || session != api.session) return;
     switch (result.outcome) {
       case SosOutcome.delivered:
         Haptics.pattern(Haptics.sosConfirmed);
+      case SosOutcome.failed:
       case SosOutcome.queued:
         Haptics.pattern(Haptics.sosQueued);
         await _openSmsFallback(result.location);
@@ -126,13 +141,13 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     final result = await showPinGateDialog(
       context,
       title: 'Enter your PIN to cancel SOS',
-      message: 'Your SOS sends unless you enter your PIN.',
+      message: 'Enter your PIN to cancel. You can retry until the 30-second limit.',
       confirmLabel: 'Cancel SOS',
       backLabel: 'Keep SOS',
       submit: (pin) async {
         _cancelAttempted = true;
         final loc = await location;
-        await api.request('POST', '/me/sos/cancel', body: {
+        await api.request('POST', '/me/sos/cancel', timeout: const Duration(seconds: 8), body: {
           'sosId': _cancelId,
           'pin': pin,
           if (loc != null) 'location': loc,
@@ -372,6 +387,8 @@ class _SosResultView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
+    final active = ref.watch(activeTripProvider);
+    final emergency = active?['emergencySosId'] != null;
     final String headline;
     final Color bg;
     final Color fg;
@@ -384,13 +401,16 @@ class _SosResultView extends ConsumerWidget {
         headline = s.offlineSos;
         bg = AppTokens.accentSoft;
         fg = AppTokens.ink;
+      case SosOutcome.failed:
+        headline = 'SOS could not be sent or saved. Try again or call 112.';
+        bg = AppTokens.accentSoft;
+        fg = AppTokens.ink;
       case SosOutcome.noContacts:
         headline = 'Nobody is in your circle or family yet, so this SOS could not reach anyone. Call 112 now.';
         bg = AppTokens.accentSoft;
         fg = AppTokens.ink;
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
       children: [
         Semantics(
           liveRegion: true,
@@ -402,7 +422,7 @@ class _SosResultView extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
         if (result.outcome == SosOutcome.delivered && result.alerted.isNotEmpty) ...[
-          const SectionLabel('Alerted by email and SMS'),
+          const SectionLabel('SOS recipients'),
           const SizedBox(height: 8),
           for (final name in result.alerted)
             Padding(
@@ -410,7 +430,6 @@ class _SosResultView extends ConsumerWidget {
               child: ListRowCard(
                 leading: InitialsAvatar(name: name, size: 36),
                 title: name,
-                trailing: const Icon(LucideIcons.checkCircle, color: AppTokens.safeGreen),
               ),
             ),
         ],
@@ -419,7 +438,7 @@ class _SosResultView extends ConsumerWidget {
             padding: EdgeInsets.only(top: 8),
             child: Text('Your location could not be read yet. It will be shared as soon as GPS has a fix.'),
           ),
-        const Spacer(),
+        const SizedBox(height: 16),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(backgroundColor: AppTokens.sosRed),
           onPressed: () => launchUrl(Uri.parse('tel:112')),
@@ -427,7 +446,19 @@ class _SosResultView extends ConsumerWidget {
           label: const Text('Call 112'),
         ),
         const SizedBox(height: 12),
-        OutlinedButton(onPressed: onBack, child: const Text('Back')),
+        if (result.outcome == SosOutcome.delivered && active != null) ...[
+          ElevatedButton(
+            onPressed: () async {
+              if (await markTripArrived(context, ref) && context.mounted) onBack();
+            },
+            child: const Text("I'm safe"),
+          ),
+          const SizedBox(height: 8),
+        ],
+        OutlinedButton(
+          onPressed: onBack,
+          child: Text(emergency ? 'Home, keep SOS active' : 'Back'),
+        ),
       ],
     );
   }

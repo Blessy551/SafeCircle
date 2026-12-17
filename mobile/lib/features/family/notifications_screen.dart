@@ -71,6 +71,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   final n = items[index - 1];
                   final sos = n['kind'] == 'sos';
                   final icon = switch (n['kind']) {
+                    'connection_lost' => LucideIcons.wifiOff,
                     'sos' => LucideIcons.siren,
                     'missed_checkin' => LucideIcons.bellRing,
                     'arrived' => LucideIcons.badgeCheck,

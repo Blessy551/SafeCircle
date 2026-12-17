@@ -15,7 +15,7 @@ export const RISK_CONFIG = {
   cooldownMs: 5 * 60 * 1000,
 };
 
-const consecutiveDeviations = new Map<string, number>();
+const consecutiveDeviations = new Map<string, { count: number; time: number }>();
 const expectedCellsResolver: {
   fn: ((userId: string, origin: { lat: number; lng: number }, dest: { lat: number; lng: number }) => Promise<Set<string> | null>) | null;
 } = { fn: null };
@@ -92,6 +92,9 @@ export async function evaluateLocations(payload: {
   }
 
   for (const pt of validPoints) {
+    const prior = consecutiveDeviations.get(payload.tripId);
+    // Offline replay and duplicate timestamps cannot establish a second consecutive fix.
+    if (prior && pt.ts.getTime() <= prior.time) continue;
     let deviated = false;
     if (learnedCells) {
       const cell = encodeGeohash(pt.lat, pt.lng, 7);
@@ -103,23 +106,24 @@ export async function evaluateLocations(payload: {
     }
 
     if (deviated) {
-      const count = (consecutiveDeviations.get(payload.tripId) ?? 0) + 1;
-      consecutiveDeviations.set(payload.tripId, count);
+      const count = (prior?.count ?? 0) + 1;
+      consecutiveDeviations.set(payload.tripId, { count, time: pt.ts.getTime() });
       if (count >= RISK_CONFIG.consecutiveDeviationRequired) {
         await emitRisk(
           payload.tripId,
           'deviation',
-          { lat: pt.lat, lng: pt.lng, mode: learnedCells ? 'learned' : 'cold_start' },
+          { mode: learnedCells ? 'learned' : 'cold_start' },
           pt.ts,
         );
       }
     } else {
-      consecutiveDeviations.set(payload.tripId, 0);
+      consecutiveDeviations.set(payload.tripId, { count: 0, time: pt.ts.getTime() });
     }
   }
 
   // Long stop check: look at recent valid points for this trip
   const latest = validPoints[validPoints.length - 1];
+  if (latest.ts.getTime() < (consecutiveDeviations.get(payload.tripId)?.time ?? 0)) return;
   const distToDest = haversineMeters(latest, dest);
   if (distToDest > RISK_CONFIG.longStopMinDestDistanceMeters) {
     const windowStart = new Date(latest.ts.getTime() - RISK_CONFIG.longStopDurationMs);
@@ -143,7 +147,7 @@ export async function evaluateLocations(payload: {
         await emitRisk(
           payload.tripId,
           'long_stop',
-          { lat: latest.lat, lng: latest.lng, radiusMeters: RISK_CONFIG.longStopRadiusMeters },
+          { radiusMeters: RISK_CONFIG.longStopRadiusMeters },
           latest.ts,
         );
       }
@@ -152,5 +156,6 @@ export async function evaluateLocations(payload: {
 }
 
 export function registerRiskAgent(): void {
+  eventBus.on('trip.ended', ({ tripId }) => { consecutiveDeviations.delete(tripId); });
   eventBus.on('location.received', (payload) => evaluateLocations(payload));
 }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/api/api_client.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
+import 'pin_field.dart';
 
 /// A PIN the server accepted. [duress] is true when it was the duress PIN: the caller must
 /// look like it did what was asked while quietly raising the alarm.
@@ -73,7 +74,9 @@ class _PinGateDialogState extends ConsumerState<PinGateDialog> {
   static final _pinFormat = RegExp(r'^\d{4,6}$');
 
   final _ctrl = TextEditingController();
+  final _focus = FocusNode();
   bool _checking = false;
+  bool _shown = false;
   String? _error;
   DateTime? _lockedUntil;
   Timer? _lockTimer;
@@ -83,6 +86,7 @@ class _PinGateDialogState extends ConsumerState<PinGateDialog> {
   @override
   void dispose() {
     _lockTimer?.cancel();
+    _focus.dispose();
     _ctrl.dispose();
     super.dispose();
   }
@@ -142,6 +146,12 @@ class _PinGateDialogState extends ConsumerState<PinGateDialog> {
     } on ApiException catch (e) {
       if (!mounted) return;
       if (e.code == 'INVALID_PIN' || e.code == 'PIN_LOCKED') _ctrl.clear();
+      if (e.code == 'INVALID_PIN') {
+        _shown = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_locked) _focus.requestFocus();
+        });
+      }
       setState(() {
         _error = switch (e.code) {
           'INVALID_PIN' || 'PIN_LOCKED' => e.message,
@@ -179,12 +189,16 @@ class _PinGateDialogState extends ConsumerState<PinGateDialog> {
             const SizedBox(height: 14),
             TextField(
               controller: _ctrl,
+              focusNode: _focus,
               autofocus: true,
-              obscureText: true,
+              obscureText: !_shown,
               enabled: !locked && !_checking,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-              decoration: const InputDecoration(labelText: 'Your PIN'),
+              decoration: InputDecoration(
+                labelText: 'Your PIN',
+                suffixIcon: PinVisibilityButton(shown: _shown, onPressed: () => setState(() => _shown = !_shown)),
+              ),
               onSubmitted: (_) => _submit(),
             ),
             if (notice != null) ...[

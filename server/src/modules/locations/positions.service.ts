@@ -44,6 +44,7 @@ export async function recentRoute(trip: TripRef): Promise<ILocationPoint[]> {
 }
 
 export interface KnownLocation {
+  accuracy?: number;
   lat: number;
   lng: number;
   ts: Date;
@@ -59,7 +60,7 @@ export async function lastKnownLocation(trip: TripRef): Promise<KnownLocation | 
     newestPoint(trip),
     SosEventModel.findOne({ tripId: trip._id, location: { $ne: null } }).sort({ ts: -1 }),
   ]);
-  const fromPoint = point ? { lat: point.lat, lng: point.lng, ts: point.ts } : null;
+  const fromPoint = point ? { lat: point.lat, lng: point.lng, accuracy: point.accuracy, ts: point.ts } : null;
   const fromSos = sos?.location ? { lat: sos.location.lat, lng: sos.location.lng, ts: sos.ts } : null;
   if (fromPoint && fromSos) return fromSos.ts > fromPoint.ts ? fromSos : fromPoint;
   return fromPoint ?? fromSos;

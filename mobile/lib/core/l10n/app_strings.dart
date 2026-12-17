@@ -7,7 +7,7 @@ class AppStrings {
 
   String get appName => 'SafeCircle';
   String get homeSubtitle => 'Ready when you are. Choose who follows your trip.';
-  String get sosSent => 'Your circle has been told. Stay where you are if it is safe.';
+  String get sosSent => 'SOS sent to SafeCircle. Stay where you are if it is safe.';
   String get checkinPrompt => 'Did you reach safely?';
   String get offlineSos =>
       'No internet. Your alert will send as soon as you are back online. A message to your circle is ready to send.';
