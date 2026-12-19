@@ -239,7 +239,7 @@ class _TourLayer extends StatelessWidget {
                   duration: duration,
                   curve: Curves.easeOutCubic,
                   builder: (context, rect, _) => CustomPaint(
-                    painter: _ScrimPainter(hole: rect ?? spot, passThrough: sos?.inflate(6)),
+                    painter: _ScrimPainter(hole: rect ?? spot, sos: sos, round: stop == TourStop.sos),
                   ),
                 ),
               ),
@@ -394,31 +394,42 @@ class _Progress extends StatelessWidget {
 /// do nothing, except over SOS, which is left clear: there they fall through to the real button.
 class _ScrimPainter extends CustomPainter {
   final Rect hole;
+
+  /// The SOS button exactly. The veil is cut to its edge, so no undimmed ring shows around it.
+  final Rect? sos;
+
+  /// A little wider than SOS, so a tap at its edge still reaches the button.
   final Rect? passThrough;
 
-  _ScrimPainter({required this.hole, required this.passThrough});
+  /// For the SOS stop: a round opening cut to the button, with the ring just outside it, so
+  /// none of the page above the bar shows through.
+  final bool round;
+
+  _ScrimPainter({required this.hole, required this.sos, required this.round}) : passThrough = sos?.inflate(6);
 
   @override
   void paint(Canvas canvas, Size size) {
     final opening = RRect.fromRectAndRadius(hole, const Radius.circular(18));
-    var clear = Path()..addRRect(opening);
+    var clear = round ? (Path()..addOval(hole.deflate(8))) : (Path()..addRRect(opening));
     // SOS is never dimmed, so it always looks as available as it is.
-    final sos = passThrough;
+    final sos = this.sos;
     if (sos != null) clear = Path.combine(PathOperation.union, clear, Path()..addOval(sos));
     final veil = Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), clear);
     canvas.drawPath(veil, Paint()..color = AppTokens.navy.withValues(alpha: 0.74));
-    canvas.drawRRect(
-      opening,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = AppTokens.accent,
-    );
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = AppTokens.accent;
+    if (round) {
+      canvas.drawOval(hole.deflate(4), ring);
+    } else {
+      canvas.drawRRect(opening, ring);
+    }
   }
 
   @override
   bool hitTest(Offset position) => !(passThrough?.contains(position) ?? false);
 
   @override
-  bool shouldRepaint(_ScrimPainter old) => old.hole != hole || old.passThrough != passThrough;
+  bool shouldRepaint(_ScrimPainter old) => old.hole != hole || old.sos != sos || old.round != round;
 }
