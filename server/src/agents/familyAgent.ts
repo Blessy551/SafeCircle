@@ -24,6 +24,7 @@ export function registerFamilyAgent(): void {
   eventBus.on('sos.triggered', (p) => sendNewestPosition(p.tripId));
   eventBus.on('checkin.missed', (p) => notifyFollowers(p.tripId, 'missed_checkin'));
   eventBus.on('trip.arrived', (p) => notifyFollowers(p.tripId, 'arrived'));
+  eventBus.on('sos.stopped', (p) => notifyFollowers(p.tripId, 'sos_stopped'));
   eventBus.on('share.acknowledged', (p) => notifyContactResponse(p.tripId, p.contactId, p.contactName, p.kind));
   // A follower in the app says they are helping: the traveller and the rest of the family hear it.
   eventBus.on('follower.responded', async (p) => {

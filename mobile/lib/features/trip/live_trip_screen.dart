@@ -106,7 +106,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
   }
 
   Future<void> _markArrivedSafe() async {
-    final ended = await markTripArrived(context, ref);
+    final ended = await confirmSafeOnTrip(context, ref);
     if (ended && mounted) context.go('/home');
   }
 

@@ -43,10 +43,15 @@ export interface EventMap {
   };
   'alert.requested': {
     tripId: string;
-    reason: 'sos' | 'missed_checkin' | 'buddy_nudge' | 'all_clear' | 'trip_started' | 'still_unconfirmed' | 'sos_reminder';
+    reason: 'sos' | 'missed_checkin' | 'buddy_nudge' | 'all_clear' | 'trip_started' | 'still_unconfirmed' | 'sos_reminder' | 'sos_stopped';
     contactId?: string;
     summary?: string;
     windowKey?: string;
+  };
+  /** The traveller stopped an SOS with the safe PIN and the trip goes on. */
+  'sos.stopped': {
+    tripId: string;
+    stopId: string;
   };
   'trip.started': {
     tripId: string;

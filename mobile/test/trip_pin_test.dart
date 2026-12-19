@@ -33,6 +33,15 @@ class _FakeApi extends ApiClient {
       }
       return {'trip': {..._trip, 'status': 'arrived'}};
     }
+    if (path == '/trips/t1/sos') {
+      return {'trip': {..._trip, 'status': 'sos'}};
+    }
+    if (path == '/trips/t1/sos/stop') {
+      if (body?['pin'] != '1357' && body?['pin'] != '2468') {
+        throw ApiException(403, 'INVALID_PIN', 'Incorrect PIN. 4 tries left.');
+      }
+      return {'trip': {..._trip, 'status': 'active'}};
+    }
     if (path == '/me/sos') {
       return {'trip': {..._trip, 'status': 'sos', 'emergencySosId': 'e1'}};
     }
@@ -198,6 +207,52 @@ void main() {
     expect(container.read(activeTripProvider), isNull);
     expect(api.sent('POST /trips/t1/arrive').map((body) => body?['pin']), ['0000', '1357']);
     expect(api.sent('POST /trips'), isEmpty);
+    await _close(tester);
+  });
+
+  testWidgets('an SOS sent during a trip is stopped with the PIN, and the trip goes on', (tester) async {
+    final api = _FakeApi();
+    final container = await _open(tester, api, withTrip: true);
+    await _visit(tester, '/sos-countdown');
+    await _settle(tester);
+    await _settle(tester);
+    expect(api.sent('POST /trips/t1/sos'), hasLength(1));
+    await _tap(tester, "I'm safe");
+    expect(find.text('Enter your PIN to stop SOS'), findsOneWidget);
+    expect(find.text('Enter your PIN to end the trip'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '0000');
+    await _tap(tester, 'Stop SOS');
+    expect(find.textContaining('Incorrect PIN'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '1357');
+    await _tap(tester, 'Stop SOS');
+
+    final stops = api.sent('POST /trips/t1/sos/stop');
+    expect(stops.map((body) => body?['pin']), ['0000', '1357']);
+    expect(stops.map((body) => body?['stopId']).toSet(), hasLength(1));
+    expect(api.sent('POST /trips/t1/arrive'), isEmpty);
+    expect(container.read(activeTripProvider)?['_id'], 't1');
+    expect(container.read(activeTripProvider)?['status'], 'active');
+    await _close(tester);
+  });
+
+  testWidgets('the live trip asks to stop the SOS while one is active, and keeps the trip', (tester) async {
+    final api = _FakeApi();
+    final container = await _open(tester, api);
+    container.read(activeTripProvider.notifier).state = {..._trip, 'status': 'sos'};
+    await _visit(tester, '/live-trip');
+    await _tap(tester, "I'm safe, stop SOS");
+    expect(find.text('Enter your PIN to stop SOS'), findsOneWidget);
+    await _tap(tester, 'Keep SOS active');
+    expect(container.read(activeTripProvider)?['status'], 'sos');
+
+    await _tap(tester, "I'm safe, stop SOS");
+    await tester.enterText(find.byType(TextField), '2468');
+    await _tap(tester, 'Stop SOS');
+    expect(api.sent('POST /trips/t1/sos/stop').single?['pin'], '2468');
+    expect(api.sent('POST /trips/t1/arrive'), isEmpty);
+    expect(container.read(activeTripProvider)?['status'], 'active');
+    expect(find.text("I've arrived"), findsOneWidget);
     await _close(tester);
   });
 

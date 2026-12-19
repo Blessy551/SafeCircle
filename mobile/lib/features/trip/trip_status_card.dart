@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_providers.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_theme.dart';
+import 'trip_actions.dart';
 
 const tripSteps = ['Started', 'En route', 'Check-in', 'Arrived'];
 
@@ -87,17 +88,24 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
     try {
       await widget.onArrived();
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not end the trip. Check your connection and try again.');
+      if (mounted) {
+        setState(() => _error = _sosOnTrip
+            ? 'Could not stop the SOS. Check your connection and try again.'
+            : 'Could not end the trip. Check your connection and try again.');
+      }
     } finally {
       if (mounted) setState(() => _arriving = false);
     }
   }
 
+  String? get _status => widget.status ?? widget.trip['status'] as String?;
+  bool get _sosOnTrip => isSosOnTrip(widget.trip, _status);
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final emergency = widget.trip['emergencySosId'] != null;
-    final status = widget.status ?? widget.trip['status'] as String?;
+    final status = _status;
     final dest = (widget.trip['destination'] as Map?)?['label'] as String? ?? 'Destination';
     final note = (widget.trip['note'] as String?)?.trim();
     final eta = emergency ? null : DateTime.tryParse((widget.trip['expectedArrival'] as String?) ?? '')?.toLocal();
@@ -197,7 +205,9 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
                 : const Icon(LucideIcons.circleCheck),
             label: Text(emergency
                 ? (_arriving ? 'Ending SOS...' : "I'm safe")
-                : (_arriving ? 'Ending trip...' : widget.arrivedLabel)),
+                : _sosOnTrip
+                    ? (_arriving ? 'Stopping SOS...' : "I'm safe, stop SOS")
+                    : (_arriving ? 'Ending trip...' : widget.arrivedLabel)),
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
