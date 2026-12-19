@@ -1,6 +1,6 @@
 # SafeCircle privacy policy
 
-Last updated: TODO (date of publishing). Contact: slipstream.dev.40839@gmail.com.
+Last updated: 19 December 2026. Contact: slipstream.dev.40839@gmail.com.
 
 SafeCircle lets you share a trip with the people in your circles and send an SOS to them. This policy says what the app collects, why, where it goes and how long it is kept. It describes the website (traveller app and live trip page) and the Android app.
 
@@ -67,7 +67,7 @@ All traffic uses HTTPS. Passwords and PINs are hashed. Live trip links are long 
 
 ## Children
 
-SafeCircle is for people 18 or older. Sign-up asks you to confirm your age, and the app is not directed at children.
+SafeCircle can be used by people aged 13 and over, including people under 18. We collect the same information from every user, as described above. We do not sell personal information or show ads. If you are under 18, we encourage you to use SafeCircle with a parent or guardian's knowledge.
 
 ## Changes
 

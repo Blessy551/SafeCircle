@@ -31,20 +31,18 @@ describe('Auth, Profile, Circles, and Contacts', () => {
       ageConfirmed: true,
     });
 
-    // Without confirming 18 or older there is no account
-    for (const ageConfirmed of [undefined, false]) {
-      const young = await request(app).post('/auth/register').send({
-        name: 'Kid',
-        email: 'kid@example.com',
+    // No age confirmation is needed. Old apps still send ageConfirmed, even false; it is ignored.
+    for (const [i, ageConfirmed] of [undefined, false, true].entries()) {
+      const res = await request(app).post('/auth/register').send({
+        name: 'Teen',
+        email: `teen${i}@example.com`,
         phone: '+919876543210',
         password: 'password123',
         ageConfirmed,
       });
-      expect(young.status).toBe(400);
-      expect(young.body.error.code).toBe('AGE_NOT_CONFIRMED');
-      expect(young.body.error.message).toBe('You must be 18 or older to use SafeCircle.');
+      expect(res.status).toBe(201);
+      expect(await UserModel.countDocuments({ email: `teen${i}@example.com` })).toBe(1);
     }
-    expect(await UserModel.countDocuments({ email: 'kid@example.com' })).toBe(0);
     expect(dup.status).toBe(409);
     expect(dup.body.error.code).toBe('EMAIL_IN_USE');
 
