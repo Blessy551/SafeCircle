@@ -115,6 +115,11 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     }
   }
 
+  /// A status the app already has from the server's answer, shown before the socket repeats it.
+  void showStatus(String tripId, String next) {
+    if (state.tripId == tripId) _applyStatus(next);
+  }
+
   void _applyStatus(String next) {
     _statusRevision++;
     _ref.read(checkinDueProvider.notifier).state = next == 'checkin_due';

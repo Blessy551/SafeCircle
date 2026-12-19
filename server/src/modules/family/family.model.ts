@@ -1,7 +1,7 @@
 import { privateField } from '../../lib/locationCrypto.js';
 import mongoose, { type Document, Schema, type Types } from 'mongoose';
 
-export type TripNotificationKind = 'trip_started' | 'sos' | 'missed_checkin' | 'arrived';
+export type TripNotificationKind = 'trip_started' | 'sos' | 'missed_checkin' | 'arrived' | 'sos_stopped';
 export type NotificationKind =
   | TripNotificationKind
   | 'contact_removed'
@@ -37,6 +37,7 @@ const notificationSchema = new Schema<INotification>(
         'sos',
         'missed_checkin',
         'arrived',
+        'sos_stopped',
         'contact_removed',
         'circle_member_removed',
         'circle_invite',

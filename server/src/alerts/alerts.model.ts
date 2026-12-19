@@ -8,7 +8,8 @@ export type AlertReason =
   | 'all_clear'
   | 'trip_started'
   | 'still_unconfirmed'
-  | 'sos_reminder';
+  | 'sos_reminder'
+  | 'sos_stopped';
 export type AlertChannel = 'email' | 'sms';
 export type AlertStatus = 'pending' | 'retry' | 'sent' | 'failed' | 'skipped';
 
@@ -40,7 +41,7 @@ const alertSchema = new Schema<IAlert>(
     tripId: { type: Schema.Types.ObjectId, ref: 'Trip', required: true, index: true },
     reason: {
       type: String,
-      enum: ['sos', 'missed_checkin', 'buddy_nudge', 'all_clear', 'trip_started', 'still_unconfirmed', 'sos_reminder'],
+      enum: ['sos', 'missed_checkin', 'buddy_nudge', 'all_clear', 'trip_started', 'still_unconfirmed', 'sos_reminder', 'sos_stopped'],
       required: true,
     },
     contactId: { type: Schema.Types.ObjectId, ref: 'Contact', default: null },

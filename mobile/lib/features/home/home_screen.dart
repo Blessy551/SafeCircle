@@ -22,6 +22,7 @@ import '../trip/trip_actions.dart';
 import '../trip/trip_permission_flow.dart';
 import '../trip/trip_status_card.dart';
 import '../../core/widgets/nav_pill_room.dart';
+import '../../services/trip_socket/trip_socket.dart';
 
 /// A scrolling page: greeting, your trip or a start card, quick tiles, destination search,
 /// circle status, a live map of you and anyone on a trip, and the people in your circles.
@@ -152,8 +153,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             )
           : TripStatusCard(
               trip: activeTrip,
+              status: shownTripStatus(ref.watch(tripSocketProvider), activeTrip),
               arrivedLabel: "I'm safe",
-              onArrived: () => markTripArrived(context, ref),
+              onArrived: () => confirmSafeOnTrip(context, ref),
               onOpen: () => context.go('/live-trip'),
             ),
       const SizedBox(height: 20),

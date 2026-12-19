@@ -2,11 +2,11 @@ import mongoose from 'mongoose';
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
-import { cancelTimersForTrip } from '../../timers/timerService.js';
+import { cancelTimersForTrip, scheduleTimer } from '../../timers/timerService.js';
 import { requirePin } from '../auth/auth.service.js';
 import { circleIdsOf, widenToAllCircles } from '../trips/followers.service.js';
 import { OPEN_STATUSES, isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
-import { emitStatus, isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
+import { emitStatus, getTrip, isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
 import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
 
 /** The position sent with an SOS is as old as the press, so it must not look newer than that. */
@@ -233,4 +233,64 @@ export async function cancelSos(
     }
   }
   return { cancelled: true };
+}
+
+/**
+ * Stops an SOS that went out during a normal trip, and keeps the trip going. Pressed by mistake
+ * is the usual case, so the traveller should not have to end the trip and start it again.
+ *
+ * - Safe PIN: the trip goes back to active, the circle hears that the SOS was stopped, and the
+ *   ETA check-in is armed again (at once if the ETA has passed).
+ * - Duress PIN: same answer, but the trip stays in SOS for the circle, who are alerted silently.
+ * - Wrong PIN: throws, and counts toward the lockout.
+ *
+ * An SOS-only emergency trip has nothing to go back to, so it is ended with the PIN instead
+ * (POST /trips/:id/arrive). Idempotent on stopId: a retry gets the same answer.
+ */
+export async function stopTripSos(
+  userId: string,
+  tripId: string,
+  input: { stopId: string; pin?: string; location?: { lat: number; lng: number } },
+): Promise<{ trip: ITrip }> {
+  const trip = await getTrip(userId, tripId);
+  const pin = await requirePin(userId, input.pin);
+
+  // A fixed id per stop: a retry after a lost answer alerts the circle once, and still looks
+  // like a stop that worked.
+  const duressSosId = `duress-stop-${input.stopId}`;
+  const duressBefore = await SosEventModel.exists({ sosId: duressSosId, tripId: trip._id });
+  if (!duressBefore) {
+    if (trip.sosStopId === input.stopId) return { trip };
+    if (trip.emergencySosId || shownStatus(trip) !== 'sos') {
+      throw new AppError(409, 'SOS_NOT_ACTIVE', 'There is no SOS to stop on this trip.');
+    }
+  }
+
+  if (pin === 'duress' || duressBefore) {
+    const sos = await triggerSos(
+      userId,
+      tripId,
+      { sosId: duressSosId, triggeredBy: 'quiet', location: input.location },
+      { showAs: 'active' },
+    );
+    return { trip: sos.trip };
+  }
+
+  const { trip: resumed } = await transitionTripStatus({
+    tripId,
+    userId,
+    from: ['sos'],
+    to: 'active',
+    extraFilter: { emergencySosId: null },
+    set: { duress: null, sosReminderAt: null, sosStopId: input.stopId, activeCheckinId: null },
+  });
+
+  // The SOS cancelled the ETA timer. Without it a late traveller would never be checked on.
+  const eta = resumed.expectedArrival;
+  const dueAt = new Date(Math.max(eta.getTime(), Date.now()));
+  await cancelTimersForTrip(tripId, ['eta_due']);
+  await scheduleTimer('eta_due', tripId, dueAt, { eta: eta.getTime() });
+
+  eventBus.emit('sos.stopped', { tripId: String(resumed._id), stopId: input.stopId });
+  return { trip: resumed };
 }

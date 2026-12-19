@@ -22,6 +22,7 @@ const SMS_REASONS = new Set<AlertReason>([
   'trip_started',
   'still_unconfirmed',
   'sos_reminder',
+  'sos_stopped',
 ]);
 
 /** Where an account opens the app, used only if their personal link is missing. */
@@ -154,6 +155,11 @@ export function registerDispatcherAgent(): void {
   // Everyone in the trip's circles hears that it started, with their own live link.
   eventBus.on('trip.started', (payload) =>
     handleAlertRequested({ tripId: payload.tripId, reason: 'trip_started', windowKey: 'start' }),
+  );
+
+  // Everyone who got the SOS hears it was stopped, once per stop.
+  eventBus.on('sos.stopped', (payload) =>
+    handleAlertRequested({ tripId: payload.tripId, reason: 'sos_stopped', windowKey: `sos-stopped-${payload.stopId}` }),
   );
 
   eventBus.on('trip.arrived', async (payload) => {

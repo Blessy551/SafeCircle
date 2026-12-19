@@ -18,3 +18,8 @@ export const triggerSosSchema = z.object({
 export const cancelSosSchema = triggerSosSchema
   .pick({ sosId: true, location: true })
   .extend({ pin: verifyPinSchema.shape.pin.optional() });
+
+/** Stops an SOS on a normal trip and keeps the trip going. stopId is made by the app, for retries. */
+export const stopSosSchema = triggerSosSchema
+  .pick({ location: true })
+  .extend({ stopId: z.string().min(1, 'stopId is required').max(100), pin: verifyPinSchema.shape.pin.optional() });

@@ -449,7 +449,9 @@ class _SosResultView extends ConsumerWidget {
         if (result.outcome == SosOutcome.delivered && active != null) ...[
           ElevatedButton(
             onPressed: () async {
-              if (await markTripArrived(context, ref) && context.mounted) onBack();
+              // On a normal trip the SOS stops and the trip goes on; an SOS-only trip ends.
+              final done = emergency ? await markTripArrived(context, ref) : await stopSos(context, ref);
+              if (done && context.mounted) onBack();
             },
             child: const Text("I'm safe"),
           ),

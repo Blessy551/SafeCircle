@@ -132,6 +132,7 @@ const NOTICE_TEXT: Record<TripNotificationKind, (name: string, dest: string) => 
   sos: (n) => `${n} pressed SOS. Call them now.`,
   missed_checkin: (n, d) => `${n} has not confirmed arrival at ${d}.`,
   arrived: (n, d) => `${n} arrived safely at ${d}.`,
+  sos_stopped: (n, d) => `${n} stopped the SOS and is safe. The trip to ${d} goes on.`,
 };
 
 /** Creates one in-app notice per follower. Safe to call twice for the same event. */

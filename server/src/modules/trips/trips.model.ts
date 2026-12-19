@@ -64,6 +64,8 @@ export interface ITrip extends Document {
   lastActivityAt: Date;
   /** When the one "SOS still open" reminder went out. */
   sosReminderAt?: Date | null;
+  /** The client id of the last stop of an SOS that kept the trip going, so a retry is answered alike. */
+  sosStopId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -116,6 +118,7 @@ const tripSchema = new Schema<ITrip>(
     lastContactAt: Date,
     lastActivityAt: { type: Date, default: () => new Date() },
     sosReminderAt: { type: Date, default: null },
+    sosStopId: { type: String, default: null },
     duress: {
       type: {
         at: { type: Date, required: true },
@@ -141,6 +144,7 @@ const tripSchema = new Schema<ITrip>(
         delete ret.duress;
         // Server bookkeeping; under duress even its name would hint at an SOS.
         delete ret.sosReminderAt;
+        delete ret.sosStopId;
         if (duress) {
           ret.status = duress.shownStatus;
           if (duress.shownCircleIds) ret.circleIds = duress.shownCircleIds;
