@@ -40,6 +40,7 @@ void main() {
       routes: [
         GoRoute(path: '/home', builder: (_, __) => const Scaffold(body: Text('Home page'))),
         GoRoute(path: '/places', builder: (_, __) => const Scaffold(body: Text('Places page'))),
+        GoRoute(path: '/welcome', builder: (_, __) => const Scaffold(body: Text('Welcome page'))),
         GoRoute(path: '/sos-countdown', builder: (_, __) => _Countdown(onBlocked: onBlocked)),
       ],
     );
@@ -84,5 +85,20 @@ void main() {
     await pump(tester, signedIn: false, onBlocked: () {});
     expect(find.bySemanticsLabel('Call 112, the emergency number'), findsOneWidget);
     expect(find.bySemanticsLabel('Send SOS alert to your circle'), findsNothing);
+  });
+
+  testWidgets('welcome pages show only the emergency circle, no tabs', (tester) async {
+    for (final signedIn in [false, true]) {
+      final router = await pump(tester, signedIn: signedIn, onBlocked: () {});
+      router.go('/welcome');
+      await tester.pumpAndSettle();
+      for (final tab in ['Home', 'Trip', 'Circles', 'Places']) {
+        expect(find.bySemanticsLabel(tab), findsNothing, reason: tab);
+      }
+      expect(
+        find.bySemanticsLabel(signedIn ? 'Send SOS alert to your circle' : 'Call 112, the emergency number'),
+        findsOneWidget,
+      );
+    }
   });
 }

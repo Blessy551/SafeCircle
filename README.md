@@ -71,7 +71,7 @@ How the server stays reliable:
 - If the page goes quiet, the server still escalates on its own and your circle sees your last known location.
 - Shake-to-SOS needs motion sensors. On iPhone, Safari asks for motion permission once, after a tap in Settings.
 - Vibration is not available on iOS Safari. An alert tone is played instead.
-- The fake call's voice uses the browser's built-in speech. It needs the sound on, and on iOS the phone must not be on silent.
+- The fake call plays a recording of a real person (`mobile/assets/sounds/caller_voice.mp3`). It needs the sound on, and on iOS the phone must not be on silent.
 
 ## Deployment
 
