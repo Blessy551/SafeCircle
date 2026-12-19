@@ -12,6 +12,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/page_header.dart';
 import 'circle_dialogs.dart';
 import 'circle_parts.dart';
+import '../../core/widgets/nav_pill_room.dart';
 
 /// Circles | Contacts. Everyone in a circle sees the trips shared with it.
 class CircleScreen extends StatelessWidget {
@@ -59,7 +60,7 @@ Widget _page(BuildContext context, List<Widget> children) {
     children: [
       PageWidth(
         maxWidth: 1100,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: roomForPill(children)),
       ),
     ],
   );

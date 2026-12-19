@@ -19,6 +19,7 @@ import '../providers/family_providers.dart';
 import '../theme/app_theme.dart';
 import '../layout/breakpoints.dart';
 import 'app_bottom_bar.dart';
+import 'nav_pill_room.dart';
 import 'sos_button.dart';
 
 /// App-wide trip helpers: screen wake lock during a trip, web shake detection,
@@ -417,14 +418,64 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       ],
     );
     if (!phone) return stack;
-    // The bar sits under the page and any check-in, so SOS stays one tap away.
-    return Column(
-      children: [
-        Expanded(child: MediaQuery.removePadding(context: context, removeBottom: true, child: stack)),
-        AppBottomBar(path: path, signedIn: signedIn, tripActive: tripActive, router: widget.router),
-      ],
+    // The floating pill sits beside the page and any check-in, so SOS stays one tap away. Across
+    // the bottom the page ends above it; upright, the page keeps its layout and only the list
+    // items level with the pill step aside.
+    final side = ref.watch(navSideProvider);
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final insets = NavPill.pageInsets(side, safeBottom);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return ColoredBox(
+      color: AppTokens.background,
+      child: Stack(
+        children: [
+          // The page keeps its place in the tree when the side changes, so nothing open is lost.
+          AnimatedPositioned(
+            duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+            left: insets.left,
+            right: insets.right,
+            top: 0,
+            bottom: insets.bottom,
+            child: _withPillZone(
+              side,
+              _dockFor(path),
+              MediaQuery.removePadding(context: context, removeBottom: side == NavSide.bottom, child: stack),
+            ),
+          ),
+          Positioned.fill(
+            child: AppBottomBar(
+              path: path,
+              signedIn: signedIn,
+              tripActive: tripActive,
+              router: widget.router,
+              side: side,
+              dock: _dockFor(path),
+            ),
+          ),
+        ],
+      ),
     );
   }
+
+  /// Tells the page's list items where the upright pill is, so they can step aside for it.
+  /// The zone widget is always there, so changing sides never rebuilds the page from scratch.
+  Widget _withPillZone(NavSide side, ValueListenable<double?> dock, Widget page) {
+    final screen = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    return NavPillZone(
+      zoneAt: (dockTop) => NavPill.sideZone(side, screen, padding, dockTop: dockTop),
+      dock: dock,
+      onLeft: side == NavSide.left,
+      child: page,
+    );
+  }
+
+  /// Used off Home, where the upright pill always rests in its usual place.
+  static final _undocked = ValueNotifier<double?>(null);
+
+  /// The live map on Home docks the upright pill beside it; nowhere else does.
+  ValueListenable<double?> _dockFor(String path) => path == '/home' ? ref.read(navPillDockProvider) : _undocked;
 
   /// The page always sits at the same place in the tree, banner or not. Wrapping it only
   /// when a banner arrives would rebuild every open screen from scratch, an SOS countdown included.

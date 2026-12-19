@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
+import '../../core/widgets/nav_pill_room.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
@@ -60,7 +61,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 itemCount: items.length + 1,
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
+                itemBuilder: (context, index) => MakeRoomForPill(child: Builder(builder: (context) {
                   if (index == 0) {
                     return const HeroCard(
                       eyebrow: 'Alerts',
@@ -119,7 +120,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       ),
                     ),
                   );
-                },
+                })),
               ),
       ),
     );

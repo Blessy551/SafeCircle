@@ -21,6 +21,7 @@ import '../onboarding/onboarding_state.dart';
 import '../trip/trip_actions.dart';
 import '../trip/trip_permission_flow.dart';
 import '../trip/trip_status_card.dart';
+import '../../core/widgets/nav_pill_room.dart';
 
 /// A scrolling page: greeting, your trip or a start card, quick tiles, destination search,
 /// circle status, a live map of you and anyone on a trip, and the people in your circles.
@@ -158,10 +159,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       const SizedBox(height: 20),
       _CircleStatusCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
       const SizedBox(height: 12),
-      _LiveMapCard(
-        map: _buildMap(onTrip),
-        locating: _locating,
-        onCenter: () => _locate(ask: true),
+      PillDock(
+        builder: (context, height) => _LiveMapCard(
+          map: _buildMap(onTrip),
+          locating: _locating,
+          onCenter: () => _locate(ask: true),
+          height: height,
+        ),
       ),
       const SizedBox(height: 12),
       _QuickActions(fakeCallLabel: s.fakeCall),
@@ -173,7 +177,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: children),
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [for (final c in children) c is PillDock ? c : MakeRoomForPill(child: c)]),
       ),
     );
   }
@@ -457,11 +461,16 @@ class _LiveMapCard extends StatelessWidget {
   final bool locating;
   final VoidCallback onCenter;
 
-  const _LiveMapCard({required this.map, required this.locating, required this.onCenter});
+  /// Set in side mode, so the card matches the upright pill beside it; the map takes up the rest.
+  final double? height;
+
+  const _LiveMapCard({required this.map, required this.locating, required this.onCenter, this.height});
 
   @override
   Widget build(BuildContext context) {
+    final mapView = Semantics(label: 'Map of you and anyone on a trip in your circles', child: map);
     return Container(
+      height: height,
       clipBehavior: Clip.antiAlias,
       decoration: AppTheme.cardDecoration(),
       child: Column(
@@ -487,10 +496,7 @@ class _LiveMapCard extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(
-            height: 280,
-            child: Semantics(label: 'Map of you and anyone on a trip in your circles', child: map),
-          ),
+          if (height == null) SizedBox(height: 280, child: mapView) else Expanded(child: mapView),
         ],
       ),
     );

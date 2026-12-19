@@ -73,7 +73,7 @@ Future<void> main() async {
   );
 }
 
-/// High contrast and shake sensitivity are device settings: kept across launches, so someone
+/// High contrast, shake sensitivity and the navigation side are device settings: kept across launches, so someone
 /// who needs high contrast does not have to turn it on again every time.
 Future<void> _restoreDisplaySettings(ProviderContainer container) async {
   try {
@@ -82,6 +82,9 @@ Future<void> _restoreDisplaySettings(ProviderContainer container) async {
     if (contrast != null) container.read(highContrastProvider.notifier).state = contrast;
     final sensitivity = prefs.getDouble(_shakeSensitivityKey);
     if (sensitivity != null) container.read(shakeSensitivityProvider.notifier).state = sensitivity;
+    final side = NavSide.values.asNameMap()[prefs.getString(_navSideKey)];
+    if (side != null) container.read(navSideProvider.notifier).state = side;
+    container.listen<NavSide>(navSideProvider, (_, v) => unawaited(prefs.setString(_navSideKey, v.name)));
     container.listen<bool>(highContrastProvider, (_, v) => unawaited(prefs.setBool(_highContrastKey, v)));
     container.listen<double>(shakeSensitivityProvider, (_, v) => unawaited(prefs.setDouble(_shakeSensitivityKey, v)));
   } catch (e) {
@@ -91,6 +94,7 @@ Future<void> _restoreDisplaySettings(ProviderContainer container) async {
 
 const _highContrastKey = 'settings.highContrast';
 const _shakeSensitivityKey = 'settings.shakeSensitivity';
+const _navSideKey = 'settings.navSide';
 
 /// Loads every Inter weight the landing page uses before the first frame, so
 /// text paints once in the right font instead of reflowing when it arrives.

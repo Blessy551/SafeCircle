@@ -12,7 +12,9 @@ import '../trip/trip_actions.dart';
 import 'change_pin_screen.dart';
 import 'check_pins_screen.dart';
 import 'edit_profile_dialog.dart';
+import 'nav_side_picker.dart';
 import 'pin_setup_screen.dart';
+import '../../core/widgets/nav_pill_room.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -122,7 +124,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             MediaQuery.sizeOf(context).width > 752 ? (MediaQuery.sizeOf(context).width - 720) / 2 : 16,
             24,
           ),
-          children: [
+          children: roomForPill([
             const IntroCard(
               tone: HeroTone.amber,
               eyebrow: 'Your account',
@@ -247,6 +249,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             const SizedBox(height: 16),
             _Card(
+              accent: AppTokens.navy,
+              padding: const EdgeInsets.all(16),
+              decoration: AppTheme.cardDecoration(highContrast: highContrast),
+              child: const NavSidePicker(),
+            ),
+            const SizedBox(height: 16),
+            _Card(
               accent: AppTokens.sky,
               padding: const EdgeInsets.all(16),
               decoration: AppTheme.cardDecoration(highContrast: highContrast),
@@ -288,7 +297,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               icon: const Icon(LucideIcons.userX),
               label: const Text('Delete account'),
             ),
-          ],
+          ]),
         ),
       ),
     );
