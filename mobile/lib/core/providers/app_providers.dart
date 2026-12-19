@@ -33,6 +33,12 @@ final sosRecipientsCacheProvider = Provider<SosRecipientsCache>(
 );
 
 final highContrastProvider = StateProvider<bool>((ref) => false);
+
+/// Where the phone navigation pill floats: across the bottom, or upright on the left or right.
+enum NavSide { bottom, left, right }
+
+/// A device setting, kept across launches like high contrast.
+final navSideProvider = StateProvider<NavSide>((ref) => NavSide.bottom);
 final languageProvider = StateProvider<AppLanguage>((ref) => AppLanguage.en);
 
 final stringsProvider = Provider<AppStrings>((ref) {

@@ -15,6 +15,7 @@ import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/map_credit.dart';
+import '../../core/widgets/nav_pill_room.dart';
 
 /// Live view of a circle member's trip, refreshed every few seconds.
 class FamilyPersonScreen extends ConsumerStatefulWidget {
@@ -144,7 +145,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
               )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                children: [
+                children: roomForPill([
                   if (trip != null && (trip['status'] == 'sos' || trip['status'] == 'alert'))
                     Container(
                       margin: const EdgeInsets.only(bottom: 14),
@@ -231,7 +232,7 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                     const SizedBox(height: 10),
                     if (trip['emergency'] != true) Text('Destination: ${(trip['destination'] as Map)['label']}', style: t.bodyMedium),
                   ],
-                ],
+                ]),
               ),
       ),
     );

@@ -16,6 +16,7 @@ import '../../core/widgets/page_header.dart';
 import '../../core/widgets/map_credit.dart';
 import '../../services/location/position_within.dart';
 import 'nearby_places_cache.dart';
+import '../../core/widgets/nav_pill_room.dart';
 
 class PlacesScreen extends ConsumerStatefulWidget {
   const PlacesScreen({super.key});
@@ -355,7 +356,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(
+                      ? MakeRoomForPill(child: Center(
                           child: Padding(
                             padding: const EdgeInsets.all(24),
                             child: Column(
@@ -367,9 +368,9 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                               ],
                             ),
                           ),
-                        )
+                        ))
                       : _places.isEmpty
-                          ? Center(
+                          ? MakeRoomForPill(child: Center(
                               child: Padding(
                                 padding: const EdgeInsets.all(24),
                                 child: Column(
@@ -385,7 +386,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                                   ],
                                 ),
                               ),
-                            )
+                            ))
                       : _mapMode
                           ? FlutterMap(
                               options: MapOptions(initialCenter: _center, initialZoom: 14),
@@ -431,7 +432,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
                                       runSpacing: 12,
                                       children: [
                                         for (final p in _places)
-                                          SizedBox(width: cardWidth, child: _placeCard(p, s, highContrast)),
+                                          SizedBox(width: cardWidth, child: MakeRoomForPill(child: _placeCard(p, s, highContrast))),
                                       ],
                                     ),
                                   ],

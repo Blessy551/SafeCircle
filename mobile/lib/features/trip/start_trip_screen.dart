@@ -21,6 +21,7 @@ import '../../services/location/position_within.dart';
 import 'travel_mode.dart';
 import 'trip_circle_picker.dart';
 import 'trip_permission_flow.dart';
+import '../../core/widgets/nav_pill_room.dart';
 
 const _etaPresets = [15, 30, 45, 60];
 
@@ -485,7 +486,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+              children: roomForPill([
                 intro,
                 gap,
                 if (error != null) ...[error, gap],
@@ -503,7 +504,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                 _noteCard(),
                 const SizedBox(height: 20),
                 startButton,
-              ],
+              ]),
             ),
           ),
         ],

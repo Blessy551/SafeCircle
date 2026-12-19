@@ -13,6 +13,7 @@ import '../../core/widgets/circle_widgets.dart';
 import '../../core/widgets/pin_gate_dialog.dart';
 import 'circle_dialogs.dart';
 import 'circle_parts.dart';
+import '../../core/widgets/nav_pill_room.dart';
 
 /// One circle: who is in it, adding people, the code, and leaving or deleting it.
 class CircleDetailScreen extends ConsumerStatefulWidget {
@@ -200,7 +201,7 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
           maxWidth: 760,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+            children: roomForPill([
               HeroCard(
                 tone: HeroTone.green,
                 eyebrow: owner ? 'Circle · Owner' : 'Circle',
@@ -346,7 +347,7 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
                     ),
                 ],
               ),
-            ],
+            ]),
           ),
         ),
       ],

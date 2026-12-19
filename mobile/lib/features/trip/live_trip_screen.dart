@@ -19,6 +19,7 @@ import '../../services/trip_socket/trip_socket.dart';
 import '../../services/web/web_bridge.dart';
 import 'trip_actions.dart';
 import 'trip_status_card.dart';
+import '../../core/widgets/nav_pill_room.dart';
 
 
 /// "Shared with: Family, Flatmates". An SOS goes to every circle, so then it says so. Under duress
@@ -329,7 +330,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
         if (trip['emergencySosId'] != null) {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [SizedBox(height: viewHeight * 0.42, child: map), const SizedBox(height: 12), ...details],
+            children: roomForPill([SizedBox(height: viewHeight * 0.42, child: map), const SizedBox(height: 12), ...details]),
           );
         }
         // Map-first layout: live map at the top, then a clean summary card and actions below.
@@ -343,7 +344,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
         }
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
+          children: roomForPill([
             SizedBox(height: viewHeight * 0.42, child: map),
             const SizedBox(height: 12),
             Container(
@@ -432,7 +433,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
             ),
             const SizedBox(height: 12),
             ...details,
-          ],
+          ]),
         );
     }
   }

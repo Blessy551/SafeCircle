@@ -12,6 +12,7 @@ import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/map_credit.dart';
+import '../../core/widgets/nav_pill_room.dart';
 
 /// The "Following" tab: everyone who shares their trips with you. Who is out right now (on one
 /// map and as cards), and what happened on each trip (started, SOS, missed check-in, who
@@ -100,7 +101,7 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
             maxWidth: 720,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+              children: roomForPill([
                 HeroCard(
                   tone: HeroTone.green,
                   eyebrow: 'Following',
@@ -130,7 +131,7 @@ class _TripActivityScreenState extends ConsumerState<TripActivityScreen> {
                   const SectionLabel('Last 48 hours'),
                   for (final item in earlier) ...[const SizedBox(height: 12), _TripCard(item: item)],
                 ],
-              ],
+              ]),
             ),
           ),
         ],
