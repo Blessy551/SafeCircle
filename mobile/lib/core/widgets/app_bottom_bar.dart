@@ -43,6 +43,9 @@ class AppBottomBar extends StatelessWidget {
 
   bool get _showsSos => signedIn && path != '/sos-countdown' && path != '/update';
 
+  /// The welcome pages show only the emergency circle, with no tabs to wander off to.
+  bool get _emergencyOnly => path == '/welcome';
+
   void _go(BuildContext context, BarTab tab) {
     if (_locked) {
       // The SOS screen decides, as it does for Back: blocked while the countdown runs,
@@ -91,7 +94,7 @@ class AppBottomBar extends StatelessWidget {
     }
 
     return Material(
-      color: AppTokens.navy,
+      color: _emergencyOnly ? AppTokens.background : AppTokens.navy,
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -99,8 +102,10 @@ class AppBottomBar extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (final item in leftItems) navItem(item),
+                if (!_emergencyOnly)
+                  for (final item in leftItems) navItem(item),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: _showsSos
@@ -123,7 +128,8 @@ class AppBottomBar extends StatelessWidget {
                           onTap: () => launchUrl(Uri.parse('tel:112')),
                         ),
                 ),
-                for (final item in rightItems) navItem(item),
+                if (!_emergencyOnly)
+                  for (final item in rightItems) navItem(item),
               ],
             ),
           ),
