@@ -114,20 +114,14 @@ void main() {
     await _type(tester, 'Confirm password', 'password123');
     await tester.pump();
     expect(find.text('The passwords do not match.'), findsNothing);
-    // Not ticking "I am 18 or older" stops the form.
-    await _tap(tester, 'Create account');
-    expect(find.text('You must be 18 or older to use SafeCircle.'), findsOneWidget);
-    expect(api.sent('/auth/register'), isEmpty);
-
-    await _tap(tester, 'I am 18 or older');
-    expect(find.text('You must be 18 or older to use SafeCircle.'), findsNothing);
+    // No age question: matching passwords are enough to send the form.
+    expect(find.byType(CheckboxListTile), findsNothing);
     await _tap(tester, 'Create account');
     expect(api.sent('/auth/register').single, {
       'name': 'Riya',
       'email': 'riya@example.com',
       'phone': '+919876543210',
       'password': 'password123',
-      'ageConfirmed': true,
     });
     expect(find.text('Check your email.'), findsOneWidget);
     expect(find.textContaining('riya@example.com'), findsOneWidget);
@@ -148,7 +142,6 @@ void main() {
     await _open(tester, _FakeApi());
     await _fillRegister(tester);
     await _type(tester, 'Confirm password', 'password123');
-    await _tap(tester, 'I am 18 or older');
     await _tap(tester, 'Create account');
     // A code was just sent, so the button counts down.
     final button = find.widgetWithText(OutlinedButton, 'Send a new code');
@@ -184,7 +177,6 @@ void main() {
     await _open(tester, api);
     await _fillRegister(tester);
     await _type(tester, 'Confirm password', 'password123');
-    await _tap(tester, 'I am 18 or older');
     await _tap(tester, 'Create account');
     expect(find.textContaining('Your code is 123456'), findsOneWidget);
     await _tap(tester, 'Verify email');

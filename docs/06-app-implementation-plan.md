@@ -24,7 +24,7 @@
 2. **Push notifications through Firebase (FCM)?** I recommend yes (phase A3), but it needs a Firebase project and `google-services.json`. Without it the app polls like the website, which costs battery and arrives late.
 3. **Offline maps tile source.** The OpenStreetMap tile servers forbid bulk downloading. Offline areas need a provider that allows it (MapTiler, Stadia or similar, which usually needs an API key and has free-tier limits) or self-hosted tiles. Decide before phase A5.
 4. **Real fake call.** On Android 14+, Play revokes `USE_FULL_SCREEN_INTENT` for apps without calling or alarm features [Certain, checked]. A7 uses a heads-up notification instead. Is that good enough for you?
-5. **Can under-18 users sign up?** If yes, Play's Families rules may apply. A9 flags what that means.
+5. **Can under-18 users sign up?** Decided: Yes, 13 and over. No age gate in the app. Parental consent is a separate, open decision.
 
 ## Recommendations (decisions I'd make)
 - **Do not request `ACCESS_BACKGROUND_LOCATION`.** Track only through a foreground service (type `location`) started while the app is on screen, at trip start. That covers the whole trip and avoids Play's background-location declaration and review [Likely: Play's rules treat while-in-use plus foreground service differently; confirm in the Console's permissions declaration]. You still have to fill in the **foreground service type declaration** in the Play Console for `location` (Android 14+).

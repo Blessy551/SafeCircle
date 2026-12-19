@@ -85,7 +85,7 @@ Assets:
 
 Content rating: answer the IARC questionnaire honestly. The app shares the user's location with other users, and users can see each other's names (circle members). No violence, gambling or user chat. Expect a low rating, but "shares location" will be listed.
 
-Target audience: 18 and over only. In Play Console choose the 18+ age group, so the Families policy does not apply. Sign-up requires "I am 18 or older" (checked on the server, `server/src/modules/auth/auth.service.ts`), and the privacy policy states it.
+Target audience: 13 and over, including users under 18. In Play Console pick the 13–15, 16–17 and 18+ age groups. Do NOT pick any group under 13 (that brings in Google Play's Families policy). Under-18 users are covered by India's DPDP Act parental-consent rules; review those before a public release.
 
 ## 5. Closed testing
 
