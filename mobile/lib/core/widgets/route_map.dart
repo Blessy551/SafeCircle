@@ -7,34 +7,49 @@ import '../theme/app_theme.dart';
 
 typedef RouteFix = ({LatLng point, DateTime? time, double accuracy});
 
+/// A move shorter than this, or shorter than the fixes' own accuracy, is GPS noise, not travel.
+const double minRouteStepMeters = 10;
+
+bool _isJump(RouteFix prior, RouteFix fix) {
+  final elapsed = fix.time != null && prior.time != null
+      ? fix.time!.difference(prior.time!).inMilliseconds / 1000
+      : null;
+  final metres = const Distance().as(LengthUnit.Meter, prior.point, fix.point);
+  return metres > 500 || (prior.point.longitude - fix.point.longitude).abs() > 180 ||
+      (elapsed != null && (elapsed <= 0 || elapsed > 90 || metres > 80 + 65 * elapsed));
+}
+
 /// Split the drawing only. Never remove a fix from tracking, alerts or the last known position.
+/// A fix joins the line only once it is farther from the line's last point than either fix's
+/// accuracy, so a phone standing still does not scribble back and forth around itself.
 List<List<LatLng>> routeSegments(Iterable<RouteFix> fixes) {
   final lines = <List<LatLng>>[];
   RouteFix? previous;
+  RouteFix? anchor;
   List<LatLng>? line;
   for (final fix in fixes) {
     if (fix.accuracy > 100) {
       previous = null;
+      anchor = null;
       line = null;
       continue;
     }
     final prior = previous;
     previous = fix;
-    if (prior == null) continue;
-    final elapsed = fix.time != null && prior.time != null
-        ? fix.time!.difference(prior.time!).inMilliseconds / 1000
-        : null;
-    final metres = const Distance().as(LengthUnit.Meter, prior.point, fix.point);
-    if (metres > 500 || (prior.point.longitude - fix.point.longitude).abs() > 180 ||
-        (elapsed != null && (elapsed <= 0 || elapsed > 90 || metres > 80 + 65 * elapsed))) {
+    if (prior == null || anchor == null || _isJump(prior, fix)) {
+      anchor = fix;
       line = null;
       continue;
     }
+    final from = anchor;
+    final noise = [minRouteStepMeters, from.accuracy, fix.accuracy].reduce((a, b) => a > b ? a : b);
+    if (const Distance().as(LengthUnit.Meter, from.point, fix.point) < noise) continue;
     if (line == null) {
-      line = [prior.point];
+      line = [from.point];
       lines.add(line);
     }
     line.add(fix.point);
+    anchor = fix;
   }
   return lines;
 }

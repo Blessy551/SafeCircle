@@ -63,24 +63,39 @@ interface ShareViewData {
   lastOpenedAt: string;
 }
 
+/** A move shorter than this, or shorter than the fixes' own accuracy, is GPS noise, not travel. */
+const MIN_ROUTE_STEP_METRES = 10;
+
+/**
+ * A fix joins the line only once it is farther from the line's last point than either fix's
+ * accuracy, so a phone standing still does not scribble back and forth around itself.
+ */
 function routeSegments(route: ShareViewData['route']) {
   const lines: [number, number][][] = [];
   let line: [number, number][] | undefined;
-  for (let i = 1; i < route.length; i++) {
+  let anchor: ShareViewData['route'][number] | undefined;
+  for (let i = 0; i < route.length; i++) {
     const a = route[i - 1], b = route[i];
-    const seconds = (Date.parse(b.ts) - Date.parse(a.ts)) / 1000;
-    const metres = latLng(a.lat, a.lng).distanceTo(latLng(b.lat, b.lng));
-    if ((a.accuracy ?? 0) > 100 || (b.accuracy ?? 0) > 100 ||
-        Math.abs(a.lng - b.lng) > 180 || metres > 500 ||
+    if ((b.accuracy ?? 0) > 100) {
+      anchor = line = undefined;
+      continue;
+    }
+    const seconds = a ? (Date.parse(b.ts) - Date.parse(a.ts)) / 1000 : 0;
+    const metres = a ? latLng(a.lat, a.lng).distanceTo(latLng(b.lat, b.lng)) : 0;
+    if (!a || !anchor || Math.abs(a.lng - b.lng) > 180 || metres > 500 ||
         !(seconds > 0 && seconds <= 90) || metres > 80 + 65 * seconds) {
+      anchor = b;
       line = undefined;
       continue;
     }
+    const noise = Math.max(MIN_ROUTE_STEP_METRES, anchor.accuracy ?? 0, b.accuracy ?? 0);
+    if (latLng(anchor.lat, anchor.lng).distanceTo(latLng(b.lat, b.lng)) < noise) continue;
     if (!line) {
-      line = [[a.lat, a.lng]];
+      line = [[anchor.lat, anchor.lng]];
       lines.push(line);
     }
     line.push([b.lat, b.lng]);
+    anchor = b;
   }
   return lines;
 }
