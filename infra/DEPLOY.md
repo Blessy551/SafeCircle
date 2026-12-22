@@ -166,6 +166,42 @@ Until approved, verify each recipient's email in SES → Verified identities.
 
 ---
 
+## Database backups
+
+`backup.sh` saves the database to `backups/` on the server and keeps the newest 14 copies. Set it up once:
+
+```bash
+# From infra/ on your computer
+scp -i safecircle-deploy.pem backup.sh ubuntu@<elastic-ip>:safecircle/
+
+# On the server: run it once, then every night at 02:30 IST (21:00 UTC, the server's clock)
+cd ~/safecircle && bash backup.sh
+(crontab -l 2>/dev/null; echo '0 21 * * * cd /home/ubuntu/safecircle && bash backup.sh >> backups/backup.log 2>&1') | crontab -
+```
+
+Copies on the server are lost if its disk is. Download them regularly, or before any risky change:
+
+```bash
+scp -i safecircle-deploy.pem 'ubuntu@<elastic-ip>:safecircle/backups/*.gz' <a private folder>
+```
+
+The files hold names, emails and phone numbers: keep them private and never commit them. Store `.env` and
+`.mongo-admin` in a password manager, apart from the backups. Without `LOCATION_KEY` from `.env`, saved
+locations in a backup cannot be read.
+
+To restore (this replaces the current data):
+
+```bash
+cd ~/safecircle && docker compose stop api
+docker compose exec -T mongo sh -c 'mongorestore --drop --username maintenance --authenticationDatabase admin \
+  --password "$(cat /run/secrets/mongo-admin)" --archive --gzip' < backups/<file>.archive.gz
+docker compose start api
+```
+
+On a new server, put back the saved `.env` and `.mongo-admin`, run `bash secure-start.sh`, then restore.
+
+---
+
 ## Estimated Monthly Cost
 
 | Resource | Cost |
