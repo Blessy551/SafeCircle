@@ -599,7 +599,7 @@ export function CircleView() {
                       {polylinePositions.length > 0 && (
                         <Polyline
                           positions={polylinePositions}
-                          pathOptions={{ color: '#193540', weight: 4 }}
+                          pathOptions={{ color: '#25344F', weight: 4 }}
                         />
                       )}
                       {!screen.data.trip.emergency && <CircleMarker
@@ -609,8 +609,8 @@ export function CircleView() {
                         ]}
                         radius={10}
                         pathOptions={{
-                          color: '#193540',
-                          fillColor: '#B2D8D3',
+                          color: '#25344F',
+                          fillColor: '#25344F',
                           fillOpacity: 0.9,
                           weight: 3,
                         }}
@@ -629,8 +629,8 @@ export function CircleView() {
                             ]}
                             radius={screen.data.lastLocation.accuracy}
                             pathOptions={{
-                              color: '#193540',
-                              fillColor: '#F8CF5D',
+                              color: '#25344F',
+                              fillColor: '#D5B893',
                               fillOpacity: 0.25,
                               weight: 2,
                             }}
@@ -642,9 +642,9 @@ export function CircleView() {
                             ]}
                             radius={7}
                             pathOptions={{
-                              color: '#193540',
+                              color: '#25344F',
                               fillColor:
-                                screen.data.trip.status === 'sos' ? '#C8473A' : '#F8CF5D',
+                                screen.data.trip.status === 'sos' ? '#632024' : '#D5B893',
                               fillOpacity: 1,
                               weight: 2,
                             }}

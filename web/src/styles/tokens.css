@@ -1,19 +1,19 @@
 :root {
-  --background: #F3F4F8;
+  --background: #F6F1EA;
   --surface: #FFFFFF;
-  --navy: #193540;
-  --accent: #F8CF5D;
-  --accent-soft: #FDF1CC;
-  --mint: #DDF0FA;
-  --mint-deep: #B9E0F4;
-  --ink: #132A33;
-  --ink-muted: #4E6169;
-  --line: #D9DBE4;
-  --sos-red: #C8473A;
+  --navy: #25344F;
+  --accent: #D5B893;
+  --accent-soft: #F3E8D8;
+  --mint: #EBE4D8;
+  --mint-deep: #D5B893;
+  --ink: #1F2A3D;
+  --ink-muted: #5A6778;
+  --line: #E2DAD0;
+  --sos-red: #632024;
 
   --radius-card: 24px;
   --radius-pill: 9999px;
-  --shadow-soft: 0 8px 24px rgba(25, 53, 64, 0.1);
+  --shadow-soft: 0 8px 24px rgba(37, 52, 79, 0.1);
 }
 
 *,
@@ -153,7 +153,7 @@ a:focus-visible {
   cursor: pointer;
   color: var(--ink);
   background-color: var(--accent);
-  box-shadow: 0 6px 16px rgba(245, 163, 65, 0.35);
+  box-shadow: 0 6px 16px rgba(37, 52, 79, 0.15);
 }
 
 .sc-btn:disabled {
