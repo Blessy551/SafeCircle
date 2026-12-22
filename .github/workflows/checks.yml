@@ -41,6 +41,8 @@ jobs:
           channel: stable
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
         working-directory: mobile
+      - run: flutter test
+        working-directory: mobile
   secrets:
     runs-on: ubuntu-latest
     steps:
