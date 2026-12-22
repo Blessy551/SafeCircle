@@ -1,4 +1,4 @@
-name: Android APK
+name: Android APK and Play bundle
 on:
   push:
     branches: [main]
@@ -45,19 +45,32 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Build the signed APK
+      - name: Build the signed APK and Play bundle
         working-directory: mobile
         run: |
           flutter config --jdk-dir "$JAVA_HOME"
           flutter pub get --enforce-lockfile
-          # The version code must rise with every build, or phones refuse the update.
-          flutter build apk --release --no-pub \
-            --build-number="$((GITHUB_RUN_NUMBER + 1))" \
-            --dart-define=SAFECIRCLE_API_URL=https://safecircle-app.duckdns.org/api
+          # The version code must rise with every build, or phones and Play refuse the update.
+          # It is the number after "+" in pubspec.yaml plus this workflow's run number.
+          base=$(sed -nE 's/^version: .*\+([0-9]+)$/\1/p' pubspec.yaml)
+          : "${base:?No build number in pubspec.yaml}"
+          code=$((base + GITHUB_RUN_NUMBER))
+          for target in apk appbundle; do
+            flutter build "$target" --release --no-pub \
+              --build-number="$code" \
+              --dart-define=SAFECIRCLE_API_URL=https://safecircle-app.duckdns.org/api
+          done
+          echo "Version $(sed -nE 's/^version: (.*)\+.*$/\1/p' pubspec.yaml), version code $code" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
           name: safecircle-apk-${{ github.run_number }}
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: safecircle-aab-${{ github.run_number }}
+          path: mobile/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 30
       - name: Remove the signing key
