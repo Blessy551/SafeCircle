@@ -48,7 +48,12 @@ export async function answerCheckin(
   if (input.answer === 'not_yet') {
     if (trip.extensionIds?.includes(input.checkinId)) return { trip };
     const extensionIds = [...(trip.extensionIds ?? []), input.checkinId];
-    if (trip.extensions >= LADDER_CONFIG.maxExtensions) {
+    // Asked on the way, before the arrival time: the plan has not changed, so the arrival time
+    // stays and none of the extensions is used up.
+    const asked = await CheckinModel.findOne({ tripId: trip._id, checkinId: trip.activeCheckinId });
+    const onTheWay = Boolean(asked && asked.reason !== 'eta_passed' && trip.expectedArrival.getTime() > Date.now());
+    const inc = { extensions: onTheWay ? 0 : 1 };
+    if (!onTheWay && trip.extensions >= LADDER_CONFIG.maxExtensions) {
       throw new AppError(
         409,
         'MAX_EXTENSIONS_REACHED',
@@ -56,9 +61,9 @@ export async function answerCheckin(
       );
     }
 
-    const newExpectedArrival = new Date(
-      Math.max(Date.now(), trip.expectedArrival.getTime()) + LADDER_CONFIG.notYetExtensionMs,
-    );
+    const newExpectedArrival = onTheWay
+      ? trip.expectedArrival
+      : new Date(Math.max(Date.now(), trip.expectedArrival.getTime()) + LADDER_CONFIG.notYetExtensionMs);
 
     if (trip.duress?.shownStatus === 'checkin_due') {
       // The SOS stays on. Only what the traveller sees moves on, as it would normally.
@@ -66,7 +71,7 @@ export async function answerCheckin(
         { _id: trip._id, 'duress.shownStatus': 'checkin_due' },
         {
           $set: { 'duress.shownStatus': 'active', extensionIds, expectedArrival: newExpectedArrival, lastActivityAt: new Date() },
-          $inc: { extensions: 1 },
+          $inc: inc,
         },
         { new: true },
       );
@@ -78,9 +83,12 @@ export async function answerCheckin(
       userId,
       from: ['checkin_due'],
       to: 'active',
-      extraFilter: { extensions: { $lt: LADDER_CONFIG.maxExtensions }, activeCheckinId: trip.activeCheckinId ?? null },
+      extraFilter: {
+        ...(onTheWay ? {} : { extensions: { $lt: LADDER_CONFIG.maxExtensions } }),
+        activeCheckinId: trip.activeCheckinId ?? null,
+      },
       set: { expectedArrival: newExpectedArrival, extensionIds },
-      inc: { extensions: 1 },
+      inc,
     });
 
     await CheckinModel.updateOne(

@@ -234,10 +234,10 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
     }
     case 'missed_checkin': {
       const buttons = [live('Open live trip', 'primary'), ...maps, ...call];
-      const lines = [`${ctx.name} has not confirmed arrival as of ${ctx.time}.`, summary, noLocation];
+      const lines = [`${ctx.name} did not answer a check-in as of ${ctx.time}. This is not an SOS.`, summary, 'You may want to call and ask if they are fine.', noLocation];
       return email(
-        `SafeCircle Alert: ${ctx.name} has not confirmed arrival`,
-        { heading: `${ctx.name} has not confirmed arrival`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
+        `SafeCircle: ${ctx.name} did not answer a check-in`,
+        { heading: `${ctx.name} did not answer a check-in`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
         lines,
       );
     }

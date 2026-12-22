@@ -19,7 +19,7 @@ int tripStepFor(String? status) => switch (status) {
 /// Status in words, per the UI spec labels.
 String tripStatusText(String? status) => switch (status) {
       'checkin_due' => 'Check-in due',
-      'alert' => 'Alert sent',
+      'alert' => 'Check-in missed',
       'sos' => 'SOS active',
       'arrived' => 'Arrived safe',
       'cancelled' => 'Cancelled',

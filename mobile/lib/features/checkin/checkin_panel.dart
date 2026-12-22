@@ -102,6 +102,7 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
     final busy = _sending != null;
+    final noMoreTime = ref.watch(extensionsUsedUpProvider);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -125,7 +126,9 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Confirm with your PIN to mark arrived, or let your circle know you need more time.',
+                noMoreTime
+                    ? 'You have already asked for more time twice. Confirm with your PIN to mark arrived, or ask for help.'
+                    : 'Confirm with your PIN to mark arrived, or let your circle know you need more time.',
                 style: AppFonts.body(const TextStyle(fontSize: 13.5, height: 1.4, color: AppTokens.inkMuted)),
               ),
               const SizedBox(height: 14),
@@ -183,15 +186,17 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
           busy: _sending == 'safe',
           onPressed: busy ? null : () => _answer('safe'),
         ),
-        const SizedBox(height: 12),
-        _BigAnswer(
-          label: s.checkinNotYet,
-          icon: LucideIcons.hourglass,
-          background: AppTokens.accentSoft,
-          foreground: AppTokens.ink,
-          busy: _sending == 'not_yet',
-          onPressed: busy ? null : () => _answer('not_yet'),
-        ),
+        if (!noMoreTime) ...[
+          const SizedBox(height: 12),
+          _BigAnswer(
+            label: s.checkinNotYet,
+            icon: LucideIcons.hourglass,
+            background: AppTokens.accentSoft,
+            foreground: AppTokens.ink,
+            busy: _sending == 'not_yet',
+            onPressed: busy ? null : () => _answer('not_yet'),
+          ),
+        ],
         const SizedBox(height: 16),
         // The modal blocks the bottom bar, so help must also be reachable here.
         TextButton.icon(

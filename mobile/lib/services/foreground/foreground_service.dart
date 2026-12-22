@@ -15,7 +15,7 @@ class ForegroundTripService {
   // Only use the status shown to the traveller.
   static String statusText(String destination, String? status) => switch (status) {
         'checkin_due' => 'Check-in due. Open SafeCircle to respond.',
-        'alert' => 'Alert sent. Open SafeCircle to check in.',
+        'alert' => 'Check-in missed. Open SafeCircle to say you are safe.',
         'sos' => 'SOS active. Your circle can follow your location.',
         _ => notificationText(destination),
       };

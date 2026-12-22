@@ -3,6 +3,7 @@ import '../../core/navigation/go_home.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
@@ -74,7 +75,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   final icon = switch (n['kind']) {
                     'connection_lost' => LucideIcons.wifiOff,
                     'sos' => LucideIcons.siren,
-                    'missed_checkin' => LucideIcons.bellRing,
+                    'missed_checkin' || 'buddy_nudge' => LucideIcons.bellRing,
                     'arrived' => LucideIcons.badgeCheck,
                     'on_the_way' || 'contact_checking' || 'contact_reached' => LucideIcons.users,
                     'circle_invite' || 'circle_joined' || 'circle_left' => LucideIcons.users,
@@ -88,9 +89,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                     ),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () => n['kind'].toString().startsWith('circle_')
-                          ? context.go('/circle')
-                          : context.push('/family/person/${n['fromUserId']}'),
+                      onTap: () => openNotice(GoRouter.of(context), n, ref.read(authProvider).user?['id'] as String?),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Row(

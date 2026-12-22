@@ -45,7 +45,7 @@ export function getStatusLabel(status: TripStatus): string {
   const labels: Record<TripStatus, string> = {
     active: 'On trip',
     checkin_due: 'Check-in due',
-    alert: 'Alert sent',
+    alert: 'Check-in missed',
     sos: 'SOS active',
     arrived: 'Arrived safe',
     cancelled: 'Cancelled',

@@ -56,7 +56,7 @@ Bottom nav always shows icon plus text: Home, Circle, Places, Settings.
 
 SOS button: circle, at least 72 dp, sosRed fill, white 24 sp bold "SOS", double ring, fixed bottom center on Home and Live trip, never covered.
 
-Status labels (text plus color plus icon): On trip, Check-in due, Alert sent, SOS active, Arrived safe, Cancelled.
+Status labels (text plus color plus icon): On trip, Check-in due, Check-in missed, SOS active, Arrived safe, Cancelled.
 
 ## React circle view (one page, mobile first)
 Map, written trip status and last update, alert banner when state is `alert` or `sos`, last opened time. Responders also see a labeled button "I am on my way". PIN entry screen if the link has a PIN. Friendly screens for expired and revoked links ("This trip has ended. Thank you for following along.").

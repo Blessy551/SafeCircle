@@ -17,10 +17,7 @@ import { writeAlertSummary } from './messageWriter.js';
 
 const SMS_REASONS = new Set<AlertReason>([
   'sos',
-  'missed_checkin',
-  'buddy_nudge',
   'trip_started',
-  'still_unconfirmed',
   'sos_reminder',
   'sos_stopped',
 ]);
@@ -47,6 +44,7 @@ export async function handleAlertRequested(payload: {
   contactId?: string;
   summary?: string;
   windowKey?: string;
+  emailOnlyPeople?: boolean;
 }): Promise<void> {
   const trip = await TripModel.findById(payload.tripId);
   if (!trip) return;
@@ -55,9 +53,9 @@ export async function handleAlertRequested(payload: {
   const userName = user?.name ?? 'Your friend';
 
   // The trip's circles, once per person (after an SOS that is every circle of the traveller).
-  // A buddy nudge goes to the buddy alone.
   let recipients = await tripRecipients(trip);
   if (payload.contactId) recipients = recipients.filter((r) => r.id === payload.contactId);
+  if (payload.emailOnlyPeople) recipients = recipients.filter((r) => r.kind === 'emailOnly');
   if (recipients.length === 0) return;
 
   const shareUrls = await loadShareUrls(String(trip._id));
@@ -168,6 +166,8 @@ export function registerDispatcherAgent(): void {
         tripId: payload.tripId,
         reason: 'all_clear',
         windowKey: 'all-clear',
+        // The same people who were emailed about the missed check-in.
+        emailOnlyPeople: payload.previousStatus === 'alert',
       });
     }
   });

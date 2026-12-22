@@ -51,7 +51,7 @@ void main() {
   });
 
   test('notification reflects the visible trip state', () {
-    for (final state in {'checkin_due': 'Check-in', 'alert': 'Alert', 'sos': 'SOS'}.entries) {
+    for (final state in {'checkin_due': 'Check-in', 'alert': 'Check-in missed', 'sos': 'SOS'}.entries) {
       expect(ForegroundTripService.statusText('Home', state.key), startsWith(state.value));
     }
     expect(ForegroundTripService.statusText('Home', 'active'), isNot(contains('SOS')));

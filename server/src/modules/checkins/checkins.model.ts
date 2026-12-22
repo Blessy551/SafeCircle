@@ -9,6 +9,8 @@ export interface ICheckin extends Document {
   respondedAt?: Date | null;
   result: CheckinResult;
   attempt: number;
+  /** Why it was asked: 'eta_passed', or the risk seen on the way ('deviation', 'long_stop'). */
+  reason: string;
 }
 
 const checkinSchema = new Schema<ICheckin>({
@@ -23,6 +25,7 @@ const checkinSchema = new Schema<ICheckin>({
     required: true,
   },
   attempt: { type: Number, default: 1, required: true },
+  reason: { type: String, default: 'eta_passed' },
 });
 
 export const CheckinModel = mongoose.model<ICheckin>('Checkin', checkinSchema);

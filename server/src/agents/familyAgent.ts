@@ -5,6 +5,7 @@ import {
   notifyFamilyOfResponse,
   notifyFollowers,
   notifyMemberRemoved,
+  notifyMissedOwnCheckin,
   notifySosStillOpen,
 } from '../modules/family/family.service.js';
 import { sendNewestPosition } from '../modules/locations/locations.service.js';
@@ -22,7 +23,9 @@ export function registerFamilyAgent(): void {
   eventBus.on('trip.started', (p) => notifyFollowers(p.tripId, 'trip_started'));
   eventBus.on('sos.triggered', (p) => notifyFollowers(p.tripId, 'sos'));
   eventBus.on('sos.triggered', (p) => sendNewestPosition(p.tripId));
+  eventBus.on('checkin.buddy_due', (p) => notifyFollowers(p.tripId, 'buddy_nudge', p.buddyUserId));
   eventBus.on('checkin.missed', (p) => notifyFollowers(p.tripId, 'missed_checkin'));
+  eventBus.on('checkin.missed', (p) => notifyMissedOwnCheckin(p.tripId));
   eventBus.on('trip.arrived', (p) => notifyFollowers(p.tripId, 'arrived'));
   eventBus.on('sos.stopped', (p) => notifyFollowers(p.tripId, 'sos_stopped'));
   eventBus.on('share.acknowledged', (p) => notifyContactResponse(p.tripId, p.contactId, p.contactName, p.kind));

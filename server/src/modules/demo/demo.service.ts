@@ -96,7 +96,7 @@ const CHECKIN_TIMERS = ['eta_due', 'checkin_reprompt', 'checkin_buddy', 'checkin
 export const SCENARIOS: Array<{ id: string; title: string; description: string }> = [
   { id: 'normal_trip', title: 'Normal trip', description: 'A fresh trip with live location shared to the circle.' },
   { id: 'checkin_due', title: 'Check-in due', description: 'The arrival time passes and the app asks "Are you safe?".' },
-  { id: 'missed_checkin', title: 'Missed check-in', description: 'Nobody answers. The buddy is nudged, then the circle is alerted.' },
+  { id: 'missed_checkin', title: 'Missed check-in', description: 'Nobody answers. The buddy is told in the app, then the circle.' },
   { id: 'off_route', title: 'Off route', description: 'The trip drifts away from the usual path and a check-in is asked.' },
   { id: 'sos', title: 'SOS', description: 'The SOS button is pressed. Every contact is alerted.' },
   { id: 'duress', title: 'Duress PIN', description: 'The duress PIN is entered. A silent SOS goes out.' },

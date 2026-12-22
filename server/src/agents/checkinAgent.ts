@@ -24,8 +24,6 @@ import { eventBus } from './eventBus.js';
 
 export const LADDER_CONFIG = {
   checkinWindowMs: 2 * 60 * 1000,
-  alertRepeatMs: 10 * 60 * 1000,
-  maxAlertRepeats: 3,
   notYetExtensionMs: 10 * 60 * 1000,
   maxExtensions: 2,
 };
@@ -42,6 +40,7 @@ export async function triggerCheckin(tripId: string, reason: string, eta?: numbe
     promptedAt: new Date(),
     result: 'pending',
     attempt: 1,
+    reason,
   });
 
   // Schedule the escalation timer BEFORE changing state. If the process dies in
@@ -113,12 +112,7 @@ export function registerCheckinAgent(): void {
     if (trip.activeCheckinId && trip.activeCheckinId !== timer.payload?.checkinId) return;
 
     if (trip.buddyUserId) {
-      eventBus.emit('alert.requested', {
-        tripId,
-        reason: 'buddy_nudge',
-        contactId: String(trip.buddyUserId),
-        windowKey: `buddy-${String(timer.payload?.checkinId ?? '1')}`,
-      });
+      eventBus.emit('checkin.buddy_due', { tripId, buddyUserId: String(trip.buddyUserId) });
     }
 
     const windowMs = trip.checkinWindowMs ?? LADDER_CONFIG.checkinWindowMs;
@@ -152,53 +146,15 @@ export function registerCheckinAgent(): void {
       );
     }
 
+    // A missed check-in is not an SOS. App members and the traveller get an in-app notice; only
+    // people with no account, who cannot see one, get an email, once.
     eventBus.emit('checkin.missed', { tripId, checkinId });
     eventBus.emit('alert.requested', {
       tripId,
       reason: 'missed_checkin',
-      windowKey: 'initial',
+      windowKey: `missed-${checkinId}`,
+      emailOnlyPeople: true,
     });
-
-    await scheduleTimer(
-      'alert_repeat',
-      tripId,
-      new Date(Date.now() + LADDER_CONFIG.alertRepeatMs),
-      { repeatCount: 1 },
-    );
-  });
-
-  registerTimerHandler('alert_repeat', async (timer) => {
-    const tripId = String(timer.tripId);
-    const trip = await TripModel.findById(tripId);
-    if (!trip || trip.status !== 'alert') return;
-
-    const repeatCount = Number(timer.payload?.repeatCount ?? 1);
-    const finalCount = LADDER_CONFIG.maxAlertRepeats + 1;
-    if (repeatCount > finalCount) return;
-
-    if (repeatCount === finalCount) {
-      // One last "still unconfirmed" alert to every contact, then the ladder stops.
-      eventBus.emit('alert.requested', {
-        tripId,
-        reason: 'still_unconfirmed',
-        windowKey: 'final',
-      });
-      return;
-    }
-
-    eventBus.emit('alert.requested', {
-      tripId,
-      reason: 'missed_checkin',
-      windowKey: `repeat-${repeatCount}`,
-    });
-
-    // After the last repeat, one more step at the same spacing sends the final alert.
-    await scheduleTimer(
-      'alert_repeat',
-      tripId,
-      new Date(Date.now() + LADDER_CONFIG.alertRepeatMs),
-      { repeatCount: repeatCount + 1 },
-    );
   });
 
   eventBus.on('trip.ended', (payload) => cancelTimersForTrip(payload.tripId));

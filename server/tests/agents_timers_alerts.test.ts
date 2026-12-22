@@ -200,32 +200,28 @@ describe('Agents, Timers, and Alerts', () => {
     const t2 = new Date(Date.now() + 2 * 60 * 1000 + 1000);
     vi.setSystemTime(t2);
     await processDueTimers(t2);
-    vi.useRealTimers();
-    await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'buddy_nudge' })) === 2);
+    // The buddy hears it in the app (see missed_checkin.test.ts), never by email or SMS.
+    expect(await AlertModel.countDocuments({ tripId, reason: 'buddy_nudge' })).toBe(0);
 
-    const buddyAlerts = await AlertModel.find({ tripId, reason: 'buddy_nudge' });
-    expect(buddyAlerts).toHaveLength(2); // 1 email + 1 sms to buddy
-
-    vi.useFakeTimers({ toFake: ['Date'] });
     const t3 = new Date(t2.getTime() + 2 * 60 * 1000 + 1000);
     vi.setSystemTime(t3);
     await processDueTimers(t3);
     vi.useRealTimers();
-    await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'missed_checkin' })) === 4);
+    await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'missed_checkin' })) === 1);
 
     trip = await TripModel.findById(tripId);
     expect(trip?.status).toBe('alert');
     const missedAlerts = await AlertModel.find({ tripId, reason: 'missed_checkin' });
-    expect(missedAlerts).toHaveLength(4);
+    expect(missedAlerts.map((a) => [a.channel, a.to])).toEqual([['email', 'mom@example.com']]);
   });
 
   it('ignores a previous prompt timer and an offline extension retry during a new prompt', async () => {
     const { tripId } = await setupTripFixture(false);
-    await triggerCheckin(tripId, 'long_stop');
+    await triggerCheckin(tripId, 'eta_passed');
     const first = await TripModel.findById(tripId).orFail();
     const answer = { checkinId: newUuid(), answer: 'not_yet' as const };
     await answerCheckin(String(first.userId), tripId, answer);
-    await triggerCheckin(tripId, 'long_stop');
+    await triggerCheckin(tripId, 'eta_passed');
     await answerCheckin(String(first.userId), tripId, answer);
     await TimerModel.create({
       type: 'checkin_alert', tripId, dueAt: new Date(0), status: 'pending',
@@ -291,7 +287,7 @@ describe('Agents, Timers, and Alerts', () => {
     let trip = await TripModel.findById(tripId);
     expect(trip?.status).toBe('active');
 
-    // 1st accurate point > 500m off corridor -> not enough yet
+    // 1st accurate point far off the way -> not enough yet
     await evaluateLocations({
       tripId,
       points: [{ pointId: 'dev1', lat: 12.99, lng: 77.55, accuracy: 15, ts: new Date(t0.getTime() + 10_000) }],
@@ -299,7 +295,7 @@ describe('Agents, Timers, and Alerts', () => {
     trip = await TripModel.findById(tripId);
     expect(trip?.status).toBe('active');
 
-    // 2nd consecutive accurate point > 500m off corridor -> triggers checkin_due
+    // 2nd consecutive accurate point far off the way -> triggers checkin_due
     await evaluateLocations({
       tripId,
       points: [{ pointId: 'dev2', lat: 12.992, lng: 77.55, accuracy: 15, ts: new Date(t0.getTime() + 20_000) }],
@@ -311,7 +307,7 @@ describe('Agents, Timers, and Alerts', () => {
     // Long stop test on a fresh trip
     const { tripId: trip2Id } = await setupTripFixture(false);
     const stopStart = new Date('2026-12-04T11:00:00.000Z');
-    const stopEnd = new Date(stopStart.getTime() + 6 * 60 * 1000);
+    const stopEnd = new Date(stopStart.getTime() + 16 * 60 * 1000);
     await LocationModel.create([
       { tripId: trip2Id, pointId: 's1', lat: 12.955, lng: 77.585, accuracy: 10, ts: stopStart },
       { tripId: trip2Id, pointId: 's2', lat: 12.95505, lng: 77.58505, accuracy: 10, ts: stopEnd },
