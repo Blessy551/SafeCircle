@@ -5,7 +5,7 @@ import { DEMO_DOMAIN, isDemoEmail } from '../../lib/demo.js';
 import { AppError } from '../../lib/errors.js';
 import { newUuid, sha256 } from '../../lib/ids.js';
 import { type IRefreshTokenEntry, type IUser, UserModel } from './auth.model.js';
-import { checkCode, sendCode } from './emailCode.service.js';
+import { checkCode, resetPasswordWithCode, sendCode, sendResetCode } from './emailCode.service.js';
 
 const BCRYPT_ROUNDS = 10;
 const ACCESS_TTL_SEC = 15 * 60;
@@ -120,6 +120,24 @@ export async function verifyEmail(input: { email: string; password: string; code
 export async function resendCode(input: { email: string; password: string }): Promise<{ devCode?: string }> {
   const devCode = await sendCode(await checkPassword(input));
   return devCode ? { devCode } : {};
+}
+
+/** Demo people cannot receive mail and are shared, so their password never changes. */
+async function findForReset(email: string): Promise<IUser | null> {
+  return isDemoEmail(email) ? null : UserModel.findOne({ email: email.toLowerCase() });
+}
+
+/** `devCode` only in local development without an email service (see codeShownInApp). */
+export async function forgotPassword(email: string): Promise<{ devCode?: string }> {
+  const devCode = await sendResetCode(await findForReset(email));
+  return devCode ? { devCode } : {};
+}
+
+/** Sets a new password with the emailed code, and signs in. */
+export async function resetPassword(input: { email: string; code: string; password: string }): Promise<Session> {
+  const user = await findForReset(input.email);
+  await resetPasswordWithCode(user, input.code, await bcrypt.hash(input.password, BCRYPT_ROUNDS));
+  return issueSession(String(user!._id));
 }
 
 /** Signs in a user without checking anything. The caller must have done that. */

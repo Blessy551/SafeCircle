@@ -112,6 +112,7 @@ export function createApp(): express.Express {
     // a per-person limit would be while still slowing password guessing.
     app.use(['/auth/login', '/auth/register'], strict(50));
     app.use(['/auth/verify-email', '/auth/resend-code'], strict(30));
+    app.use(['/auth/forgot-password', '/auth/reset-password'], strict(30));
     // Join codes join at once, so guessing them must stay slow.
     app.use('/circles/join', strict(10));
     // Name search is a directory lookup, so cap how fast anyone can sweep it.

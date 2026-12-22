@@ -1,11 +1,11 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { sendEmail } from '../../alerts/alertWorker.js';
-import { renderVerificationEmail } from '../../alerts/templates.js';
+import { type EmailContent, renderPasswordResetEmail, renderVerificationEmail } from '../../alerts/templates.js';
 import { type Env, env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
-import { type IUser, UserModel } from './auth.model.js';
+import { type IEmailCode, type IUser, UserModel } from './auth.model.js';
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const MAX_CODE_ATTEMPTS = 5;
@@ -22,63 +22,155 @@ export function codeShownInApp(e: Pick<Env, 'NODE_ENV' | 'ALERT_PROVIDER'> = env
   return e.NODE_ENV === 'development' && e.ALERT_PROVIDER === 'console';
 }
 
+/**
+ * With ALERT_PROVIDER=console in production nothing can reach an inbox. Say so, instead of
+ * telling someone to check their email for a code that never left the server.
+ */
+export function requireEmailService(e: Pick<Env, 'NODE_ENV' | 'ALERT_PROVIDER'> = env): void {
+  if (e.NODE_ENV === 'production' && e.ALERT_PROVIDER === 'console') {
+    logger.error('A code was requested but ALERT_PROVIDER=console sends no email');
+    throw new AppError(503, 'EMAIL_NOT_SET_UP', 'Safe Circle cannot send emails right now. Please try again later.');
+  }
+}
+
+/** Where a code is kept: one proves the address, the other allows a new password. */
+type CodeField = 'emailCode' | 'passwordReset';
+
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 /**
- * Emails a new code to an unverified account; older codes stop working and the wrong-code count
- * starts again. Every code after the first is a resend: one a minute, five an hour. The limits
- * are checked in the same write that stores the code, so parallel requests cannot pass them.
+ * Stores a new code; older codes stop working and the wrong-code count starts again. Every code
+ * after the first is a resend: one a minute, five an hour. The limits are checked in the same
+ * write that stores the code, so parallel requests cannot pass them.
  *
- * `changes` is saved in that write too, for someone who registers again before verifying.
+ * `filter` must also match, and `changes` is saved in that write too. False when nothing was stored.
+ */
+async function storeCode(
+  user: IUser,
+  field: CodeField,
+  codeHash: string,
+  now: Date,
+  filter: Partial<Pick<IUser, 'emailVerified'>> = {},
+  changes: Partial<Pick<IUser, 'name' | 'phone' | 'passwordHash'>> = {},
+): Promise<boolean> {
+  const isResend = Boolean(user[field]?.sentAt);
+  const claimed = await UserModel.updateOne(
+    {
+      _id: user._id,
+      ...filter,
+      [`${field}.sentAt`]: isResend ? { $lte: new Date(now.getTime() - RESEND_GAP_MS) } : null,
+      // The last five resends are kept, oldest first.
+      $or: [
+        { [`${field}.resentAt.${MAX_RESENDS - 1}`]: { $exists: false } },
+        { [`${field}.resentAt.0`]: { $lte: new Date(now.getTime() - RESEND_WINDOW_MS) } },
+      ],
+    },
+    {
+      $set: {
+        ...changes,
+        [`${field}.hash`]: codeHash,
+        [`${field}.expiresAt`]: new Date(now.getTime() + CODE_TTL_MS),
+        [`${field}.attempts`]: 0,
+        [`${field}.sentAt`]: now,
+      },
+      ...(isResend ? { $push: { [`${field}.resentAt`]: { $each: [now], $slice: -MAX_RESENDS } } } : {}),
+    },
+  );
+  return claimed.modifiedCount > 0;
+}
+
+/**
+ * Emails a stored code. It skips the alert queue, which would keep the code readable in the
+ * database. When sending fails, the next try does not have to wait.
+ */
+async function emailCode(user: IUser, field: CodeField, codeHash: string, now: Date, email: EmailContent): Promise<boolean> {
+  try {
+    await sendEmail({ to: user.email, ...email });
+    return true;
+  } catch (err) {
+    logger.error({ err, userId: user._id, field }, 'Code email failed');
+    await UserModel.updateOne(
+      { _id: user._id, [`${field}.hash`]: codeHash },
+      { $unset: { [`${field}.sentAt`]: 1 }, $pull: { [`${field}.resentAt`]: now } },
+    );
+    return false;
+  }
+}
+
+/** Counts a try before the code is checked, so parallel guesses cannot get more than five. */
+async function takeTry(user: IUser, field: CodeField): Promise<IEmailCode | undefined> {
+  const tried = await UserModel.findOneAndUpdate(
+    { _id: user._id, [`${field}.expiresAt`]: { $gt: new Date() }, [`${field}.attempts`]: { $lt: MAX_CODE_ATTEMPTS } },
+    { $inc: { [`${field}.attempts`]: 1 } },
+    { new: true },
+  );
+  return tried?.[field];
+}
+
+const newCode = () => crypto.randomInt(1_000_000).toString().padStart(6, '0');
+
+/**
+ * Emails a new code to an unverified account.
  *
- * The email skips the alert queue, which would keep the code readable in the database.
+ * `changes` is for someone who registers again before verifying.
  * Returns the code only when [codeShownInApp] allows it.
  */
 export async function sendCode(
   user: IUser,
   changes: Partial<Pick<IUser, 'name' | 'phone' | 'passwordHash'>> = {},
 ): Promise<string | undefined> {
-  const code = crypto.randomInt(1_000_000).toString().padStart(6, '0');
+  requireEmailService();
+  const code = newCode();
   const codeHash = await bcrypt.hash(code, 10);
   const now = new Date();
-  const isResend = Boolean(user.emailCode?.sentAt);
-
-  const claimed = await UserModel.updateOne(
-    {
-      _id: user._id,
-      emailVerified: false,
-      'emailCode.sentAt': isResend ? { $lte: new Date(now.getTime() - RESEND_GAP_MS) } : null,
-      // The last five resends are kept, oldest first.
-      $or: [
-        { [`emailCode.resentAt.${MAX_RESENDS - 1}`]: { $exists: false } },
-        { 'emailCode.resentAt.0': { $lte: new Date(now.getTime() - RESEND_WINDOW_MS) } },
-      ],
-    },
-    {
-      $set: {
-        ...changes,
-        'emailCode.hash': codeHash,
-        'emailCode.expiresAt': new Date(now.getTime() + CODE_TTL_MS),
-        'emailCode.attempts': 0,
-        'emailCode.sentAt': now,
-      },
-      ...(isResend ? { $push: { 'emailCode.resentAt': { $each: [now], $slice: -MAX_RESENDS } } } : {}),
-    },
-  );
-  if (claimed.modifiedCount === 0) throw await whyNotSent(user, now);
-
-  try {
-    await sendEmail({ to: user.email, ...renderVerificationEmail(code) });
-  } catch (err) {
-    logger.error({ err, userId: user._id }, 'Verification email failed');
-    // Nothing arrived, so do not make them wait before trying again.
-    await UserModel.updateOne(
-      { _id: user._id, 'emailCode.hash': codeHash },
-      { $unset: { 'emailCode.sentAt': 1 }, $pull: { 'emailCode.resentAt': now } },
-    );
+  if (!(await storeCode(user, 'emailCode', codeHash, now, { emailVerified: false }, changes))) {
+    throw await whyNotSent(user, now);
+  }
+  if (!(await emailCode(user, 'emailCode', codeHash, now, renderVerificationEmail(code)))) {
     throw new AppError(502, 'EMAIL_NOT_SENT', 'We could not send the email. Check the address and try again.');
   }
   return codeShownInApp() ? code : undefined;
+}
+
+/**
+ * Emails a code for choosing a new password. The answer is the same whether or not the address
+ * has an account (`user` is null then), a limit was hit or the email failed, so it never tells a
+ * stranger who uses SafeCircle. The email is therefore not waited for; a failure is logged.
+ */
+export async function sendResetCode(user: IUser | null): Promise<string | undefined> {
+  requireEmailService();
+  const code = newCode();
+  const codeHash = await bcrypt.hash(code, 10);
+  const now = new Date();
+  if (!user || !(await storeCode(user, 'passwordReset', codeHash, now))) return undefined;
+  emailCode(user, 'passwordReset', codeHash, now, renderPasswordResetEmail(code)).catch((err) =>
+    logger.error({ err, userId: user._id }, 'Could not record a failed password reset email'),
+  );
+  return codeShownInApp() ? code : undefined;
+}
+
+/**
+ * Sets the new password if the code is right, and ends every session: whoever knew the old
+ * password is signed out. The code came from the inbox, so it verifies the address too.
+ * The PINs stay as they are. Every failure gives the same answer, see [sendResetCode].
+ */
+export async function resetPasswordWithCode(user: IUser | null, code: string, passwordHash: string): Promise<void> {
+  const tried = user ? await takeTry(user, 'passwordReset') : undefined;
+  if (user && tried && (await bcrypt.compare(code, tried.hash))) {
+    const done = await UserModel.updateOne(
+      { _id: user._id, 'passwordReset.hash': tried.hash },
+      {
+        $set: { passwordHash, emailVerified: true, refreshTokens: [] },
+        $unset: { passwordReset: 1, emailCode: 1 },
+      },
+    );
+    if (done.modifiedCount > 0) return;
+  }
+  throw new AppError(
+    400,
+    'INVALID_RESET_CODE',
+    'That code is wrong or has expired. After 5 wrong tries you need a new code.',
+  );
 }
 
 async function whyNotSent({ _id }: IUser, now: Date): Promise<AppError> {
@@ -99,29 +191,23 @@ async function whyNotSent({ _id }: IUser, now: Date): Promise<AppError> {
 
 /** Marks the account verified if the code is right. Throws otherwise. */
 export async function checkCode(user: IUser, code: string): Promise<void> {
-  const now = new Date();
-  // Count the try before checking it, so parallel guesses cannot get more than five.
-  const tried = await UserModel.findOneAndUpdate(
-    { _id: user._id, 'emailCode.expiresAt': { $gt: now }, 'emailCode.attempts': { $lt: MAX_CODE_ATTEMPTS } },
-    { $inc: { 'emailCode.attempts': 1 } },
-    { new: true },
-  );
+  const tried = await takeTry(user, 'emailCode');
   const locked = new AppError(429, 'CODE_LOCKED', 'Too many wrong codes. Send a new code to continue.');
   const expired = new AppError(400, 'CODE_EXPIRED', 'This code has expired. Send a new code.');
-  if (!tried?.emailCode) {
+  if (!tried) {
     const fresh = await UserModel.findById(user._id);
     throw (fresh?.emailCode?.attempts ?? 0) >= MAX_CODE_ATTEMPTS ? locked : expired;
   }
 
-  if (!(await bcrypt.compare(code, tried.emailCode.hash))) {
-    const left = MAX_CODE_ATTEMPTS - tried.emailCode.attempts;
+  if (!(await bcrypt.compare(code, tried.hash))) {
+    const left = MAX_CODE_ATTEMPTS - tried.attempts;
     if (left <= 0) throw locked;
     throw new AppError(400, 'INVALID_CODE', `That code is not right. ${left} ${left === 1 ? 'try' : 'tries'} left.`);
   }
 
   // Only if nobody registered this address again, with another password, in the meantime.
   const done = await UserModel.updateOne(
-    { _id: user._id, passwordHash: user.passwordHash, 'emailCode.hash': tried.emailCode.hash },
+    { _id: user._id, passwordHash: user.passwordHash, 'emailCode.hash': tried.hash },
     { $set: { emailVerified: true }, $unset: { emailCode: 1 } },
   );
   if (done.modifiedCount === 0) throw expired;

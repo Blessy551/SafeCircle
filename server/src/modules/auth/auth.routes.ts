@@ -3,9 +3,11 @@ import { type AuthRequest, requireAuth } from './auth.middleware.js';
 import { deleteAccount } from './accountDeletion.service.js';
 import {
   deleteAccountSchema,
+  forgotPasswordSchema,
   loginSchema,
   refreshSchema,
   registerSchema,
+  resetPasswordSchema,
   updateMeSchema,
   verifyEmailSchema,
   verifyPinSchema,
@@ -40,6 +42,27 @@ authRouter.post('/resend-code', async (req, res, next) => {
     const result = await authService.resendCode(data);
     if (result.devCode) res.json(result);
     else res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** Answers the same whether or not the address has an account. */
+authRouter.post('/forgot-password', async (req, res, next) => {
+  try {
+    const { email } = forgotPasswordSchema.parse(req.body);
+    const result = await authService.forgotPassword(email);
+    if (result.devCode) res.json(result);
+    else res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/reset-password', async (req, res, next) => {
+  try {
+    const data = resetPasswordSchema.parse(req.body);
+    res.json(await authService.resetPassword(data));
   } catch (err) {
     next(err);
   }

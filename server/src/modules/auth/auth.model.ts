@@ -7,7 +7,7 @@ export interface IRefreshTokenEntry {
   replacedAt?: Date | null;
 }
 
-/** The code emailed to prove the address. Removed once the account is verified. */
+/** An emailed code: to prove the address, or to choose a new password. Removed once used. */
 export interface IEmailCode {
   hash: string;
   expiresAt: Date;
@@ -26,6 +26,7 @@ export interface IUser extends Document {
   passwordHash: string;
   emailVerified: boolean;
   emailCode?: IEmailCode;
+  passwordReset?: IEmailCode;
   duressPinHash?: string | null;
   safePinHash?: string | null;
   pinFailedAttempts: number;
@@ -65,6 +66,7 @@ const userSchema = new Schema<IUser>(
     passwordHash: { type: String, required: true },
     emailVerified: { type: Boolean, default: false, required: true },
     emailCode: { type: emailCodeSchema, default: undefined },
+    passwordReset: { type: emailCodeSchema, default: undefined },
     duressPinHash: { type: String, default: null },
     safePinHash: { type: String, default: null },
     pinFailedAttempts: { type: Number, default: 0 },

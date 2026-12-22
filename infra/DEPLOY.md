@@ -103,7 +103,7 @@ Caddy automatically gets an HTTPS certificate from Let's Encrypt. First request 
 
 ---
 
-## Step 4: Fill AWS Alert Credentials
+## Step 4: Turn On Real Email
 
 SSH into the server and edit `.env`:
 
@@ -113,7 +113,21 @@ cd safecircle
 nano .env
 ```
 
-Fill in the AWS lines:
+Until this is done (`ALERT_PROVIDER=console`), no email leaves the server: no verification codes, password codes
+or SOS emails.
+
+**Option A: SMTP with Brevo.** Email only; SMS stays logged. In Brevo, add and verify the sender address, and create
+an SMTP key. Set these lines, replacing the existing `ALERT_PROVIDER` line:
+```
+ALERT_PROVIDER=smtp
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_USER=<SMTP login shown in Brevo>
+SMTP_PASS=<SMTP key, not the account password>
+SMTP_FROM=SafeCircle <alerts@yourdomain.com>
+```
+
+**Option B: AWS SES and SNS.** Set these lines, and see the SES sandbox note below:
 ```
 AWS_ACCESS_KEY_ID=AKIA...         # from terraform output
 AWS_SECRET_ACCESS_KEY=...         # terraform output -raw ses_secret_access_key
@@ -122,9 +136,10 @@ SES_FROM=alerts@your-verified-email.com
 ALERT_PROVIDER=aws
 ```
 
-Then restart the API:
+Then recreate the API. `docker compose restart` is not enough: it keeps the old settings.
 ```bash
-docker compose restart api
+docker compose up -d --no-deps --no-build --force-recreate api
+docker compose exec api printenv ALERT_PROVIDER   # must show smtp or aws
 ```
 
 ---

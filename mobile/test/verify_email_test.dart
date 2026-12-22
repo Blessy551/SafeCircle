@@ -39,6 +39,17 @@ class _FakeApi extends ApiClient {
           'refreshToken': 'r',
           'user': {'name': 'Riya', 'email': body['email']},
         };
+      case '/auth/forgot-password':
+        return {};
+      case '/auth/reset-password':
+        if (body!['code'] != '123456') {
+          throw ApiException(400, 'INVALID_RESET_CODE', 'That code is wrong or has expired.');
+        }
+        return {
+          'accessToken': 'a',
+          'refreshToken': 'r',
+          'user': {'name': 'Riya', 'email': body['email']},
+        };
       case '/circles':
         return {'circles': <Object>[]};
       case '/family/status':
@@ -169,6 +180,51 @@ void main() {
     expect(find.text('New code sent. Older codes no longer work.'), findsOneWidget);
     expect(find.textContaining('Send a new code in'), findsOneWidget);
     expect(tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed, isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('forgot password: the emailed code sets a new password and signs in', (tester) async {
+    final api = _FakeApi();
+    await _open(tester, api);
+    await _type(tester, 'Email address', 'riya@example.com');
+    await _tap(tester, 'Forgot password?');
+    // The address typed on the sign-in form is carried over.
+    await _tap(tester, 'Send code');
+    expect(api.sent('/auth/forgot-password').single, {'email': 'riya@example.com'});
+    expect(find.text('If riya@example.com has an account, we sent it a 6-digit code.'), findsOneWidget);
+    expect(find.textContaining('Send a new code in'), findsOneWidget);
+
+    await _type(tester, '6-digit code', '111111');
+    await _type(tester, 'New password', 'short');
+    await _tap(tester, 'Save and sign in');
+    expect(find.text('Password must be at least 8 characters'), findsOneWidget);
+    await _type(tester, 'New password', 'new-password');
+    await _type(tester, 'Confirm new password', 'other-password');
+    await _tap(tester, 'Save and sign in');
+    expect(find.text('The passwords do not match.'), findsOneWidget);
+    expect(api.sent('/auth/reset-password'), isEmpty);
+
+    await _type(tester, 'Confirm new password', 'new-password');
+    await _tap(tester, 'Save and sign in');
+    expect(find.text('That code is wrong or has expired.'), findsOneWidget);
+    await _type(tester, '6-digit code', '123456');
+    await _tap(tester, 'Save and sign in');
+    expect(api.sent('/auth/reset-password').last,
+        {'email': 'riya@example.com', 'code': '123456', 'password': 'new-password'});
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 9));
+  });
+
+  testWidgets('forgot password is offered on sign in only, and leads back', (tester) async {
+    await _open(tester, _FakeApi());
+    await _tap(tester, 'Forgot password?');
+    await _tap(tester, 'Send code');
+    expect(find.text('Enter your email address.'), findsOneWidget);
+    await _tap(tester, 'Back to sign in');
+    await _tap(tester, 'Need an account? Register');
+    expect(find.text('Forgot password?'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

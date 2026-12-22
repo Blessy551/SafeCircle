@@ -7,7 +7,7 @@
  */
 import type { AlertReason } from '../src/alerts/alerts.model.js';
 import { createDefaultProviders } from '../src/alerts/alertWorker.js';
-import { type EmailContent, renderEmailContent, renderVerificationEmail } from '../src/alerts/templates.js';
+import { type EmailContent, renderEmailContent, renderPasswordResetEmail, renderVerificationEmail } from '../src/alerts/templates.js';
 import { env } from '../src/config/env.js';
 import { formatIst } from '../src/lib/time.js';
 
@@ -34,6 +34,7 @@ const emails: Array<[string, EmailContent]> = [
   ['all_clear (arrived)', renderEmailContent('all_clear', { ...ctx, endReason: 'arrived' })],
   ['all_clear (cancelled)', renderEmailContent('all_clear', { ...ctx, endReason: 'cancelled' })],
   ['verification code', renderVerificationEmail('482913')],
+  ['password reset code', renderPasswordResetEmail('482913')],
 ];
 
 const { email } = createDefaultProviders();
