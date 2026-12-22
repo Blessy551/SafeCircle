@@ -4,7 +4,7 @@ Two clients: Flutter app (the user) and a small React web view (circle members v
 
 ## Rules
 1. No emoji anywhere: screens, buttons, notifications, errors, email, SMS. Icons come from one rounded line-icon set (Lucide for React, `lucide_icons` for Flutter).
-2. Theme: deep navy leads, sunny yellow for actions and highlights, sky blue tints for tiles and selected states, on a pale mist page. Home is map-first, with a small illustrated route card instead of background decoration. Coral is SOS only.
+2. Theme: deep navy leads, warm tan for calls to action and highlights, sand and slate tints for tiles, on a warm cream page. Home is map-first, with a small illustrated route card instead of background decoration. Dark red is SOS only.
 3. Not a default Material or Bootstrap look. Rounded shapes, own type, soft shadows.
 4. Friendly, calm copy. Sentence case. Capitals only for SOS.
 5. Every option is visible. No hamburger menus, no icon-only buttons, no action that depends only on a gesture or shake.
@@ -13,23 +13,24 @@ Two clients: Flutter app (the user) and a small React web view (circle members v
 ## Tokens
 | Token | Hex | Use |
 |---|---|---|
-| background | #F3F4F8 | Page background (a pale tint of mist) |
-| surface | #FFFFFF | Cards, inputs, bottom nav, secondary buttons |
-| navy | #193540 | Hero cards, selected nav icon, text and icons on tints |
-| accent | #F8CF5D | Primary buttons, headline highlighter, ring badges |
-| accentSoft | #FDF1CC | Notices, banners, a feature tile |
-| accentDeep | #A87A12 | Field error outlines (yellow itself is too faint as a line) |
-| sky | #4FB3E4 | Decoration and accents on navy, never text on white |
-| mint (sky tint) | #DDF0FA | Feature tiles, nav indicator |
-| mintDeep (sky tint) | #B9E0F4 | Selected |
-| mist | #CCCEDA | Background rings; mistSoft #E6E7EE for tiles |
-| ink | #132A33 | Primary text and icons |
-| inkMuted | #4E6169 | Secondary text |
-| line | #D9DBE4 | Borders, dividers, decoration only, never text |
-| sosRed | #C8473A | SOS fill with white text, nothing else |
-| sosCoral | #EB6C5D | SOS rings and pulse, nothing else |
+| background | #F6F1EA | Page background (warm cream) |
+| surface | #FFFFFF | Cards, inputs, secondary buttons |
+| navy | #25344F | Primary buttons, bottom nav, hero cards, text and icons on tints |
+| accent | #D5B893 | Tan: "Start a trip" and other warm calls to action, highlights, progress |
+| accentSoft | #F3E8D8 | Notices, banners, a feature tile |
+| accentDeep | #8C683D | Field error outlines (tan itself is too faint as a line) |
+| sky | #617891 | Slate: route and map accents, secondary hero cards; skySoft #EAEFF4 for tiles |
+| coffee | #6F4D38 | People, avatars, switches |
+| mint (sand tint) | #EBE4D8 | Feature tiles, nav indicator |
+| mintDeep (tan) | #D5B893 | Selected |
+| mist | #D6CEC2 | Disabled buttons; mistSoft #EDE7DD for tiles |
+| ink | #1F2A3D | Primary text and icons |
+| inkMuted | #5A6778 | Secondary text |
+| line | #E2DAD0 | Borders, dividers, decoration only, never text |
+| sosRed | #632024 | SOS fill with white text, nothing else |
+| sosCoral | #8C353A | SOS rings and pulse, nothing else |
 
-Primary buttons are accent with ink text. The highlighted headline word keeps ink text on a yellow highlighter, never yellow text. Inputs and secondary buttons get a 1.5 px line outline. Offer a high-contrast mode in Settings (black text, 2 px black outlines, no shadows). Verify contrast with a checker.
+Primary buttons are navy with white text; warm calls to action are accent with ink text, never tan text on a light page. Inputs and secondary buttons get a 1.5 px line outline. Offer a high-contrast mode in Settings (black text, 2 px black outlines, no shadows). Verify contrast with a checker.
 
 ## Type, shape, motion
 - Nunito for headings, Atkinson Hyperlegible for body. Body 16 sp minimum, buttons and labels 18 sp, check-in and SOS text 22 sp or more, line height 1.5.

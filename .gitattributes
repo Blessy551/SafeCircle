@@ -1,3 +1,4 @@
 infra/secure-start.sh text eol=lf
 infra/rollout.sh text eol=lf
+infra/backup.sh text eol=lf
 infra/rollout.test.sh text eol=lf

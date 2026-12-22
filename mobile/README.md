@@ -20,6 +20,14 @@ Local server from an emulator: `--dart-define=SAFECIRCLE_API_URL=http://10.0.2.2
 CODE becomes `versionCode`. Play refuses an upload whose CODE is not higher than every earlier upload,
 so raise CODE by one for each upload (`1.0.0+1`, then `1.0.1+2`, ...). CODE never goes back down.
 
+### Automatic APK
+
+`.github/workflows/android-apk.yml` builds a signed release APK after every push to main, or by hand
+from the Actions tab. Download it from the run's page (kept 30 days). It sets the version code itself
+and stops if a signing secret is missing. Add these under Settings, Secrets and variables, Actions:
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`.
+To get the first one in PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\keys\safecircle-upload.jks")) | Set-Clipboard`
+
 ### Signing key
 
 Use Play App Signing (the default for new apps). Google keeps the key that signs what users install,

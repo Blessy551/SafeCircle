@@ -386,9 +386,9 @@ describe('Reliability fixes', () => {
     const { tripId, shareLinks } = await startTripFixture();
     const contactId = shareLinks[0].contactId;
     // Starting a trip queues "trip started" messages in the background; this test is about other alerts.
-    for (let i = 0; i < 50 && (await AlertModel.countDocuments({ tripId, reason: 'trip_started' })) === 0; i++) {
-      await new Promise((r) => setTimeout(r, 20));
-    }
+    // Wait for all four (two contacts, email and SMS): one written after the delete would be sent below.
+    await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'trip_started' })) === 4);
+    expect(await AlertModel.countDocuments({ tripId, reason: 'trip_started' })).toBe(4);
     await AlertModel.deleteMany({ reason: 'trip_started' });
     const sent: string[] = [];
     const provider = {
