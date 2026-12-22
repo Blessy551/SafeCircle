@@ -169,18 +169,18 @@ function email(subject: string, l: Layout, textLines: Array<string | null | fals
   return { subject, html: layout(l), text: textPart(textLines, l.buttons) };
 }
 
-export function renderVerificationEmail(code: string): EmailContent {
+function codeEmail(subject: string, code: string, purpose: string, ignore: string): EmailContent {
   const spaced = code.split('').join(' ');
   const box = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 18px 0;"><tr><td align="center" style="background:${COLORS.page};border:1px solid ${COLORS.line};border-radius:10px;padding:18px 12px;font-family:'Courier New', Courier, monospace;font-size:32px;line-height:40px;font-weight:800;letter-spacing:6px;color:${COLORS.ink};">${escapeHtml(spaced)}</td></tr></table>`;
   return email(
-    'Your SafeCircle code',
+    subject,
     {
-      heading: 'Your SafeCircle code',
+      heading: subject,
       tone: 'normal',
-      paragraphs: ['Enter this code in SafeCircle to verify your email address. It expires in 10 minutes.'],
+      paragraphs: [`Enter this code in SafeCircle to ${purpose}. It expires in 10 minutes.`],
       extraHtml:
         box +
-        `<p style="margin:0 0 14px 0;font-family:${FONT};font-size:14px;line-height:22px;color:${COLORS.muted};">If you did not sign up for SafeCircle, ignore this email.</p>`,
+        `<p style="margin:0 0 14px 0;font-family:${FONT};font-size:14px;line-height:22px;color:${COLORS.muted};">${ignore}</p>`,
       buttons: [],
     },
     [
@@ -188,10 +188,28 @@ export function renderVerificationEmail(code: string): EmailContent {
       '',
       `Your code is ${code}`,
       '',
-      'Enter it in SafeCircle to verify your email address. It expires in 10 minutes.',
+      `Enter it in SafeCircle to ${purpose}. It expires in 10 minutes.`,
       '',
-      'If you did not sign up for SafeCircle, ignore this email.',
+      ignore,
     ],
+  );
+}
+
+export function renderVerificationEmail(code: string): EmailContent {
+  return codeEmail(
+    'Your SafeCircle code',
+    code,
+    'verify your email address',
+    'If you did not sign up for SafeCircle, ignore this email.',
+  );
+}
+
+export function renderPasswordResetEmail(code: string): EmailContent {
+  return codeEmail(
+    'Your SafeCircle password code',
+    code,
+    'choose a new password',
+    'If you did not ask for this, ignore this email. Your password stays the same. Never share this code.',
   );
 }
 

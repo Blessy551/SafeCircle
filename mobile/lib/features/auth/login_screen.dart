@@ -4,6 +4,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
 import '../../services/api/api_client.dart';
+import 'forgot_password_screen.dart';
 import 'verify_email_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -84,6 +85,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           devCode: devCode,
         ),
       ),
+    );
+  }
+
+  void _openForgotPassword() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: _emailCtrl.text.trim())),
     );
   }
 
@@ -175,7 +182,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             onSubmitted: (_) => _busy ? null : _submit(),
                           ),
                         ],
-                        const SizedBox(height: 18),
+                        if (!_isRegister)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _busy ? null : _openForgotPassword,
+                              child: const Text(
+                                'Forgot password?',
+                                style: TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
+                        SizedBox(height: _isRegister ? 18 : 6),
                         ElevatedButton(
                           onPressed: _busy ? null : _submit,
                           child: Text(_busy

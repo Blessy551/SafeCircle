@@ -1,10 +1,13 @@
 import { z } from 'zod';
 
+const newPassword = z.string().min(8, 'Password must be at least 8 characters').max(128);
+const emailedCode = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code');
+
 export const registerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(100),
   email: z.string().trim().email('Valid email is required'),
   phone: z.string().trim().min(6, 'Valid phone number is required').max(20),
-  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  password: newPassword,
   // Sent by app versions that had an "I am 18 or older" checkbox. Accepted and ignored.
   ageConfirmed: z.boolean().optional(),
 });
@@ -16,7 +19,14 @@ export const loginSchema = z.object({
 
 /** The password too: the code alone must not verify an account somebody else set the password for. */
 export const verifyEmailSchema = loginSchema.extend({
-  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code'),
+  code: emailedCode,
+});
+
+export const forgotPasswordSchema = loginSchema.pick({ email: true });
+
+export const resetPasswordSchema = forgotPasswordSchema.extend({
+  code: emailedCode,
+  password: newPassword,
 });
 
 export const refreshSchema = z.object({

@@ -121,6 +121,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
     return res['devCode'] as String?;
   }
 
+  /// Emails a code for choosing a new password. The server does not say whether the address has
+  /// an account. Returns the code itself only from a local development server with no email service.
+  Future<String?> forgotPassword(String email) async {
+    final res = await _api.request('POST', '/auth/forgot-password', body: {'email': email}, auth: false);
+    return res['devCode'] as String?;
+  }
+
+  /// Sets the new password with the emailed code, and signs in.
+  Future<void> resetPassword(String email, String code, String password) async {
+    await _signIn('/auth/reset-password', {'email': email, 'code': code, 'password': password});
+  }
+
   Future<void> _signIn(String path, Map<String, dynamic> body) async {
     final res = await _api.request('POST', path, body: body, auth: false);
     await _api.saveTokens(

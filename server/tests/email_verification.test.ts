@@ -5,7 +5,7 @@ import { createDefaultProviders, setAlertProviders } from '../src/alerts/alertWo
 import type { AlertPayload } from '../src/alerts/provider.js';
 import { createApp } from '../src/app.js';
 import { UserModel } from '../src/modules/auth/auth.model.js';
-import { codeShownInApp, markExistingUsersVerified } from '../src/modules/auth/emailCode.service.js';
+import { codeShownInApp, markExistingUsersVerified, requireEmailService } from '../src/modules/auth/emailCode.service.js';
 import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
@@ -213,6 +213,23 @@ describe('email verification', () => {
     expect((await login(old)).status).toBe(200);
     expect((await login()).body.error.code).toBe('EMAIL_NOT_VERIFIED');
     expect(await markExistingUsersVerified()).toBe(0);
+  });
+});
+
+describe('email service missing', () => {
+  it('is reported only in production, where a console provider would lose the code', () => {
+    const err = (e: Parameters<typeof requireEmailService>[0]) => {
+      try {
+        requireEmailService(e);
+        return null;
+      } catch (x) {
+        return (x as { code: string }).code;
+      }
+    };
+    expect(err({ NODE_ENV: 'production', ALERT_PROVIDER: 'console' })).toBe('EMAIL_NOT_SET_UP');
+    expect(err({ NODE_ENV: 'production', ALERT_PROVIDER: 'smtp' })).toBeNull();
+    expect(err({ NODE_ENV: 'production', ALERT_PROVIDER: 'aws' })).toBeNull();
+    expect(err({ NODE_ENV: 'development', ALERT_PROVIDER: 'console' })).toBeNull();
   });
 });
 
