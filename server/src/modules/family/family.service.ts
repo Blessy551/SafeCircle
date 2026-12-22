@@ -130,17 +130,20 @@ function responseJson(a: { contactId: unknown; contactName: string; kind: Respon
 const NOTICE_TEXT: Record<TripNotificationKind, (name: string, dest: string) => string> = {
   trip_started: (n, d) => `${n} started a trip to ${d}.`,
   sos: (n) => `${n} pressed SOS. Call them now.`,
-  missed_checkin: (n, d) => `${n} has not confirmed arrival at ${d}.`,
+  buddy_nudge: (n) => `${n} missed a check-in. You are their buddy, so please check on them.`,
+  missed_checkin: (n, d) => `${n} did not answer a check-in on the way to ${d}.`,
   arrived: (n, d) => `${n} arrived safely at ${d}.`,
   sos_stopped: (n, d) => `${n} stopped the SOS and is safe. The trip to ${d} goes on.`,
 };
 
-/** Creates one in-app notice per follower. Safe to call twice for the same event. */
-export async function notifyFollowers(tripId: string, kind: TripNotificationKind): Promise<void> {
+const REPEATABLE = new Set<TripNotificationKind>(['sos', 'sos_stopped', 'buddy_nudge', 'missed_checkin']);
+
+/** Keeps one in-app notice per follower, trip and kind. A repeatable kind becomes unread news again. */
+export async function notifyFollowers(tripId: string, kind: TripNotificationKind, onlyUserId?: string): Promise<void> {
   const trip = await TripModel.findById(tripId);
   if (!trip) return;
   const owner = await UserModel.findById(trip.userId).select('name');
-  const followers = await tripViewerIds(trip);
+  const followers = (await tripViewerIds(trip)).filter((id) => !onlyUserId || id === onlyUserId);
   if (followers.length === 0) return;
   const name = owner?.name ?? 'Someone in your family';
   const silent = kind === 'sos' && Boolean(trip.duress);
@@ -153,13 +156,32 @@ export async function notifyFollowers(tripId: string, kind: TripNotificationKind
     followers.map((id) => new mongoose.Types.ObjectId(id)).map((uid) => ({
       updateOne: {
         filter: { userId: uid, kind, tripId: trip._id },
-        // A silent SOS replaces an earlier "call them now" notice for the same trip.
-        update: silent
+        // These can happen again on the same trip, and each time is news. This also lets a
+        // silent SOS replace an earlier "call them now" notice.
+        update: REPEATABLE.has(kind)
           ? { $set: news, $setOnInsert: { fromUserId: trip.userId } }
           : { $setOnInsert: { fromUserId: trip.userId, ...news } },
         upsert: true,
       },
     })),
+  );
+}
+
+/** Tells the traveller that their circle now knows they did not answer. */
+export async function notifyMissedOwnCheckin(tripId: string): Promise<void> {
+  const trip = await TripModel.findById(tripId).select('userId duress');
+  if (!trip || trip.duress) return;
+  await NotificationModel.updateOne(
+    { userId: trip.userId, kind: 'missed_checkin', tripId: trip._id },
+    {
+      $set: {
+        text: 'You missed a check-in, so your circle was told. No SOS was sent.',
+        readAt: null,
+        createdAt: new Date(),
+      },
+      $setOnInsert: { fromUserId: trip.userId },
+    },
+    { upsert: true },
   );
 }
 
@@ -276,12 +298,14 @@ export async function listNotifications(userId: string) {
       case 'sos': return trip?.status === 'sos';
       case 'sos_still_open': return trip?.status === 'sos' && !trip.duress;
       case 'missed_checkin': return trip?.status === 'alert';
+      case 'buddy_nudge': return trip?.status === 'checkin_due' || trip?.status === 'alert';
       default: return true;
     }
   });
   const notices = await connectionNotices(userId);
   const notifications = [...notices, ...items.map((n) => ({
-      id: String(n._id),
+      // Changes when the same notice becomes news again, so the app shows its banner again.
+      id: `${n._id}-${n.createdAt.getTime()}`,
       kind: n.kind,
       text: n.text,
       fromUserId: String(n.fromUserId),

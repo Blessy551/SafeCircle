@@ -39,6 +39,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   bool _shakeRunning = false;
   bool _restoring = false;
   StreamSubscription<void>? _delivery;
+  StreamSubscription<String>? _refusedExtension;
   int _session = 0;
   bool _endingTrip = false;
   Map<String, dynamic>? _notice;
@@ -46,6 +47,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   Timer? _ackTimer;
   final Map<String, DateTime> _ackShownAt = {};
 
+  static const _urgentKinds = {'sos', 'missed_checkin', 'buddy_nudge'};
   static const _openStatuses = {'active', 'checkin_due', 'alert', 'sos'};
 
   /// Screens where floating trip UI would get in the way: the SOS flow itself,
@@ -193,6 +195,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     _delivery = ref.read(outboxServiceProvider).emergencyDelivered.listen((_) {
       if (mounted) unawaited(_restoreActiveTrip());
     });
+    // The check-in is still waiting for an answer, so ask again, without "Not yet".
+    _refusedExtension = ref.read(outboxServiceProvider).extensionRefused.listen((tripId) {
+      if (!mounted || ref.read(activeTripProvider)?['_id'] != tripId) return;
+      ref.read(extensionsUsedUpProvider.notifier).state = true;
+      ref.read(checkinDueProvider.notifier).state = true;
+    });
     _shake = ref.read(shakeServiceProvider);
     widget.router.routerDelegate.addListener(_onRouteChanged);
     if (kIsWeb) {
@@ -276,6 +284,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   void dispose() {
     widget.router.routerDelegate.removeListener(_onRouteChanged);
     _delivery?.cancel();
+    _refusedExtension?.cancel();
     _lifecycle?.dispose();
     _shake.stop();
     _ackTimer?.cancel();
@@ -287,6 +296,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     ref.listen<Map<String, dynamic>?>(activeTripProvider, (prev, next) {
       if ((prev != null) != (next != null)) _syncWakelock(next != null);
       if (prev?['_id'] != next?['_id']) {
+        ref.read(extensionsUsedUpProvider.notifier).state = false;
         ref.read(checkinDueProvider.notifier).state = next?['status'] == 'checkin_due';
       }
       _syncTracking(next);
@@ -332,15 +342,15 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       final fresh = next.fresh.where((n) => n['kind'] != 'on_the_way').toList();
       if (fresh.isEmpty) return;
       final urgent = fresh.firstWhere(
-        (n) => n['kind'] == 'sos' || n['kind'] == 'missed_checkin',
+        (n) => _urgentKinds.contains(n['kind']),
         orElse: () => fresh.first,
       );
       if (urgent['kind'] == 'connection_lost' &&
-          (current?['kind'] == 'sos' || current?['kind'] == 'missed_checkin') &&
+          _urgentKinds.contains(current?['kind']) &&
           next.items.any((n) => n['id'] == current?['id'] && n['read'] != true)) {
         return;
       }
-      if (urgent['kind'] == 'sos' || urgent['kind'] == 'missed_checkin') {
+      if (_urgentKinds.contains(urgent['kind'])) {
         if (kIsWeb) WebBridge.playAlertTone();
         Haptics.vibrate(800);
       }
@@ -487,7 +497,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
             notice: notice,
             onView: () {
               setState(() => _notice = null);
-              widget.router.push('/family/person/${notice['fromUserId']}');
+              openNotice(widget.router, notice, ref.read(authProvider).user?['id'] as String?);
             },
             onClose: () => setState(() => _notice = null),
           ),
@@ -615,7 +625,7 @@ class _FamilyNoticeBanner extends StatelessWidget {
     final icon = switch (notice['kind']) {
       'connection_lost' => LucideIcons.wifiOff,
       'sos' => LucideIcons.siren,
-      'missed_checkin' => LucideIcons.bellRing,
+      'missed_checkin' || 'buddy_nudge' => LucideIcons.bellRing,
       'arrived' => LucideIcons.badgeCheck,
       _ => LucideIcons.navigation,
     };

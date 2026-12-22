@@ -312,9 +312,10 @@ class _CircleStatusCard extends StatelessWidget {
       body = 'Add the people who should know you got home safe.';
       onTap = () => context.go('/circle');
     } else if (help.isNotEmpty) {
-      urgent = true;
-      final p = help.first;
-      title = status(p) == 'sos' ? '${first(p)} sent an SOS' : '${first(p)} may need help';
+      // An SOS comes before a missed check-in, and only an SOS is red.
+      final p = help.firstWhere((p) => status(p) == 'sos', orElse: () => help.first);
+      urgent = status(p) == 'sos';
+      title = status(p) == 'sos' ? '${first(p)} sent an SOS' : '${first(p)} missed a check-in';
       body = 'Tap to see where they are now.';
       onTap = () => context.push('/family/person/${p['userId']}');
     } else if (disconnected.isNotEmpty) {

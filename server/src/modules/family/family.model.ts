@@ -1,7 +1,7 @@
 import { privateField } from '../../lib/locationCrypto.js';
 import mongoose, { type Document, Schema, type Types } from 'mongoose';
 
-export type TripNotificationKind = 'trip_started' | 'sos' | 'missed_checkin' | 'arrived' | 'sos_stopped';
+export type TripNotificationKind = 'trip_started' | 'sos' | 'buddy_nudge' | 'missed_checkin' | 'arrived' | 'sos_stopped';
 export type NotificationKind =
   | TripNotificationKind
   | 'contact_removed'
@@ -35,6 +35,7 @@ const notificationSchema = new Schema<INotification>(
       enum: [
         'trip_started',
         'sos',
+        'buddy_nudge',
         'missed_checkin',
         'arrived',
         'sos_stopped',
@@ -63,7 +64,7 @@ const notificationSchema = new Schema<INotification>(
 );
 // One notice per trip event per person (and per contact for on_the_way). Trip-less notices
 // are not deduplicated here. Named apart from older indexes so init() does not conflict on
-// existing databases; drop `userId_1_kind_1_tripId_1` and `notice_once_per_trip` there if present.
+// existing databases; dropOldNoticeIndexes() removes those.
 notificationSchema.index(
   { userId: 1, kind: 1, tripId: 1, contactId: 1 },
   {
@@ -76,3 +77,16 @@ notificationSchema.index(
 notificationSchema.set('toJSON', { getters: true, virtuals: false });
 
 export const NotificationModel = mongoose.model<INotification>('Notification', notificationSchema);
+
+const OLD_INDEXES = ['userId_1_kind_1_tripId_1', 'notice_once_per_trip'];
+
+/**
+ * Databases from the first release have a unique index that also covers notices without a trip,
+ * so a person could get only one circle invitation, one "joined" and so on. Safe to run again.
+ */
+export async function dropOldNoticeIndexes(): Promise<string[]> {
+  const present = (await NotificationModel.collection.indexes()).map((i) => i.name);
+  const old = OLD_INDEXES.filter((name) => present.includes(name));
+  for (const name of old) await NotificationModel.collection.dropIndex(name);
+  return old;
+}

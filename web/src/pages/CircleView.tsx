@@ -534,7 +534,7 @@ export function CircleView() {
               <div className="sc-banner-alert" role="alert" aria-live="assertive">
                 <AlertTriangle size={26} aria-hidden="true" />
                 <div>
-                  <div>Alert sent: {screen.data.trip.userName} missed a safety check-in.</div>
+                  <div>{screen.data.trip.userName} did not answer a check-in. This is not an SOS.</div>
                   <div style={{ fontSize: 16, fontWeight: 400, marginTop: 4 }}>
                     Please call or message them to confirm they are safe.
                   </div>

@@ -132,6 +132,17 @@ void main() {
     expect(queue.pendingCount, 2);
   });
 
+  test('a refused "not yet" is reported, not dropped in silence', () async {
+    final refused = <String>[];
+    queue.extensionRefused.listen(refused.add);
+    await add('1', 'checkin', {'tripId': 't', 'answer': 'not_yet'});
+    api.failure = ApiException(409, 'MAX_EXTENSIONS_REACHED', 'Twice already');
+    await queue.flush();
+    await pumpEventQueue();
+    expect(refused, ['t']);
+    expect(queue.pendingCount, 0);
+  });
+
   test('ended trip locations retire while an emergency stays queued', () async {
     await add('1', 'locations', {'tripId': 't', 'points': [1]});
     await add('2', 'sos', {'triggeredBy': 'button'});

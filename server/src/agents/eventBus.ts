@@ -34,6 +34,11 @@ export interface EventMap {
     tripId: string;
     checkinId: string;
   };
+  /** Nobody answered: the buddy hears it first, before the rest of the circle. */
+  'checkin.buddy_due': {
+    tripId: string;
+    buddyUserId: string;
+  };
   'sos.triggered': {
     tripId: string;
     sosId: string;
@@ -47,6 +52,8 @@ export interface EventMap {
     contactId?: string;
     summary?: string;
     windowKey?: string;
+    /** Leave out everyone with an account: they hear it in the app. */
+    emailOnlyPeople?: boolean;
   };
   /** The traveller stopped an SOS with the safe PIN and the trip goes on. */
   'sos.stopped': {

@@ -63,7 +63,7 @@ If the socket is down, the client polls `GET /share/:token` every 10 s.
 `location.received, risk.detected, checkin.requested, checkin.answered, checkin.missed, sos.triggered, alert.requested, trip.arrived, trip.ended`
 
 ## Agents (deterministic, no LLM in the decision path)
-- **Risk agent** on `location.received`: apply section 6 and 9 rules. Emit `risk.detected` at most once per 5 minutes per type. Read thresholds from config.
+- **Risk agent** on `location.received`: apply section 6 and 9 rules. Emit `risk.detected` at most once per 30 minutes per type. Read thresholds from config.
 - **Check-in agent**: owns the ladder. Creates timers for prompt, re-prompt, buddy nudge, circle alert. Handles answers: safe, not_yet (max 2, +10 min), help.
 - **Dispatcher agent** on `alert.requested`: build recipients, write `alerts` docs as `pending` with `idempotencyKey = tripId:reason:contactId:window`. It does not send.
 - **messageWriter**: if `LLM_ENABLED`, ask the LLM for a one-line summary with a 3 s timeout. On any failure use the template. Never block dispatch.
@@ -75,11 +75,10 @@ If the socket is down, the client polls `GET /share/:token` every 10 s.
 ```ts
 interface AlertProvider { send(a: { channel: 'email'|'sms'; to: string; subject?: string; body: string }): Promise<{ id: string }> }
 ```
-Implementations: console (dev default), SES (email), SNS (SMS). Worker picks `pending` or `retry` alerts, backoff 5 s, 15 s, 45 s, max 5, then `failed`. Email goes for every reason. SMS only for `sos`, `missed_checkin`, `buddy_nudge`. Every alert contains name, reason, time, last location link and that contact's own share link.
+Implementations: console (dev default), SES (email), SNS (SMS). Worker picks `pending` or `retry` alerts, backoff 5 s, 15 s, 45 s, max 5, then `failed`. Email goes for every reason. SMS only for `sos`, `sos_stopped`, `sos_reminder` and `trip_started`. A missed check-in emails only contacts with no account. Every alert contains name, reason, time, last location link and that contact's own share link.
 
 Templates (plain text, no emoji, SMS under 160 chars):
 - SMS SOS: `SafeCircle: {name} pressed SOS at {time}. Live location: {link} Please call them now.`
-- SMS missed check-in: `SafeCircle: {name} has not confirmed arrival. Last seen {time}. Live: {link}`
 - Email all-clear: `{name} has arrived safely. You no longer need to follow this trip.`
 - Quiet SOS uses the normal SOS wording.
 

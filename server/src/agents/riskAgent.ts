@@ -1,4 +1,4 @@
-import { haversineMeters, pointToSegmentMeters } from '../lib/geo.js';
+import { haversineMeters } from '../lib/geo.js';
 import { encodeGeohash, geohashNeighbors } from '../lib/geohash.js';
 import { RiskEventModel } from '../modules/checkins/riskEvents.model.js';
 import { LocationModel, MAX_ACCURACY_METERS } from '../modules/locations/locations.model.js';
@@ -7,12 +7,15 @@ import { eventBus } from './eventBus.js';
 
 export const RISK_CONFIG = {
   maxAccuracyMeters: MAX_ACCURACY_METERS,
-  coldStartCorridorMeters: 500,
+  // With no learned route, a point is off the way when going through it would make the trip this
+  // much longer than the straight line. Roads turn, so distance from the line itself says little.
+  coldStartDetourFactor: 1.5,
+  coldStartMinDetourMeters: 1000,
   consecutiveDeviationRequired: 2,
   longStopRadiusMeters: 30,
-  longStopDurationMs: 5 * 60 * 1000,
+  longStopDurationMs: 15 * 60 * 1000,
   longStopMinDestDistanceMeters: 100,
-  cooldownMs: 5 * 60 * 1000,
+  cooldownMs: 30 * 60 * 1000,
 };
 
 const consecutiveDeviations = new Map<string, { count: number; time: number }>();
@@ -86,6 +89,12 @@ export async function evaluateLocations(payload: {
   const origin = trip.origin ?? { lat: validPoints[0].lat, lng: validPoints[0].lng };
   const dest = { lat: trip.destination.lat, lng: trip.destination.lng };
 
+  const straight = haversineMeters(origin, dest);
+  const maxViaPoint = Math.max(
+    straight * RISK_CONFIG.coldStartDetourFactor,
+    straight + RISK_CONFIG.coldStartMinDetourMeters,
+  );
+
   let learnedCells: Set<string> | null = null;
   if (expectedCellsResolver.fn) {
     learnedCells = await expectedCellsResolver.fn(String(trip.userId), origin, dest);
@@ -101,8 +110,7 @@ export async function evaluateLocations(payload: {
       const neighborhood = [cell, ...geohashNeighbors(cell)];
       deviated = neighborhood.every((c) => !learnedCells!.has(c));
     } else {
-      const dist = pointToSegmentMeters(pt, origin, dest);
-      deviated = dist > RISK_CONFIG.coldStartCorridorMeters;
+      deviated = haversineMeters(origin, pt) + haversineMeters(pt, dest) > maxViaPoint;
     }
 
     if (deviated) {
@@ -127,17 +135,11 @@ export async function evaluateLocations(payload: {
   const distToDest = haversineMeters(latest, dest);
   if (distToDest > RISK_CONFIG.longStopMinDestDistanceMeters) {
     const windowStart = new Date(latest.ts.getTime() - RISK_CONFIG.longStopDurationMs);
-    const history = await LocationModel.find({
-      tripId: trip._id,
-      accuracy: { $lte: RISK_CONFIG.maxAccuracyMeters },
-      ts: { $lte: latest.ts },
-    })
-      .sort({ ts: -1 })
-      .limit(100);
-
-    const olderPoint = history.find((h) => h.ts <= windowStart);
-    if (olderPoint) {
-      const windowPoints = history.filter((h) => h.ts >= olderPoint.ts);
+    const accurate = { tripId: trip._id, accuracy: { $lte: RISK_CONFIG.maxAccuracyMeters } };
+    const olderPoint = await LocationModel.findOne({ ...accurate, ts: { $lte: windowStart } }).sort({ ts: -1 });
+    // Most points are on the move; only a stopped traveller needs the whole window read.
+    if (olderPoint && haversineMeters(olderPoint, latest) <= RISK_CONFIG.longStopRadiusMeters) {
+      const windowPoints = await LocationModel.find({ ...accurate, ts: { $gte: olderPoint.ts, $lte: latest.ts } });
       const allWithinRadius =
         windowPoints.length >= 2 &&
         windowPoints.every(

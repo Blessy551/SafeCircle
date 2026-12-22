@@ -57,6 +57,10 @@ class OutboxService {
   int get generation => _generation;
   final _delivered = StreamController<void>.broadcast();
   final _uploads = StreamController<String>.broadcast();
+  final _extensionRefused = StreamController<String>.broadcast();
+
+  /// The trip whose "Not yet" answer was refused: it has no extensions left.
+  Stream<String> get extensionRefused => _extensionRefused.stream;
   Stream<String> get locationDelivered => _uploads.stream;
   Stream<void> get emergencyDelivered => _delivered.stream;
 
@@ -204,6 +208,7 @@ class OutboxService {
               const {'TRIP_ENDED', 'TRIP_NOT_FOUND', 'MAX_EXTENSIONS_REACHED',
                 'INVALID_TRIP_TRANSITION'}.contains(error.code)) {
             await box.deleteAll(ids);
+            if (error.code == 'MAX_EXTENSIONS_REACHED') _extensionRefused.add(entry.payload['tripId'] as String);
             continue;
           }
           debugPrint('Offline ${entry.type} delivery deferred: ${error.runtimeType}');
@@ -254,6 +259,7 @@ class OutboxService {
   void dispose() {
     _generation++;
     _uploads.close();
+    _extensionRefused.close();
     _delivered.close();
     _connSub?.cancel();
     _sosRetryTimer?.cancel();

@@ -20,7 +20,7 @@ SafeCircle runs as a **website** (Flutter web) with a lightweight **circle view*
 - **Fake call** that looks and sounds real: a looping ringtone, vibration, a caller voice with natural pauses, a call timer, and a Quiet SOS that sends silently.
 - **Family.** Link family members by circle email or a family group with an invite code. See everyone's trip status on the home screen. When a family member starts a trip, sends an SOS, misses a check-in or arrives, everyone gets an in-app notice plus email or SMS.
 - **Check-ins.** If you haven't arrived by your ETA, SafeCircle asks if you're safe. Answer "safe", "not yet" or "help".
-- **Escalation ladder.** No answer means a re-prompt, then an alert to your watchers.
+- **Escalation ladder.** No answer means a re-prompt, then an in-app notice to your circle (and one email to contacts with no account).
 - **Trusted circle.** Watchers get a link to follow your trip. Responders can acknowledge an SOS.
 - **Share links** with hashed tokens, an optional PIN, and lockout after repeated wrong PINs.
 - **Email and SMS alerts** through AWS SES and SNS. A console provider is used for local development.

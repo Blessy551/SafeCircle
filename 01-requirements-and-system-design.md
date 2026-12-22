@@ -95,11 +95,11 @@ Every transition is a single atomic update on the trip document, so state is nev
 
 1. Trigger (ETA passed or risk event): state `checkin_due`, prompt user with push, sound, vibration. 2 minute window.
 2. No answer: re-prompt once, 2 minute window.
-3. No answer and a buddy is set: nudge the buddy by email and SMS. 2 minute window.
-4. No answer: alert the whole circle, state `alert`. Repeat every 10 minutes with the latest location, max 3 times.
+3. No answer and a buddy is set: tell the buddy in the app. 2 minute window.
+4. No answer: state `alert`. The circle and the traveller get an in-app notice. Contacts with no account get one email. No SMS, no repeats, and never an SOS.
 5. SOS skips the ladder. After the cancel window, alert the whole circle at once.
 
-Risk thresholds: deviation over 300 m from the expected route for 2 consecutive points (ignore points with accuracy over 100 m). Long stop is over 5 minutes within a 30 m radius while farther than 100 m from the destination.
+Risk thresholds: deviation over 300 m from the expected route for 2 consecutive points (ignore points with accuracy over 100 m). Long stop is over 15 minutes within a 30 m radius while farther than 100 m from the destination.
 
 ## 7. Data model (MongoDB)
 
@@ -164,7 +164,7 @@ Failure modes to handle:
 1. Convert each point to a geohash of precision 7 (about 150 m cells).
 2. When a trip ends as `arrived`, store origin cell, destination cell, visited cells with counts, and the hour bucket in `routeProfiles`. Increment `tripCount`.
 3. On a new trip, look up a profile by origin and destination cell. If `tripCount` is 3 or more, the expected route is cells with count 2 or more plus their 8 neighbours. A deviation is the current cell and its neighbours all being outside the expected set for 2 consecutive points.
-4. Cold start (no profile): use a 500 m corridor around the straight line from origin to destination.
+4. Cold start (no profile): a point is off the way when going through it makes the trip over 1.5 times the straight line from origin to destination, and at least 1 km longer.
 5. Unusual hour for this route: shorten the check-in interval. Do not raise an alert on this alone.
 6. Where an LLM is used: it writes a one-line plain-language summary for the alert ("Riya left her usual route near the metro 6 minutes ago"). Detection never depends on it. Be clear about this split in the demo.
 

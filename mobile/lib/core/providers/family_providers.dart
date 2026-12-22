@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../services/web/web_bridge.dart';
 import 'app_providers.dart';
 
@@ -36,6 +37,10 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
   final Set<String> _seen = {};
   bool _primed = false;
   int _generation = 0;
+  int? _session;
+
+  /// Trouble that is still going on. The server lists these only while the trip is in that state.
+  static const _ongoing = {'sos', 'missed_checkin', 'buddy_nudge'};
 
   static const _interval = Duration(seconds: 15);
 
@@ -48,6 +53,10 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
   }
 
   void _sync(bool authenticated) {
+    // The auth state also changes when a profile or PIN is saved; only a new session starts over.
+    final session = authenticated ? _ref.read(apiClientProvider).session : null;
+    if (authenticated && session == _session) return;
+    _session = session;
     _generation++;
     _timer?.cancel();
     _timer = null;
@@ -68,10 +77,10 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
       final res = await _ref.read(apiClientProvider).request('GET', '/notifications', timeout: const Duration(seconds: 12));
       if (!mounted || generation != _generation) return;
       final items = List<Map<String, dynamic>>.from((res['notifications'] as List?) ?? []);
-      // The first load after sign-in is history, not news.
-      final fresh = _primed
-          ? items.where((n) => n['read'] != true && !_seen.contains(n['id'])).toList()
-          : <Map<String, dynamic>>[];
+      // The first load after sign-in is history, not news, except for trouble that is still going on.
+      final fresh = items
+          .where((n) => n['read'] != true && !_seen.contains(n['id']) && (_primed || _ongoing.contains(n['kind'])))
+          .toList();
       _seen.addAll(items.map((n) => n['id'] as String));
       _primed = true;
       state = NotificationsState(unread: (res['unread'] as num?)?.toInt() ?? 0, items: items, fresh: fresh);
@@ -115,6 +124,17 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
 final notificationsProvider = StateNotifierProvider<NotificationsNotifier, NotificationsState>(
   (ref) => NotificationsNotifier(ref),
 );
+
+/// Opens what a notice is about: the circles, the user's own trip, or the person it came from.
+void openNotice(GoRouter router, Map<String, dynamic> notice, String? myId) {
+  if ((notice['kind'] as String? ?? '').startsWith('circle_')) {
+    router.go('/circle');
+  } else if (notice['fromUserId'] == myId) {
+    router.go('/live-trip');
+  } else {
+    router.push('/family/person/${notice['fromUserId']}');
+  }
+}
 
 /// Short written status, never color alone.
 String personStatusText(Map<String, dynamic> person) {

@@ -128,6 +128,19 @@ void main() {
     await _teardown(tester);
   });
 
+  testWidgets('check-in panel stops offering more time once both extensions are used', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [extensionsUsedUpProvider.overrideWith((ref) => true)],
+      child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: CheckinPanel(onHelp: (_) {}, onAnswered: (_) {}, onSafe: () async => true),
+      ))),
+    ));
+    expect(find.text('Need more time'), findsNothing);
+    expect(find.textContaining('already asked for more time twice'), findsOneWidget);
+    expect(find.text('I need help'), findsOneWidget);
+    await _teardown(tester);
+  });
+
   testWidgets('phone check-in has a reachable help action and reuses its queued id', (tester) async {
     tester.view.physicalSize = const Size(390, 760);
     tester.view.devicePixelRatio = 1;

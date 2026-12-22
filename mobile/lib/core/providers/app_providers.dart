@@ -189,3 +189,6 @@ final motionPermissionProvider =
 
 /// Set when the server reports `checkin_due`; drives the in-page banner.
 final checkinDueProvider = StateProvider<bool>((ref) => false);
+
+/// The server refused "Not yet" because this trip already used both of its extensions.
+final extensionsUsedUpProvider = StateProvider<bool>((ref) => false);
