@@ -166,6 +166,7 @@ void main() {
     testWidgets('a time the user chose stays when the mode changes', (tester) async {
       final api = _FakeApi();
       await _open(tester, api);
+      await _tap(tester, 'Arrive by');
       await _tap(tester, '45 min');
       await _tap(tester, 'Walk');
       expect(find.text('12.5 km · about 2 h 47 min on foot'), findsOneWidget);
