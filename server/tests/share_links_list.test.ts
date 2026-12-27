@@ -84,7 +84,7 @@ describe('GET /trips/:id/share-links', () => {
     const token = await register('Riya', 'riya@example.com');
     const { tripId, created } = await startTrip(token);
     const revoked = created.find((l) => l.contactName === 'Bhai')!;
-    await request(app).delete(`/trips/${tripId}/share-links/${revoked.contactId}`).set(auth(token));
+    await request(app).delete(`/trips/${tripId}/share-links/${revoked.contactId}`).set(auth(token)).send({ pin: '1357' });
     const res = await list(token, tripId);
     expect(res.body.shareLinks).toHaveLength(1);
     expect(res.body.shareLinks[0].contactId).not.toBe(revoked.contactId);

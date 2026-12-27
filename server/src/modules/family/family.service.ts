@@ -139,11 +139,19 @@ const NOTICE_TEXT: Record<TripNotificationKind, (name: string, dest: string) => 
 const REPEATABLE = new Set<TripNotificationKind>(['sos', 'sos_stopped', 'buddy_nudge', 'missed_checkin']);
 
 /** Keeps one in-app notice per follower, trip and kind. A repeatable kind becomes unread news again. */
-export async function notifyFollowers(tripId: string, kind: TripNotificationKind, onlyUserId?: string): Promise<void> {
+export async function notifyFollowers(
+  tripId: string,
+  kind: TripNotificationKind,
+  onlyUserId?: string,
+  circleIds?: string[],
+): Promise<void> {
   const trip = await TripModel.findById(tripId);
   if (!trip) return;
   const owner = await UserModel.findById(trip.userId).select('name');
-  const followers = (await tripViewerIds(trip)).filter((id) => !onlyUserId || id === onlyUserId);
+  const audience = circleIds
+    ? { userId: trip.userId, circleIds: circleIds.map((id) => new mongoose.Types.ObjectId(id)) }
+    : trip;
+  const followers = (await tripViewerIds(audience)).filter((id) => !onlyUserId || id === onlyUserId);
   if (followers.length === 0) return;
   const name = owner?.name ?? 'Someone in your family';
   const silent = kind === 'sos' && Boolean(trip.duress);

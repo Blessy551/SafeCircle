@@ -54,9 +54,32 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
   final generation = outbox.generation;
   final sosId = const Uuid().v4();
   final pressedAt = DateTime.now().toUtc().toIso8601String();
-  final trip = ref.read(activeTripProvider);
+  final tripId = ref.read(activeTripProvider)?['_id'] as String?;
+
+  OutboxEntry entry(Map<String, dynamic>? loc) => OutboxEntry(
+        id: sosId,
+        type: 'sos',
+        payload: {
+          'tripId': tripId,
+          'triggeredBy': triggeredBy,
+          if (loc != null) 'location': loc,
+        },
+        createdAt: pressedAt,
+      );
+  // Saved before anything slow, so closing the app now cannot lose the SOS.
+  var saved = false;
+  Future<void> save(Map<String, dynamic>? loc) async {
+    try {
+      await outbox.hold(entry(loc), owner, generation);
+      saved = true;
+    } catch (error) {
+      debugPrint('Could not save SOS: ${error.runtimeType}');
+    }
+  }
+
+  await save(null);
   final loc = await quickLocation(ref);
-  final tripId = trip?['_id'] as String?;
+  if (loc != null) await save(loc);
   final body = {
     'sosId': sosId,
     'triggeredBy': triggeredBy,
@@ -69,6 +92,7 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
     final res = await api
         .request('POST', tripId != null ? '/trips/$tripId/sos' : '/me/sos', body: body)
         .timeout(const Duration(seconds: 8));
+    await outbox.discard(sosId);
     final serverTrip = res['trip'] as Map<String, dynamic>?;
     // No trip was running, or the one here had already ended on the server.
     final openedTrip = serverTrip != null && serverTrip['_id'] != tripId;
@@ -89,30 +113,18 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
     final alerted = links.map((l) => '${l['contactName']} (${l['role']})').toList();
     return SosResult(SosOutcome.delivered, alerted: alerted, location: loc);
   } on ApiException catch (e) {
-    if (e.code == 'NO_CONTACTS') return SosResult(SosOutcome.noContacts, location: loc);
+    if (e.code == 'NO_CONTACTS') {
+      await outbox.discard(sosId);
+      return SosResult(SosOutcome.noContacts, location: loc);
+    }
   } catch (_) {
     // Offline or slow network: fall through to the outbox.
   }
 
-  try {
-    await outbox.enqueueFor(
-        OutboxEntry(
-          id: sosId,
-          type: 'sos',
-          payload: {
-            'tripId': tripId,
-            'triggeredBy': triggeredBy,
-            if (loc != null) 'location': loc,
-          },
-          createdAt: pressedAt,
-        ),
-        owner,
-        generation,
-      );
-  } catch (error) {
-    debugPrint('Could not queue SOS: ${error.runtimeType}');
-    return SosResult(SosOutcome.failed, location: loc);
-  }
+  // The queue takes over. If saving failed earlier, this is one more try.
+  if (!saved) await save(loc);
+  if (!saved) return SosResult(SosOutcome.failed, location: loc);
+  outbox.release(sosId);
   return SosResult(SosOutcome.queued, location: loc);
 }
 

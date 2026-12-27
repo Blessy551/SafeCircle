@@ -1,8 +1,17 @@
 import { z } from 'zod';
 import { verifyPinSchema } from '../auth/auth.schema.js';
 
+/**
+ * The server builds SOS ids with these prefixes from trip and check-in ids. A client that could
+ * send one could take it in advance and make the real one fail, the duress PIN included.
+ */
+const RESERVED_SOS_ID = /^(duress-|checkin-help-)/;
+
 export const triggerSosSchema = z.object({
-  sosId: z.string().min(1, 'sosId is required'),
+  sosId: z
+    .string()
+    .min(1, 'sosId is required')
+    .refine((id) => !RESERVED_SOS_ID.test(id), 'This sosId is reserved.'),
   triggeredBy: z.enum(['button', 'shake', 'quiet']).default('button'),
   location: z
     .object({

@@ -124,11 +124,30 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
             ? 'You stop seeing trips shared with it. ${others.first['name']} becomes the owner.'
             : 'You stop seeing trips shared with it, and its members stop seeing trips you share with it.';
     if (!await _confirm('Leave ${circle['name']}?', body, 'Leave')) return;
+    void left() {
+      _toast('You left ${circle['name']}.');
+      context.go('/circle');
+    }
+
+    // Your email-only people stop getting your alerts, so it takes the PIN, like removing them.
+    final cutsPeopleOff = circle['isOwner'] == true &&
+        ((circle['emailOnly'] as List?) ?? const []).isNotEmpty &&
+        ref.read(authProvider).user?['hasSafePin'] == true;
+    if (cutsPeopleOff) {
+      final ok = await _withPin(
+        title: 'Leave ${circle['name']}?',
+        message: 'Enter your safe PIN. Its email-only people stop getting your alerts.',
+        confirm: 'Leave',
+        hideKey: 'circle:$_id',
+        action: (pin) => ref.read(apiClientProvider).request('POST', '/circles/$_id/leave', body: {'pin': pin}),
+      );
+      if (ok && mounted) left();
+      return;
+    }
     await _run(() async {
       await ref.read(apiClientProvider).request('POST', '/circles/$_id/leave');
       refreshCircles(ref);
-      _toast('You left ${circle['name']}.');
-      if (mounted) context.go('/circle');
+      if (mounted) left();
     });
   }
 

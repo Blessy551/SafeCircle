@@ -261,8 +261,8 @@ export type PinOutcome =
 
 /**
  * Checks a PIN against the safe PIN (and the duress PIN) and keeps the failed-attempt
- * counter. Counting is atomic: parallel guesses cannot all read the same old count and
- * slip past the lockout.
+ * counter. An attempt is claimed before the PIN is compared, so guesses sent in parallel
+ * cannot all be checked before the lockout is set.
  */
 async function attemptPin(userId: string, pin: string): Promise<PinOutcome> {
   const user = await UserModel.findById(userId);
@@ -286,30 +286,33 @@ async function attemptPin(userId: string, pin: string): Promise<PinOutcome> {
     return { kind: 'locked', lockedUntilMs: user.pinLockedUntil.getTime() };
   }
 
-  const isSafe = await bcrypt.compare(pin, user.safePinHash);
-  const isDuress = !isSafe && user.duressPinHash ? await bcrypt.compare(pin, user.duressPinHash) : false;
-  if (isSafe || isDuress) {
-    if (user.pinFailedAttempts > 0) {
-      await UserModel.updateOne({ _id: user._id }, { $set: { pinFailedAttempts: 0 } });
-    }
-    return { kind: 'ok', mode: isSafe ? 'cancel' : 'duress' };
-  }
-
-  const updated = await UserModel.findOneAndUpdate(
-    { _id: user._id },
+  const claimed = await UserModel.findOneAndUpdate(
+    { _id: user._id, pinLockedUntil: null, pinFailedAttempts: { $not: { $gte: MAX_PIN_ATTEMPTS } } },
     { $inc: { pinFailedAttempts: 1 } },
     { new: true },
   );
-  const failed = updated?.pinFailedAttempts ?? MAX_PIN_ATTEMPTS;
-  if (failed < MAX_PIN_ATTEMPTS) {
-    return { kind: 'wrong', attemptsLeft: MAX_PIN_ATTEMPTS - failed };
+  if (!claimed) return lockPin(String(user._id), now);
+
+  const isSafe = await bcrypt.compare(pin, user.safePinHash);
+  const isDuress = !isSafe && user.duressPinHash ? await bcrypt.compare(pin, user.duressPinHash) : false;
+  if (isSafe || isDuress) {
+    await UserModel.updateOne({ _id: user._id }, { $set: { pinFailedAttempts: 0, pinLockedUntil: null } });
+    return { kind: 'ok', mode: isSafe ? 'cancel' : 'duress' };
   }
 
+  if (claimed.pinFailedAttempts < MAX_PIN_ATTEMPTS) {
+    return { kind: 'wrong', attemptsLeft: MAX_PIN_ATTEMPTS - claimed.pinFailedAttempts };
+  }
+  return lockPin(String(user._id), now);
+}
+
+/** Locks the PIN, or reports the lock that is already there. */
+async function lockPin(userId: string, now: Date): Promise<PinOutcome> {
   await UserModel.updateOne(
-    { _id: user._id, $or: [{ pinLockedUntil: null }, { pinLockedUntil: { $lte: now } }] },
+    { _id: userId, $or: [{ pinLockedUntil: null }, { pinLockedUntil: { $lte: now } }] },
     { $set: { pinLockedUntil: new Date(now.getTime() + PIN_LOCK_MS) } },
   );
-  const fresh = await UserModel.findById(user._id).select('pinLockedUntil');
+  const fresh = await UserModel.findById(userId).select('pinLockedUntil');
   const lockedUntil = fresh?.pinLockedUntil ?? new Date(now.getTime() + PIN_LOCK_MS);
   return { kind: 'locked', lockedUntilMs: lockedUntil.getTime() };
 }

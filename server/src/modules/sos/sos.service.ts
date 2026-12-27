@@ -4,9 +4,10 @@ import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { cancelTimersForTrip, scheduleTimer } from '../../timers/timerService.js';
 import { requirePin } from '../auth/auth.service.js';
-import { circleIdsOf, widenToAllCircles } from '../trips/followers.service.js';
+import { disconnectShareLinks } from '../../realtime/socket.js';
+import { circleIdsOf, narrowToPickedCircles, widenToAllCircles } from '../trips/followers.service.js';
 import { OPEN_STATUSES, isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
-import { emitStatus, getTrip, isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
+import { emitStatus, getTrip, isTransitionConflict, STALE_AFTER_MS, startTrip, transitionTripStatus } from '../trips/trips.service.js';
 import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
 
 /** The position sent with an SOS is as old as the press, so it must not look newer than that. */
@@ -297,6 +298,13 @@ export async function stopTripSos(
   await cancelTimersForTrip(tripId, ['eta_due']);
   await scheduleTimer('eta_due', tripId, dueAt, { eta: eta.getTime() });
 
-  eventBus.emit('sos.stopped', { tripId: String(resumed._id), stopId: input.stopId });
-  return { trip: resumed };
+  // The one "SOS still open" reminder ends the stale checks, so the resumed trip starts its own.
+  await cancelTimersForTrip(tripId, ['trip_stale']);
+  await scheduleTimer('trip_stale', tripId, new Date(Date.now() + STALE_AFTER_MS));
+
+  // Everyone who got the SOS must hear it was stopped, so they are named before the trip narrows.
+  const circleIds = resumed.circleIds.map(String);
+  disconnectShareLinks(await narrowToPickedCircles(tripId));
+  eventBus.emit('sos.stopped', { tripId: String(resumed._id), stopId: input.stopId, circleIds });
+  return { trip: (await TripModel.findById(tripId)) ?? resumed };
 }

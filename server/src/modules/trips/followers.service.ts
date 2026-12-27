@@ -136,10 +136,17 @@ export async function widenToAllCircles(tripId: string): Promise<ITrip | null> {
   const have = new Set(trip.circleIds.map(String));
   const added = all.filter((id) => !have.has(String(id)));
 
+  if (added.length > 0) {
+    await TripModel.updateOne(
+      { _id: trip._id, pickedCircleIds: null },
+      { $set: { pickedCircleIds: trip.circleIds } },
+    );
+  }
+
   if (trip.duress && !trip.duress.shownCircleIds) {
     await TripModel.updateOne(
       { _id: trip._id, duress: { $ne: null }, 'duress.shownCircleIds': { $exists: false } },
-      { $set: { 'duress.shownCircleIds': trip.circleIds } },
+      { $set: { 'duress.shownCircleIds': trip.pickedCircleIds ?? trip.circleIds } },
     );
   }
   const updated =
@@ -149,6 +156,27 @@ export async function widenToAllCircles(tripId: string): Promise<ITrip | null> {
   if (!updated) return null;
   await ensureShareLinks(updated);
   return updated;
+}
+
+/**
+ * After an SOS is stopped the trip goes back to the circles the traveller picked, and the people
+ * the SOS added lose their links. Returns the revoked link ids, whose sockets the caller kicks.
+ */
+export async function narrowToPickedCircles(tripId: string): Promise<string[]> {
+  const trip = await TripModel.findById(tripId);
+  if (!trip?.pickedCircleIds) return [];
+  const narrowed = await TripModel.findOneAndUpdate(
+    { _id: trip._id },
+    { $set: { circleIds: trip.pickedCircleIds }, $unset: { pickedCircleIds: 1 } },
+    { new: true },
+  );
+  if (!narrowed) return [];
+  const stay = new Set((await tripRecipients(narrowed)).map((r) => r.id));
+  const links = await ShareLinkModel.find({ tripId: narrowed._id, revokedAt: null });
+  const gone = links.filter((l) => !stay.has(recipientIdOf(l))).map((l) => l._id);
+  if (gone.length === 0) return [];
+  await ShareLinkModel.updateMany({ _id: { $in: gone } }, { $set: { revokedAt: new Date() } });
+  return gone.map(String);
 }
 
 /**

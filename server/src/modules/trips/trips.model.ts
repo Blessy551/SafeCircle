@@ -34,6 +34,8 @@ export interface ITrip extends Document {
   userId: Types.ObjectId;
   /** The circles this trip is shared with. An SOS widens it to every circle of the traveller. */
   circleIds: Types.ObjectId[];
+  /** What the traveller picked, kept while an SOS has widened `circleIds`. */
+  pickedCircleIds?: Types.ObjectId[] | null;
   /** A member of one of the trip's circles, nudged first when a check-in is missed. */
   buddyUserId?: Types.ObjectId | null;
   origin?: { lat: number; lng: number } | null;
@@ -95,6 +97,7 @@ const tripSchema = new Schema<ITrip>(
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     circleIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Circle' }], default: [], index: true },
     buddyUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    pickedCircleIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Circle' }], default: undefined },
     origin: { ...privateField<ITrip['origin']>('origin'), default: null },
     destination: privateField<ITrip['destination']>('destination', true),
     expectedArrival: { type: Date, required: true },
@@ -145,6 +148,7 @@ const tripSchema = new Schema<ITrip>(
         // Server bookkeeping; under duress even its name would hint at an SOS.
         delete ret.sosReminderAt;
         delete ret.sosStopId;
+        delete ret.pickedCircleIds;
         if (duress) {
           ret.status = duress.shownStatus;
           if (duress.shownCircleIds) ret.circleIds = duress.shownCircleIds;

@@ -45,6 +45,8 @@ export async function handleAlertRequested(payload: {
   summary?: string;
   windowKey?: string;
   emailOnlyPeople?: boolean;
+  /** Who to tell, when that is not the trip's circles of this moment. */
+  circleIds?: string[];
 }): Promise<void> {
   const trip = await TripModel.findById(payload.tripId);
   if (!trip) return;
@@ -53,7 +55,11 @@ export async function handleAlertRequested(payload: {
   const userName = user?.name ?? 'Your friend';
 
   // The trip's circles, once per person (after an SOS that is every circle of the traveller).
-  let recipients = await tripRecipients(trip);
+  let recipients = await tripRecipients(
+    payload.circleIds
+      ? { userId: trip.userId, circleIds: payload.circleIds.map((id) => new mongoose.Types.ObjectId(id)) }
+      : trip,
+  );
   if (payload.contactId) recipients = recipients.filter((r) => r.id === payload.contactId);
   if (payload.emailOnlyPeople) recipients = recipients.filter((r) => r.kind === 'emailOnly');
   if (recipients.length === 0) return;
@@ -157,7 +163,12 @@ export function registerDispatcherAgent(): void {
 
   // Everyone who got the SOS hears it was stopped, once per stop.
   eventBus.on('sos.stopped', (payload) =>
-    handleAlertRequested({ tripId: payload.tripId, reason: 'sos_stopped', windowKey: `sos-stopped-${payload.stopId}` }),
+    handleAlertRequested({
+      tripId: payload.tripId,
+      reason: 'sos_stopped',
+      windowKey: `sos-stopped-${payload.stopId}`,
+      circleIds: payload.circleIds,
+    }),
   );
 
   eventBus.on('trip.arrived', async (payload) => {

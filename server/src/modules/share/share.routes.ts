@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { type AuthRequest, requireAuth } from '../auth/auth.middleware.js';
+import { verifyPinSchema } from '../auth/auth.schema.js';
 import * as shareService from './share.service.js';
 
 export const tripShareLinksRouter = Router({ mergeParams: true });
@@ -21,7 +22,8 @@ tripShareLinksRouter.get('/', async (req: AuthRequest, res, next) => {
 
 tripShareLinksRouter.delete('/:contactId', async (req: AuthRequest, res, next) => {
   try {
-    await shareService.revokeShareLink(req.userId!, String(req.params.id), String(req.params.contactId));
+    const { pin } = verifyPinSchema.partial().parse(req.body ?? {});
+    await shareService.revokeShareLink(req.userId!, String(req.params.id), String(req.params.contactId), pin);
     res.status(204).send();
   } catch (err) {
     next(err);

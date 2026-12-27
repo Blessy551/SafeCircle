@@ -11,10 +11,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _Api extends ApiClient {
   _Api() : super(tokenStore: PrefsTokenStore());
+  final signOuts = <Map<String, dynamic>>[];
   @override
   Future<Map<String, dynamic>> request(String method, String path,
-          {Map<String, dynamic>? body, bool auth = true, Duration? timeout}) async =>
-      {'routes': <Object>[]};
+      {Map<String, dynamic>? body, bool auth = true, Duration? timeout}) async {
+    if (path == '/me/sign-out') signOuts.add(body!);
+    return {'routes': <Object>[]};
+  }
 }
 
 class _Outbox extends OutboxService {
@@ -31,22 +34,24 @@ class _Outbox extends OutboxService {
 }
 
 class _SignedIn extends AuthNotifier {
-  _SignedIn(super.api) {
-    state = const AuthState(loading: false, authenticated: true, user: {'name': 'Riya', 'email': 'r@example.com'});
+  _SignedIn(super.api, {bool hasPin = false}) {
+    state = AuthState(loading: false, authenticated: true, user: {'name': 'Riya', 'email': 'r@example.com', 'hasSafePin': hasPin});
   }
 }
 
-Future<(_Outbox, ProviderContainer)> _open(WidgetTester tester, {required bool pendingSos}) async {
+Future<(_Outbox, ProviderContainer)> _open(WidgetTester tester,
+    {required bool pendingSos, bool onTrip = false, _Api? server}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = const Size(900, 3000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final api = _Api();
+  final api = server ?? _Api();
   final outbox = _Outbox(pendingSos);
   final container = ProviderContainer(overrides: [
     apiClientProvider.overrideWithValue(api),
     outboxServiceProvider.overrideWithValue(outbox),
-    authProvider.overrideWith((ref) => _SignedIn(api)),
+    authProvider.overrideWith((ref) => _SignedIn(api, hasPin: onTrip)),
+    if (onTrip) activeTripProvider.overrideWith((ref) => {'_id': 't1', 'status': 'active'}),
   ]);
   addTearDown(container.dispose);
   await tester.pumpWidget(UncontrolledProviderScope(
@@ -87,6 +92,28 @@ void main() {
     final (outbox, container) = await _open(tester, pendingSos: false);
     await _tapSignOut(tester);
     expect(find.byType(AlertDialog), findsNothing);
+    expect(outbox.clears, 1);
+    expect(container.read(authProvider).authenticated, isFalse);
+  });
+
+  testWidgets('during a trip, sign-out needs the PIN, which the server checks', (tester) async {
+    final api = _Api();
+    final (outbox, container) = await _open(tester, pendingSos: false, onTrip: true, server: api);
+    await _tapSignOut(tester);
+    expect(find.text('Enter your PIN to sign out'), findsOneWidget);
+    await tester.tap(find.text('Stay signed in'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(api.signOuts, isEmpty);
+    expect(outbox.clears, 0);
+    expect(container.read(authProvider).authenticated, isTrue);
+
+    await _tapSignOut(tester);
+    await tester.enterText(find.byType(TextField).last, '1357');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Sign out'));
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(api.signOuts.single['pin'], '1357');
     expect(outbox.clears, 1);
     expect(container.read(authProvider).authenticated, isFalse);
   });

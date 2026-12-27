@@ -7,8 +7,10 @@ import { sha256 } from '../../lib/ids.js';
 import { decryptToken } from '../../lib/tokenCrypto.js';
 import { disconnectShareLinks, emitToTrip } from '../../realtime/socket.js';
 import { UserModel } from '../auth/auth.model.js';
+import { requirePin } from '../auth/auth.service.js';
 import { ContactModel } from '../contacts/contacts.model.js';
 import { lastKnownLocation, recentRoute } from '../locations/positions.service.js';
+import { tripRecipients } from '../trips/followers.service.js';
 import { isShownOpen, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from './responderAck.model.js';
@@ -40,11 +42,19 @@ export async function listTripShareLinks(userId: string, tripId: string) {
 
   if (!isShownOpen(trip)) return [];
 
-  const links = await ShareLinkModel.find({
+  let links = await ShareLinkModel.find({
     tripId: trip._id,
     revokedAt: null,
     expiresAt: { $gt: new Date() },
   });
+  // Under duress the people an SOS added must not show: they would give the SOS away.
+  const shownCircleIds = trip.duress?.shownCircleIds;
+  if (shownCircleIds) {
+    const shown = new Set(
+      (await tripRecipients({ userId: trip.userId, circleIds: shownCircleIds })).map((r) => r.id),
+    );
+    links = links.filter((l) => shown.has(recipientIdOf(l)));
+  }
   const legacy = await legacyContacts(links.filter((l) => !l.recipientName).map((l) => l.contactId).filter((id) => id != null));
 
   return links.flatMap((l) => {
@@ -71,6 +81,7 @@ export async function revokeShareLink(
   userId: string,
   tripId: string,
   contactId: string,
+  pin?: string,
 ): Promise<void> {
   if (!mongoose.Types.ObjectId.isValid(tripId) || !mongoose.Types.ObjectId.isValid(contactId)) {
     throw new AppError(400, 'INVALID_ID', 'Invalid id.');
@@ -78,6 +89,11 @@ export async function revokeShareLink(
   const trip = await TripModel.findOne({ _id: tripId, userId });
   if (!trip) {
     throw new AppError(404, 'TRIP_NOT_FOUND', 'Trip not found.');
+  }
+
+  if (isShownOpen(trip) && (await UserModel.exists({ _id: userId, safePinHash: { $ne: null } }))) {
+    // The duress PIN answers like success and cuts nobody off.
+    if ((await requirePin(userId, pin)) === 'duress') return;
   }
 
   const link = await ShareLinkModel.findOneAndUpdate(
@@ -93,6 +109,14 @@ export async function revokeShareLink(
     throw new AppError(404, 'SHARE_LINK_NOT_FOUND', 'Share link not found.');
   }
   disconnectShareLinks([String(link._id)]);
+}
+
+async function lockLink(linkId: string, now: Date): Promise<AppError> {
+  await ShareLinkModel.updateOne(
+    { _id: linkId, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] },
+    { $set: { lockedUntil: new Date(now.getTime() + PIN_LOCK_MINUTES * 60 * 1000) } },
+  );
+  return new AppError(429, 'PIN_LOCKED', 'Too many wrong PIN attempts. Please wait 15 minutes before trying again.');
 }
 
 export async function resolveAndValidateShareLink(
@@ -143,35 +167,20 @@ export async function resolveAndValidateShareLink(
       throw new AppError(401, 'PIN_REQUIRED', 'Enter the PIN to view this trip.');
     }
 
-    const match = await bcrypt.compare(pinHeader, link.pinHash);
-    if (!match) {
-      // Count atomically. A read-then-write count lets parallel guesses all see the
-      // same old value, so the lockout could be bypassed by firing guesses at once.
-      const updated = await ShareLinkModel.findOneAndUpdate(
-        { _id: link._id },
-        { $inc: { failedPinAttempts: 1 } },
-        { new: true },
-      );
-      if (updated && updated.failedPinAttempts >= MAX_PIN_ATTEMPTS) {
-        await ShareLinkModel.updateOne(
-          { _id: link._id, $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] },
-          { $set: { lockedUntil: new Date(now.getTime() + PIN_LOCK_MINUTES * 60 * 1000) } },
-        );
-        throw new AppError(
-          429,
-          'PIN_LOCKED',
-          'Too many wrong PIN attempts. Please wait 15 minutes before trying again.',
-        );
-      }
+    // Claimed before the compare, so guesses sent in parallel cannot all be checked before
+    // the lock is set.
+    const claimed = await ShareLinkModel.findOneAndUpdate(
+      { _id: link._id, lockedUntil: null, failedPinAttempts: { $not: { $gte: MAX_PIN_ATTEMPTS } } },
+      { $inc: { failedPinAttempts: 1 } },
+      { new: true },
+    );
+    if (!claimed) throw await lockLink(String(link._id), now);
+
+    if (!(await bcrypt.compare(pinHeader, link.pinHash))) {
+      if (claimed.failedPinAttempts >= MAX_PIN_ATTEMPTS) throw await lockLink(String(link._id), now);
       throw new AppError(401, 'INVALID_PIN', 'Incorrect PIN. Please try again.');
     }
-
-    if (link.failedPinAttempts > 0 || link.lockedUntil) {
-      await ShareLinkModel.updateOne(
-        { _id: link._id },
-        { $set: { failedPinAttempts: 0, lockedUntil: null } },
-      );
-    }
+    await ShareLinkModel.updateOne({ _id: link._id }, { $set: { failedPinAttempts: 0, lockedUntil: null } });
   }
 
   return link;

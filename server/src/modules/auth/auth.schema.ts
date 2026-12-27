@@ -61,3 +61,11 @@ export const deleteAccountSchema = z.object({
   password: z.string().min(1).max(200),
   pin: z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits').optional(),
 });
+
+/** POST /me/sign-out. `sosId` is used only if the PIN is the duress PIN. */
+export const signOutSchema = z.object({
+  sosId: z.string().uuid(),
+  pin: verifyPinSchema.shape.pin.optional(),
+  location: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
+  refreshToken: z.string().min(1).optional(),
+});

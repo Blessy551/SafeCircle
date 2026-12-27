@@ -16,6 +16,8 @@ export async function answerCheckin(
     answer: 'safe' | 'not_yet' | 'help';
     pin?: string;
     location?: { lat: number; lng: number };
+    pressedAt?: string;
+    queuedForMs?: number;
   },
 ) {
   const trip = await TripModel.findOne({ _id: tripId, userId });
@@ -51,6 +53,10 @@ export async function answerCheckin(
     // Asked on the way, before the arrival time: the plan has not changed, so the arrival time
     // stays and none of the extensions is used up.
     const asked = await CheckinModel.findOne({ tripId: trip._id, checkinId: trip.activeCheckinId });
+    // Given before this question was asked: it answered an earlier one, so this one stays open.
+    if (asked && input.queuedForMs !== undefined && Date.now() - input.queuedForMs < asked.promptedAt.getTime()) {
+      return { trip };
+    }
     const onTheWay = Boolean(asked && asked.reason !== 'eta_passed' && trip.expectedArrival.getTime() > Date.now());
     const inc = { extensions: onTheWay ? 0 : 1 };
     if (!onTheWay && trip.extensions >= LADDER_CONFIG.maxExtensions) {
@@ -113,6 +119,8 @@ export async function answerCheckin(
   const sosRes = await triggerTripSos(userId, tripId, {
     sosId: `checkin-help-${input.checkinId}`,
     triggeredBy: 'button',
+    location: input.location,
+    pressedAt: input.pressedAt,
   });
   if (sosRes.deduplicated) return sosRes;
   await CheckinModel.updateOne(

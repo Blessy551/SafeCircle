@@ -36,6 +36,19 @@ class OutboxEntry {
       );
 }
 
+/// A queued check-in answer as sent to the server, with how long it waited.
+Map<String, dynamic> queuedCheckinBody(OutboxEntry entry, DateTime now) {
+  final at = DateTime.tryParse(entry.createdAt);
+  final waited = at == null ? 0 : now.toUtc().difference(at).inMilliseconds;
+  return {
+    'checkinId': entry.id,
+    'answer': entry.payload['answer'],
+    'pressedAt': entry.createdAt,
+    'queuedForMs': waited < 0 ? 0 : waited,
+    if (entry.payload['location'] != null) 'location': entry.payload['location'],
+  };
+}
+
 /// A queued SOS as sent to the server. It may have waited offline, so it says when it was pressed.
 Map<String, dynamic> queuedSosBody(OutboxEntry entry) => {
       'sosId': entry.id,
@@ -54,6 +67,10 @@ class OutboxService {
   bool _flushAgain = false;
   int _generation = 0;
   String? _lastDeliveredHelp;
+
+  /// Saved while something else is sending them. Held in memory only, so after the app is
+  /// killed the queue sends them.
+  final _held = <String>{};
   int get generation => _generation;
   final _delivered = StreamController<void>.broadcast();
   final _uploads = StreamController<String>.broadcast();
@@ -129,11 +146,42 @@ class OutboxService {
   }
 
   Future<void> enqueueFor(OutboxEntry entry, String? account, int generation) async {
+    await _save(entry, account, generation);
+    unawaited(flush());
+  }
+
+  Future<void> _save(OutboxEntry entry, String? account, int generation) async {
     if (generation != _generation) throw StateError('The queue was cleared.');
     if (account == null) throw StateError('Sign in to save a pending request.');
     final box = _box ??= await Hive.openBox<Map>(_boxName);
     await box.put(entry.id, {...entry.toMap(), 'accountId': account});
+  }
+
+  /// Saves [entry] without sending it: the caller is sending it right now. Call [discard] once
+  /// the server has it, or [release] to let the queue take over.
+  Future<void> hold(OutboxEntry entry, String? account, int generation) async {
+    _held.add(entry.id);
+    try {
+      await _save(entry, account, generation);
+    } catch (_) {
+      _held.remove(entry.id);
+      rethrow;
+    }
+  }
+
+  void release(String id) {
+    _held.remove(id);
     unawaited(flush());
+  }
+
+  Future<void> discard(String id) async {
+    try {
+      await _box?.delete(id);
+    } catch (e) {
+      // Sent twice at worst: the server knows it by its id.
+      debugPrint('Could not remove a sent entry: $e');
+    }
+    _held.remove(id);
   }
 
   /// Observe the original help request without creating a second SOS.
@@ -165,7 +213,7 @@ class OutboxService {
     final session = _api.session;
     bool valid() => generation == _generation && session == _api.session;
     try {
-      final entries = box.values.where(_owned).toList();
+      final entries = box.values.where((e) => _owned(e) && !_held.contains(e['id'])).toList();
       entries.sort((a, b) {
         if (_urgent(a) != _urgent(b)) return _urgent(a) ? -1 : 1;
         return (a['createdAt'] as String).compareTo(b['createdAt'] as String);
@@ -248,10 +296,8 @@ class OutboxService {
         }
         break;
       case 'checkin':
-        await _api.request('POST', '/trips/$tripId/checkin', body: {
-          'checkinId': entry.id,
-          'answer': entry.payload['answer'],
-        }, timeout: const Duration(seconds: 8));
+        await _api.request('POST', '/trips/$tripId/checkin',
+            body: queuedCheckinBody(entry, DateTime.now()), timeout: const Duration(seconds: 8));
         break;
     }
   }

@@ -8,11 +8,13 @@ import {
   refreshSchema,
   registerSchema,
   resetPasswordSchema,
+  signOutSchema,
   updateMeSchema,
   verifyEmailSchema,
   verifyPinSchema,
 } from './auth.schema.js';
 import * as authService from './auth.service.js';
+import { signOut } from './signOut.service.js';
 
 export const authRouter = Router();
 export const meRouter = Router();
@@ -121,6 +123,15 @@ meRouter.delete('/', requireAuth, async (req: AuthRequest, res, next) => {
   try {
     const data = deleteAccountSchema.parse(req.body ?? {});
     await deleteAccount(req.userId!, data);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+meRouter.post('/sign-out', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    await signOut(req.userId!, signOutSchema.parse(req.body));
     res.status(204).send();
   } catch (err) {
     next(err);

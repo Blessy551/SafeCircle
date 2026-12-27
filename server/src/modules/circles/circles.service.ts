@@ -278,8 +278,16 @@ export async function removeMember(
  * A member leaves. An owner who leaves hands the circle to the longest-standing member; the last
  * person out deletes it.
  */
-export async function leaveCircle(userId: string, circleId: string): Promise<void> {
+export async function leaveCircle(userId: string, circleId: string, pin?: string): Promise<void> {
   const circle = await memberCircle(userId, circleId);
+  // Leaving a circle you own cuts off its email-only people, like removing them one by one.
+  if (
+    isOwner(circle, userId) &&
+    circle.emailOnly.length > 0 &&
+    (await UserModel.exists({ _id: userId, safePinHash: { $ne: null } }))
+  ) {
+    if ((await requirePin(userId, pin)) === 'duress') return;
+  }
   const rest = circle.members
     .filter((m) => String(m.userId) !== userId)
     .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime());

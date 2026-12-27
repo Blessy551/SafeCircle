@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:uuid/uuid.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
@@ -15,6 +16,9 @@ import 'edit_profile_dialog.dart';
 import 'nav_side_picker.dart';
 import 'pin_setup_screen.dart';
 import '../../core/widgets/nav_pill_room.dart';
+import '../../core/widgets/pin_gate_dialog.dart';
+import '../../services/api/api_client.dart';
+import '../../services/sos/sos_sender.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -102,7 +106,53 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
       if (go != true || !mounted) return;
     }
+    if (!await _endSession() || !mounted) return;
     await signOutAndClearDevice(ref);
+  }
+
+  /// Ends the session on the server too. While a trip is open or an SOS is waiting this needs the
+  /// PIN, so it returns false when the user backs out. The server answers the safe and the duress
+  /// PIN alike.
+  Future<bool> _endSession() async {
+    final api = ref.read(apiClientProvider);
+    final hasPin = ref.read(authProvider).user?['hasSafePin'] == true;
+    final needsPin = hasPin &&
+        (ref.read(activeTripProvider) != null || ref.read(outboxServiceProvider).hasPendingSos);
+    final sosId = const Uuid().v4();
+    Future<void> send([String? pin, Map<String, dynamic>? location]) async {
+      await api.request('POST', '/me/sign-out', timeout: const Duration(seconds: 8), body: {
+        'sosId': sosId,
+        if (api.refreshToken != null) 'refreshToken': api.refreshToken,
+        if (pin != null) 'pin': pin,
+        if (location != null) 'location': location,
+      });
+    }
+
+    if (!needsPin) {
+      try {
+        await send();
+        return true;
+      } on ApiException catch (e) {
+        // A trip this screen did not know about. Anything else, such as no signal, must not
+        // keep someone without a trip signed in.
+        if (e.code != 'PIN_REQUIRED') return true;
+      } catch (e) {
+        debugPrint('Could not end the session on the server: $e');
+        return true;
+      }
+    }
+    if (!mounted) return false;
+    final location = quickLocation(ref);
+    final result = await showPinGateDialog(
+      context,
+      title: 'Enter your PIN to sign out',
+      message: 'A trip is open. Signing out stops sharing your location from this phone.',
+      confirmLabel: 'Sign out',
+      backLabel: 'Stay signed in',
+      failureText: 'Could not sign out. Check your connection and try again.',
+      submit: (pin) async => send(pin, await location),
+    );
+    return result != null;
   }
 
 
