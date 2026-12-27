@@ -158,21 +158,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onArrived: () => confirmSafeOnTrip(context, ref),
               onOpen: () => context.go('/live-trip'),
             ),
-      const SizedBox(height: 20),
-      _CircleStatusCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
+      const SizedBox(height: 12),
+      // Only speaks up when someone is out or needs help; otherwise the circles card is enough.
+      list.any(_needsAttention)
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _CircleStatusCard(list: list),
+            )
+          : const SizedBox.shrink(),
+      _QuickActions(fakeCallLabel: s.fakeCall),
+      const SizedBox(height: 12),
+      _MyCircleCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
       const SizedBox(height: 12),
       PillDock(
         builder: (context, height) => _LiveMapCard(
           map: _buildMap(onTrip),
+          title: onTrip.isEmpty ? 'Where you are' : 'Where your circle is',
+          mapHeight: onTrip.isEmpty ? 232 : 280,
           locating: _locating,
           onCenter: () => _locate(ask: true),
           height: height,
         ),
       ),
-      const SizedBox(height: 12),
-      _QuickActions(fakeCallLabel: s.fakeCall),
-      const SizedBox(height: 12),
-      _MyCircleCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
     ];
 
     return Align(
@@ -278,16 +285,19 @@ class _Greeting extends StatelessWidget {
   }
 }
 
+bool _needsAttention(Map<String, dynamic> person) {
+  final trip = person['trip'] as Map?;
+  return trip?['open'] == true || trip?['status'] == 'sos' || trip?['status'] == 'alert';
+}
+
 /// Navy card that sums up the circle in one line, with a row of faces.
 class _CircleStatusCard extends StatelessWidget {
-  final AsyncValue<List<Map<String, dynamic>>> people;
-  final VoidCallback onRetry;
+  final List<Map<String, dynamic>> list;
 
-  const _CircleStatusCard({required this.people, required this.onRetry});
+  const _CircleStatusCard({required this.list});
 
   @override
   Widget build(BuildContext context) {
-    final list = people.valueOrNull ?? const <Map<String, dynamic>>[];
     String status(Map<String, dynamic> p) => ((p['trip'] as Map?)?['status'] as String?) ?? '';
     bool open(Map<String, dynamic> p) => (p['trip'] as Map?)?['open'] == true;
     String first(Map<String, dynamic> p) => ((p['name'] as String?) ?? '').split(' ').first;
@@ -298,20 +308,9 @@ class _CircleStatusCard extends StatelessWidget {
 
     late final String title;
     late final String body;
-    VoidCallback? onTap;
+    late final VoidCallback onTap;
     var urgent = false;
-    if (people.hasError && list.isEmpty) {
-      title = 'Could not reach your circle';
-      body = 'Check your connection and try again.';
-      onTap = onRetry;
-    } else if (people.isLoading && list.isEmpty) {
-      title = 'Checking on your circle';
-      body = 'One moment.';
-    } else if (list.isEmpty) {
-      title = 'Build your circle';
-      body = 'Add the people who should know you got home safe.';
-      onTap = () => context.go('/circle');
-    } else if (help.isNotEmpty) {
+    if (help.isNotEmpty) {
       // An SOS comes before a missed check-in, and only an SOS is red.
       final p = help.firstWhere((p) => status(p) == 'sos', orElse: () => help.first);
       urgent = status(p) == 'sos';
@@ -323,19 +322,15 @@ class _CircleStatusCard extends StatelessWidget {
       title = 'No updates from ${first(p)}';
       body = 'Their connection may be offline. Last contact was at least 2 minutes ago.';
       onTap = () => context.push('/family/person/${p['userId']}');
-    } else if (travelling.isNotEmpty) {
+    } else {
       title = travelling.length == 1 ? '${first(travelling.first)} is on a trip' : '${travelling.length} people on a trip';
       body = 'Their trips are on the map below. Tap to follow.';
       onTap = () => context.go('/following');
-    } else {
-      title = 'No trips right now';
-      body = '${list.length} ${list.length == 1 ? 'person' : 'people'} in your circles. Their trips show up here.';
-      onTap = () => context.go('/circle');
     }
 
-    final faces = (help.isNotEmpty ? help : (travelling.isNotEmpty ? travelling : list)).toList();
+    final faces = help.isNotEmpty ? help : travelling;
     return Semantics(
-      button: onTap != null,
+      button: true,
       label: 'Circle status. $title. $body',
       excludeSemantics: true,
       child: Material(
@@ -467,7 +462,17 @@ class _LiveMapCard extends StatelessWidget {
   /// Set in side mode, so the card matches the upright pill beside it; the map takes up the rest.
   final double? height;
 
-  const _LiveMapCard({required this.map, required this.locating, required this.onCenter, this.height});
+  final String title;
+  final double mapHeight;
+
+  const _LiveMapCard({
+    required this.map,
+    required this.title,
+    required this.mapHeight,
+    required this.locating,
+    required this.onCenter,
+    this.height,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -483,7 +488,7 @@ class _LiveMapCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
             child: Row(
               children: [
-                const Expanded(child: _CardTitle(eyebrow: 'Live map', title: 'Where your circle is')),
+                Expanded(child: _CardTitle(eyebrow: 'Live map', title: title)),
                 TextButton.icon(
                   onPressed: locating ? null : onCenter,
                   style: TextButton.styleFrom(
@@ -499,7 +504,7 @@ class _LiveMapCard extends StatelessWidget {
               ],
             ),
           ),
-          if (height == null) SizedBox(height: 280, child: mapView) else Expanded(child: mapView),
+          if (height == null) SizedBox(height: mapHeight, child: mapView) else Expanded(child: mapView),
         ],
       ),
     );
@@ -602,7 +607,7 @@ class _YouAreHere extends StatelessWidget {
   );
 }
 
-/// Three clean white action cards: Fake call, Safe places, Following.
+/// The two things to reach quickly without starting a trip.
 class _QuickActions extends StatelessWidget {
   final String fakeCallLabel;
 
@@ -633,16 +638,6 @@ class _QuickActions extends StatelessWidget {
               onTap: () => context.go('/places'),
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _Tile(
-              title: 'Following',
-              subtitle: 'Who is on a trip',
-              icon: LucideIcons.usersRound,
-              tint: AppTokens.lilacSoft,
-              onTap: () => context.go('/following'),
-            ),
-          ),
         ],
       ),
     );
@@ -666,32 +661,31 @@ class _Tile extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: AppTokens.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            padding: const EdgeInsets.all(12),
+            child: Row(
               children: [
                 Container(
-                  width: 38,
-                  height: 38,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-                  child: Icon(icon, color: AppTokens.navy, size: 19),
+                  child: Icon(icon, color: AppTokens.navy, size: 20),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppTokens.ink),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppTokens.ink)),
+                      Text(subtitle, style: const TextStyle(fontSize: 12.5, color: AppTokens.inkMuted)),
+                    ],
+                  ),
                 ),
-
               ],
             ),
           ),
@@ -767,7 +761,7 @@ class _MyCircleCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           if (people.hasError && list.isEmpty) ...[
             Text('Could not load your circles\' trips. Check your connection and try again.', style: t.bodyMedium),
             const SizedBox(height: 8),
@@ -791,6 +785,15 @@ class _MyCircleCard extends StatelessWidget {
               _PersonRow(person: p),
               const SizedBox(height: 10),
             ],
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => context.go('/following'),
+              style: TextButton.styleFrom(foregroundColor: AppTokens.navy),
+              icon: const Icon(LucideIcons.history, size: 18),
+              label: const Text('Trip activity'),
+            ),
+          ),
         ],
       ),
     );
