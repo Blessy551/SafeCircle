@@ -9,6 +9,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/widgets/route_map.dart';
+import '../../core/layout/breakpoints.dart';
+import 'home_map_sheet.dart';
 import '../../core/lifecycle/app_on_screen.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
@@ -142,24 +144,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final list = people.valueOrNull ?? const <Map<String, dynamic>>[];
     final onTrip = [for (final p in list) if ((p['trip'] as Map?)?['open'] == true) p];
 
-    // Every slot keeps its place whether or not a trip is running, so the map below is
-    // never rebuilt from scratch when the trip card comes or goes.
+    final tripCard = activeTrip == null
+        ? _WalkHomeCard(
+            onStart: () => context.go('/start-trip'),
+          )
+        : TripStatusCard(
+            trip: activeTrip,
+            status: shownTripStatus(ref.watch(tripSocketProvider), activeTrip),
+            arrivedLabel: "I'm safe",
+            onArrived: () => confirmSafeOnTrip(context, ref),
+            onOpen: () => context.go('/live-trip'),
+          );
+    final circleStatus = _CircleStatusCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider));
+    final quickActions = _QuickActions(fakeCallLabel: s.fakeCall);
+    final myCircle = _MyCircleCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider));
+
+    if (context.isMobile) {
+      // Someone asking for help goes above everything, where the closed sheet shows it.
+      final urgent = list.any((p) {
+        final status = (p['trip'] as Map?)?['status'];
+        return status == 'sos' || status == 'alert';
+      });
+      const gap = SizedBox(height: 12);
+      return HomeMapSheet(
+        map: _buildMap(onTrip),
+        sharingText: activeTrip?['emergencySosId'] != null
+            ? 'SOS active. Sharing with your circle'
+            : activeTrip != null
+                ? 'Sharing live with your circle'
+                : 'Nobody can see your location',
+        sharing: activeTrip != null,
+        locating: _locating,
+        onCenter: () => _locate(ask: true),
+        peek: activeTrip != null || urgent ? 0.62 : 0.52,
+        children: [
+          if (urgent) ...[circleStatus, gap],
+          tripCard,
+          gap,
+          quickActions,
+          gap,
+          if (!urgent) ...[circleStatus, gap],
+          myCircle,
+        ],
+      );
+    }
+
+    // Wider screens have room for the map and the cards on one page. Every slot keeps its
+    // place whether or not a trip is running, so the map is never rebuilt from scratch.
     final children = <Widget>[
       _Greeting(firstName: firstName, onTrip: activeTrip != null, emergency: activeTrip?['emergencySosId'] != null),
       const SizedBox(height: 14),
-      activeTrip == null
-          ? _WalkHomeCard(
-              onStart: () => context.go('/start-trip'),
-            )
-          : TripStatusCard(
-              trip: activeTrip,
-              status: shownTripStatus(ref.watch(tripSocketProvider), activeTrip),
-              arrivedLabel: "I'm safe",
-              onArrived: () => confirmSafeOnTrip(context, ref),
-              onOpen: () => context.go('/live-trip'),
-            ),
+      tripCard,
       const SizedBox(height: 20),
-      _CircleStatusCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
+      circleStatus,
       const SizedBox(height: 12),
       PillDock(
         builder: (context, height) => _LiveMapCard(
@@ -170,9 +207,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
       const SizedBox(height: 12),
-      _QuickActions(fakeCallLabel: s.fakeCall),
+      quickActions,
       const SizedBox(height: 12),
-      _MyCircleCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
+      myCircle,
     ];
 
     return Align(
@@ -433,8 +470,8 @@ class _LocationOff extends StatelessWidget {
     return ColoredBox(
       color: AppTokens.mint,
       child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 64, 24, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
