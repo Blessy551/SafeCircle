@@ -322,7 +322,9 @@ void main() {
     await _visit(tester, '/start-trip');
     await tester.tap(find.byType(FlutterMap));
     await _settle(tester);
+    await _tap(tester, 'Trip note');
     await tester.enterText(find.byType(TextFormField).last, 'Blue jacket');
+    await _tap(tester, 'Arrive by');
     await _tap(tester, '1 hour');
 
     final start = find.widgetWithText(FilledButton, 'Start trip');

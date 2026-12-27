@@ -12,6 +12,7 @@ import '../../core/widgets/route_map.dart';
 import '../../core/lifecycle/app_on_screen.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
+import '../../core/providers/recent_destinations.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/page_header.dart';
@@ -148,8 +149,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _Greeting(firstName: firstName, onTrip: activeTrip != null, emergency: activeTrip?['emergencySosId'] != null),
       const SizedBox(height: 14),
       activeTrip == null
-          ? _WalkHomeCard(
-              onStart: () => context.go('/start-trip'),
+          ? _WhereToCard(
+              recent: ref.watch(recentDestinationsProvider).valueOrNull ?? const [],
+              onPick: (place) => context.go('/start-trip', extra: place),
             )
           : TripStatusCard(
               trip: activeTrip,
@@ -158,8 +160,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onArrived: () => confirmSafeOnTrip(context, ref),
               onOpen: () => context.go('/live-trip'),
             ),
-      const SizedBox(height: 20),
-      _CircleStatusCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
+      // When all is calm the faces below say enough. Anything else gets the card, red for an SOS.
+      if (_calm(people.hasError, list))
+        const SizedBox(height: 12)
+      else
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: _CircleStatusCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
+        ),
+      _ShortcutRow(people: list, fakeCallLabel: s.fakeCall),
       const SizedBox(height: 12),
       PillDock(
         builder: (context, height) => _LiveMapCard(
@@ -169,8 +178,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           height: height,
         ),
       ),
-      const SizedBox(height: 12),
-      _QuickActions(fakeCallLabel: s.fakeCall),
       const SizedBox(height: 12),
       _MyCircleCard(people: people, onRetry: () => ref.invalidate(familyStatusProvider)),
     ];
@@ -183,6 +190,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     );
   }
+
+  static bool _calm(bool failed, List<Map<String, dynamic>> people) =>
+      !failed &&
+      people.isNotEmpty &&
+      people.every((p) {
+        final trip = p['trip'] as Map?;
+        return trip?['open'] != true && trip?['status'] != 'sos' && trip?['status'] != 'alert';
+      });
 
   Widget _buildMap(List<Map<String, dynamic>> onTrip) {
     final markers = <Marker>[
@@ -248,11 +263,6 @@ class _Greeting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final greeting = firstName.isEmpty ? '${_timeGreeting()}.' : '${_timeGreeting()}, $firstName.';
-    final subtitle = emergency
-        ? 'SOS active. Your circle can follow your location.'
-        : onTrip
-            ? 'Your trip is live. Your circle can follow your route.'
-            : 'You are not on a trip. Nobody can see your location.';
     return Padding(
       padding: const EdgeInsets.only(left: 2, top: 6),
       child: Column(
@@ -262,14 +272,35 @@ class _Greeting extends StatelessWidget {
             header: true,
             child: Text(
               greeting,
-              style: AppFonts.display(const TextStyle(fontSize: 30, height: 1.1, fontWeight: FontWeight.w600, color: AppTokens.ink)),
+              style: AppFonts.display(const TextStyle(fontSize: 24, height: 1.15, fontWeight: FontWeight.w600, color: AppTokens.ink)),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            style: AppFonts.body(const TextStyle(fontSize: 13.5, height: 1.4, color: AppTokens.inkMuted)),
-          ),
+          const SizedBox(height: 8),
+          if (onTrip || emergency)
+            Text(
+              emergency
+                  ? 'SOS active. Your circle can follow your location.'
+                  : 'Your trip is live. Your circle can follow your route.',
+              style: AppFonts.body(const TextStyle(fontSize: 13.5, height: 1.4, color: AppTokens.inkMuted)),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(color: AppTokens.skySoft, borderRadius: BorderRadius.circular(99)),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.eyeOff, size: 15, color: AppTokens.navy),
+                  SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Nobody can see your location',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTokens.navy),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -471,33 +502,28 @@ class _LiveMapCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final mapView = Semantics(label: 'Map of you and anyone on a trip in your circles', child: map);
     return Container(
-      height: height,
+      height: height ?? 280,
       clipBehavior: Clip.antiAlias,
       decoration: AppTheme.cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
-            child: Row(
-              children: [
-                const Expanded(child: _CardTitle(eyebrow: 'Live map', title: 'Where your circle is')),
-                TextButton.icon(
-                  onPressed: locating ? null : onCenter,
-                  style: TextButton.styleFrom(
-                    backgroundColor: AppTokens.mint,
-                    foregroundColor: AppTokens.navy,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                    textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                  icon: const Icon(LucideIcons.mapPin, size: 18),
-                  label: Text(locating ? 'Finding you' : 'Center map'),
-                ),
-              ],
+          Positioned.fill(child: mapView),
+          Positioned(
+            top: 10,
+            right: 10,
+            child: TextButton.icon(
+              onPressed: locating ? null : onCenter,
+              style: TextButton.styleFrom(
+                backgroundColor: AppTokens.surface,
+                foregroundColor: AppTokens.navy,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              icon: const Icon(LucideIcons.locateFixed, size: 18),
+              label: Text(locating ? 'Finding you' : 'Center map'),
             ),
           ),
-          if (height == null) SizedBox(height: 280, child: mapView) else Expanded(child: mapView),
         ],
       ),
     );
@@ -600,46 +626,48 @@ class _YouAreHere extends StatelessWidget {
   );
 }
 
-/// Three clean white action cards: Fake call, Safe places, Following.
-class _QuickActions extends StatelessWidget {
+/// The first two people in your circles, then the things you reach for.
+class _ShortcutRow extends StatelessWidget {
+  final List<Map<String, dynamic>> people;
   final String fakeCallLabel;
 
-  const _QuickActions({required this.fakeCallLabel});
+  const _ShortcutRow({required this.people, required this.fakeCallLabel});
 
   @override
   Widget build(BuildContext context) {
-    return IntrinsicHeight(
+    Widget icon(IconData data, Color tint) => Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+          child: Icon(data, color: AppTokens.navy, size: 20),
+        );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+      decoration: AppTheme.cardDecoration(),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: _Tile(
-              title: fakeCallLabel,
-              subtitle: 'Leave a moment',
-              icon: LucideIcons.phoneCall,
-              tint: AppTokens.skySoft,
-              onTap: () => context.push('/fake-call'),
+          for (final p in people.take(2))
+            _Shortcut(
+              label: ((p['name'] as String?) ?? '').split(' ').first,
+              hint: 'Open ${p['name']}',
+              art: InitialsAvatar(name: (p['name'] as String?) ?? '', size: 44),
+              onTap: () => context.push('/family/person/${p['userId']}'),
             ),
+          _Shortcut(
+            label: fakeCallLabel,
+            art: icon(LucideIcons.phoneCall, AppTokens.accentSoft),
+            onTap: () => context.push('/fake-call'),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _Tile(
-              title: 'Safe places',
-              subtitle: 'Police, hospitals',
-              icon: LucideIcons.shieldCheck,
-              tint: AppTokens.accentSoft,
-              onTap: () => context.go('/places'),
-            ),
+          _Shortcut(
+            label: 'Safe places',
+            art: icon(LucideIcons.shieldCheck, AppTokens.skySoft),
+            onTap: () => context.go('/places'),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _Tile(
-              title: 'Following',
-              subtitle: 'Who is on a trip',
-              icon: LucideIcons.usersRound,
-              tint: AppTokens.lilacSoft,
-              onTap: () => context.go('/following'),
-            ),
+          _Shortcut(
+            label: 'Following',
+            art: icon(LucideIcons.usersRound, AppTokens.lilacSoft),
+            onTap: () => context.go('/following'),
           ),
         ],
       ),
@@ -647,49 +675,37 @@ class _QuickActions extends StatelessWidget {
   }
 }
 
-class _Tile extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color tint;
+class _Shortcut extends StatelessWidget {
+  final String label;
+  final String? hint;
+  final Widget art;
   final VoidCallback onTap;
 
-  const _Tile({required this.title, required this.subtitle, required this.icon, required this.tint, required this.onTap});
+  const _Shortcut({required this.label, required this.art, required this.onTap, this.hint});
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: '$title. $subtitle',
-      excludeSemantics: true,
-      child: Material(
-        color: AppTokens.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+    return Expanded(
+      child: Semantics(
+        button: true,
+        label: hint ?? label,
+        excludeSemantics: true,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-                  child: Icon(icon, color: AppTokens.navy, size: 19),
-                ),
-                const SizedBox(height: 10),
+                art,
+                const SizedBox(height: 6),
                 Text(
-                  title,
-                  maxLines: 1,
+                  label,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppTokens.ink),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppTokens.ink),
                 ),
-
               ],
             ),
           ),
@@ -699,28 +715,72 @@ class _Tile extends StatelessWidget {
   }
 }
 
-/// Keep one clear route into the trip planner.
-class _WalkHomeCard extends StatelessWidget {
-  final VoidCallback onStart;
+/// The one route into the trip planner: search, or pick a place you have been to.
+class _WhereToCard extends StatelessWidget {
+  final List<Map<String, dynamic>> recent;
+  final void Function(Map<String, dynamic>? place) onPick;
 
-  const _WalkHomeCard({required this.onStart});
+  const _WhereToCard({required this.recent, required this.onPick});
 
   @override
   Widget build(BuildContext context) {
-    return HeroCard(
-      eyebrow: 'Your next trip',
-      title: 'Where are you going?',
-      titleSize: 24,
-      child: ElevatedButton.icon(
-        onPressed: onStart,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppTokens.accent,
-          foregroundColor: AppTokens.ink,
-          minimumSize: const Size.fromHeight(48),
-        ),
-        label: const Text('Start a trip'),
-        icon: const Icon(LucideIcons.arrowRight, size: 18),
-        iconAlignment: IconAlignment.end,
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: AppTheme.heroDecoration(HeroTone.teal),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Where are you going?',
+            style: AppFonts.display(const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white)),
+          ),
+          const SizedBox(height: 12),
+          Semantics(
+            button: true,
+            label: 'Search destination. Start a trip',
+            excludeSemantics: true,
+            child: Material(
+              color: AppTokens.surface,
+              borderRadius: BorderRadius.circular(AppTokens.fieldRadius),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppTokens.fieldRadius),
+                onTap: () => onPick(null),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.search, size: 20, color: AppTokens.navy),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text('Search destination', style: TextStyle(fontSize: 15, color: AppTokens.inkMuted)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (recent.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final place in recent)
+                  ActionChip(
+                    avatar: const Icon(LucideIcons.history, size: 16, color: AppTokens.navy),
+                    label: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 200),
+                      child: Text(place['label'] as String, overflow: TextOverflow.ellipsis),
+                    ),
+                    backgroundColor: AppTokens.surface,
+                    shape: const StadiumBorder(),
+                    onPressed: () => onPick(place),
+                  ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

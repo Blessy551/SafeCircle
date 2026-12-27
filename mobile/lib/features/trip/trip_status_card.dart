@@ -48,6 +48,9 @@ class TripStatusCard extends ConsumerStatefulWidget {
   final Future<void> Function() onArrived;
   final VoidCallback? onOpen;
 
+  /// The live trip on a phone: the time left large, a progress bar instead of the timeline.
+  final bool compact;
+
   const TripStatusCard({
     super.key,
     required this.trip,
@@ -55,6 +58,7 @@ class TripStatusCard extends ConsumerStatefulWidget {
     required this.arrivedLabel,
     this.status,
     this.onOpen,
+    this.compact = false,
   });
 
   @override
@@ -111,6 +115,10 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
     final eta = emergency ? null : DateTime.tryParse((widget.trip['expectedArrival'] as String?) ?? '')?.toLocal();
     final left = eta?.difference(DateTime.now());
     final late = left != null && left.isNegative;
+    final started = DateTime.tryParse((widget.trip['createdAt'] as String?) ?? '')?.toLocal();
+    final progress = started != null && eta != null && eta.isAfter(started)
+        ? (DateTime.now().difference(started).inSeconds / eta.difference(started).inSeconds).clamp(0.05, 1.0)
+        : null;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -153,7 +161,34 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
               child: Text(note, style: t.bodyMedium?.copyWith(fontSize: 15)),
             ),
           ],
-          if (left != null) ...[
+          if (left != null && widget.compact) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: late,
+              child: Text(
+                etaCountdownText(left),
+                style: AppFonts.display(const TextStyle(
+                  fontSize: 34,
+                  height: 1.15,
+                  fontWeight: FontWeight.w600,
+                  color: AppTokens.ink,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                )),
+              ),
+            ),
+            if (progress != null) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 8,
+                  color: AppTokens.accent,
+                  backgroundColor: AppTokens.accentSoft,
+                ),
+              ),
+            ],
+          ] else if (left != null) ...[
             const SizedBox(height: 16),
             Semantics(
               liveRegion: late,
@@ -183,7 +218,7 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
               ),
             ),
           ],
-          if (!emergency) ...[
+          if (!emergency && !widget.compact) ...[
             const SizedBox(height: 20),
             TripTimeline(step: tripStepFor(status)),
           ],
