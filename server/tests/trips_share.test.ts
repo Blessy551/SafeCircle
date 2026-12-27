@@ -197,7 +197,8 @@ describe('Trips, Locations, Share Links, and State Machine', () => {
     // Revoke responder link
     const revokeRes = await request(app)
       .delete(`/trips/${tripId}/share-links/${responder.contactId}`)
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`)
+      .send({ pin: '1357' });
     expect(revokeRes.status).toBe(204);
 
     const afterRevoke = await request(app)

@@ -173,6 +173,8 @@ export function CircleView() {
   const [tileAttempt, setTileAttempt] = useState(0);
   const [tileError, setTileError] = useState(false);
   const [following, setFollowing] = useState(true);
+  // Refreshes that failed since the last good one. Also re-renders, so "x ago" keeps counting.
+  const [failedRefreshes, setFailedRefreshes] = useState(0);
   const viewRevision = useRef(0);
   const socketRef = useRef<Socket | null>(null);
   const stopFollowing = useCallback(() => setFollowing(false), []);
@@ -180,6 +182,11 @@ export function CircleView() {
   const fetchShareView = useCallback(
     async (pinValue: string) => {
       const revision = ++viewRevision.current;
+      // A passing network or server problem must not take away a map that is already on screen.
+      const showTransientError = (message: string) => {
+        setFailedRefreshes((n) => n + 1);
+        setScreen((prev) => (prev.kind === 'ready' ? prev : { kind: 'error', message }));
+      };
       try {
         const headers: Record<string, string> = {};
         if (pinValue) {
@@ -193,6 +200,7 @@ export function CircleView() {
 
         if (res.ok) {
           const snapshot = body as ShareViewData;
+          setFailedRefreshes(0);
           setScreen(prev => {
             if (prev.kind === 'ready' && prev.data.trip.id === snapshot.trip.id && prev.data.lastLocation &&
                 (!snapshot.lastLocation || Date.parse(prev.data.lastLocation.ts) > Date.parse(snapshot.lastLocation.ts))) {
@@ -215,15 +223,14 @@ export function CircleView() {
           setScreen({ kind: 'expired', message });
         } else if (code === 'LINK_REVOKED') {
           setScreen({ kind: 'revoked', message });
+        } else if (res.status === 429 || res.status >= 500) {
+          showTransientError(message);
         } else {
           setScreen({ kind: 'error', message });
         }
       } catch {
         if (revision !== viewRevision.current) return;
-        setScreen({
-          kind: 'error',
-          message: 'Unable to reach SafeCircle. Check your internet connection and try again.',
-        });
+        showTransientError('Unable to reach SafeCircle. Check your internet connection and try again.');
       }
     },
     [token],
@@ -516,6 +523,11 @@ export function CircleView() {
 
         {screen.kind === 'ready' && (
           <>
+            {failedRefreshes > 0 && !socketConnected && (
+              <p className="sc-muted" role="status">
+                Having trouble connecting. Showing the last update and trying again.
+              </p>
+            )}
             {screen.data.trip.status === 'sos' && (
               <div className="sc-banner-sos" role="alert" aria-live="assertive">
                 <AlertTriangle size={28} aria-hidden="true" />

@@ -167,7 +167,7 @@ describe('Checking on them / reached them', () => {
     const { token, tripId, watcher, responder } = await startTrip();
     expect((await respond(watcher.token, { action: 'checking' }, '0000')).status).toBe(401);
 
-    await request(app).delete(`/trips/${tripId}/share-links/${responder.contactId}`).set(auth(token));
+    await request(app).delete(`/trips/${tripId}/share-links/${responder.contactId}`).set(auth(token)).send({ pin: '1357' });
     const revoked = await respond(responder.token, { action: 'checking' });
     expect(revoked.status).toBe(410);
     expect(revoked.body.error.code).toBe('LINK_REVOKED');

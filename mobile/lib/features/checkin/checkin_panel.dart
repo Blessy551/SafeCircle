@@ -71,11 +71,18 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
       final onHelp = widget.onHelp;
       final due = ref.read(checkinDueProvider.notifier);
       final onAnswered = widget.onAnswered;
+      // The position the trip already has: help must not wait for a new fix.
+      final fix = ref.read(locationBatchServiceProvider).state.position;
+      final fresh = fix != null && DateTime.now().difference(fix.timestamp).inMinutes < 2;
       await ref.read(outboxServiceProvider).enqueue(
             OutboxEntry(
               id: id,
               type: 'checkin',
-              payload: {'tripId': trip['_id'], 'answer': answer},
+              payload: {
+                'tripId': trip['_id'],
+                'answer': answer,
+                if (fresh) 'location': {'lat': fix.latitude, 'lng': fix.longitude},
+              },
               createdAt: DateTime.now().toUtc().toIso8601String(),
             ),
           );

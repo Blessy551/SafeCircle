@@ -216,13 +216,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       mapController: _map,
       options: MapOptions(
         initialCenter: _me ?? firstOther,
-        initialZoom: 14,
+        // Start at the zoom we want: moving as the map becomes ready left it blank until touched.
+        initialZoom: 15,
         // The mouse wheel scrolls the page rather than zooming the small map.
         interactionOptions: const InteractionOptions(flags: InteractiveFlag.all & ~InteractiveFlag.scrollWheelZoom),
-        onMapReady: () {
-          _mapReady = true;
-          if (_me != null) _map.move(_me!, 15);
-        },
+        onMapReady: () => _mapReady = true,
       ),
       children: [
         const StreetTiles(),

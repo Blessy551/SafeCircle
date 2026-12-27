@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/api/api_client.dart';
 import '../../services/location/location_service.dart';
@@ -27,6 +27,9 @@ final gpsStateProvider = StreamProvider<GpsState>((ref) async* {
 });
 
 final shakeServiceProvider = Provider<ShakeService>((ref) => ShakeService());
+
+/// True while an SOS countdown or send is running, so a shake cannot start a second one.
+final sosInProgressProvider = Provider<ValueNotifier<bool>>((ref) => ValueNotifier(false));
 
 final sosRecipientsCacheProvider = Provider<SosRecipientsCache>(
   (ref) => SosRecipientsCache(ref.watch(apiClientProvider)),

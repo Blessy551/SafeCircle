@@ -36,9 +36,12 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
   Timer? _pinEntryTimer;
   bool _pinDialogOpen = false;
 
+  late final ValueNotifier<bool> _inProgress = ref.read(sosInProgressProvider);
+
   @override
   void initState() {
     super.initState();
+    _inProgress.value = true;
     if (widget.helpId == null) {
       _startCountdown();
     } else {
@@ -87,6 +90,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
         break;
     }
     if (mounted) {
+      _inProgress.value = false;
       setState(() {
         _sending = false;
         _sent = true;
@@ -162,6 +166,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
       _startCountdown(resume: true);
       return;
     }
+    _inProgress.value = false;
     setState(() => _cancelled = true);
   }
 
@@ -173,6 +178,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
 
   @override
   void dispose() {
+    _inProgress.value = false;
     _timer?.cancel();
     _pinEntryTimer?.cancel();
     super.dispose();

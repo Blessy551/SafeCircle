@@ -3,7 +3,7 @@ import { DEMO_DOMAIN } from '../lib/demo.js';
 import { logger } from '../lib/logger.js';
 import { UserModel } from '../modules/auth/auth.model.js';
 import { TripModel } from '../modules/trips/trips.model.js';
-import { AlertModel } from './alerts.model.js';
+import { AlertModel, type AlertReason } from './alerts.model.js';
 import { ConsoleAlertProvider } from './console.provider.js';
 import type { AlertProvider } from './provider.js';
 import { SesAlertProvider } from './ses.provider.js';
@@ -12,6 +12,20 @@ import { SnsAlertProvider } from './sns.provider.js';
 
 const BACKOFF_MS = [5000, 15000, 45000, 45000, 45000];
 const MAX_ATTEMPTS = 5;
+/** Safety news keeps trying through a longer outage: five quick tries, then every 5 minutes. */
+const LATE_BACKOFF_MS = 5 * 60 * 1000;
+const MAX_SAFETY_ATTEMPTS = 80; // a little over 6 hours
+
+/**
+ * Whether an alert that has been failing for minutes is still true. After the quick tries the
+ * trip has often moved on, and old news could contradict newer news.
+ */
+function stillTrue(reason: AlertReason, status: string): boolean {
+  if (reason === 'sos' || reason === 'sos_reminder') return status === 'sos';
+  if (reason === 'sos_stopped') return status !== 'sos';
+  if (reason === 'all_clear') return true;
+  return status === 'checkin_due' || status === 'alert' || status === 'sos';
+}
 
 export interface AlertProviders {
   email: AlertProvider;
@@ -86,6 +100,14 @@ export async function processDueAlerts(now = new Date()): Promise<number> {
       }
     }
 
+    if (alert.attempts >= MAX_ATTEMPTS) {
+      const trip = await TripModel.findById(alert.tripId).select('status');
+      if (!trip || !stillTrue(alert.reason, trip.status)) {
+        await AlertModel.updateOne({ _id: alert._id }, { $set: { status: 'skipped', lastError: 'out_of_date' } });
+        continue;
+      }
+    }
+
     // Demo trips are shared by every visitor: their alerts are only logged, never really
     // sent, so nobody can use a demo account to text or email real people.
     const provider = (await isDemoTrip(String(alert.tripId)))
@@ -117,7 +139,8 @@ export async function processDueAlerts(now = new Date()): Promise<number> {
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown provider error';
-      if (nextAttemptNumber >= MAX_ATTEMPTS) {
+      const limit = alert.reason === 'trip_started' ? MAX_ATTEMPTS : MAX_SAFETY_ATTEMPTS;
+      if (nextAttemptNumber >= limit) {
         await AlertModel.updateOne(
           { _id: alert._id },
           {
@@ -130,7 +153,7 @@ export async function processDueAlerts(now = new Date()): Promise<number> {
         );
         logger.error({ alertId: alert._id, err: message }, 'Alert permanently failed');
       } else {
-        const delayMs = BACKOFF_MS[Math.min(nextAttemptNumber - 1, BACKOFF_MS.length - 1)];
+        const delayMs = nextAttemptNumber >= MAX_ATTEMPTS ? LATE_BACKOFF_MS : BACKOFF_MS[nextAttemptNumber - 1];
         await AlertModel.updateOne(
           { _id: alert._id },
           {

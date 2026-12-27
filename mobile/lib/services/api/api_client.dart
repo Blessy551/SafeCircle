@@ -63,6 +63,9 @@ class ApiClient {
 
   String? get accessToken => _accessToken;
 
+  /// For signing out, so the server can end this session.
+  String? get refreshToken => _refreshToken;
+
   bool get isAuthenticated => _accessToken != null && _accessToken!.isNotEmpty;
 
   Future<void> saveTokens(String access, String refresh) async {

@@ -59,6 +59,8 @@ export interface EventMap {
   'sos.stopped': {
     tripId: string;
     stopId: string;
+    /** The circles that heard the SOS; the trip may have narrowed since. */
+    circleIds: string[];
   };
   'trip.started': {
     tripId: string;

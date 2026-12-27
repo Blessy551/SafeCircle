@@ -67,7 +67,8 @@ circlesRouter.delete('/:id/members/:userId', route(async (req, res) => {
 }));
 
 circlesRouter.post('/:id/leave', route(async (req, res) => {
-  await circles.leaveCircle(req.userId!, id(req));
+  const { pin } = pinBodySchema.partial().parse(req.body ?? {});
+  await circles.leaveCircle(req.userId!, id(req), pin);
   res.status(204).send();
 }));
 

@@ -253,8 +253,8 @@ describe('Reliability fixes', () => {
     await triggerCheckin(b.tripId, 'eta_passed');
     const checkin = await CheckinModel.findOne({ tripId: b.tripId }).orFail();
     const { checkinId } = checkin;
-    await request(app).post(`/trips/${a.tripId}/sos`).set('Authorization', `Bearer ${a.token}`)
-      .send({ sosId: `checkin-help-${checkinId}` }).expect(201);
+    // Clients cannot send this id, so it is planted: the point is what happens when recording fails.
+    await SosEventModel.create({ sosId: `checkin-help-${checkinId}`, tripId: a.tripId, triggeredBy: 'button' });
     await request(app).post(`/trips/${b.tripId}/checkin`).set('Authorization', `Bearer ${b.token}`)
       .send({ checkinId, answer: 'help' }).expect(409);
     expect((await CheckinModel.findById(checkin._id).orFail()).result).toBe('pending');

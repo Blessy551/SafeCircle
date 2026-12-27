@@ -4,9 +4,10 @@ import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { cancelTimersForTrip, scheduleTimer } from '../../timers/timerService.js';
 import { requirePin } from '../auth/auth.service.js';
-import { circleIdsOf, widenToAllCircles } from '../trips/followers.service.js';
+import { disconnectShareLinks } from '../../realtime/socket.js';
+import { circleIdsOf, narrowToPickedCircles, widenToAllCircles } from '../trips/followers.service.js';
 import { OPEN_STATUSES, isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
-import { emitStatus, getTrip, isTransitionConflict, startTrip, transitionTripStatus } from '../trips/trips.service.js';
+import { emitStatus, getTrip, isTransitionConflict, STALE_AFTER_MS, startTrip, transitionTripStatus } from '../trips/trips.service.js';
 import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
 
 /** The position sent with an SOS is as old as the press, so it must not look newer than that. */
@@ -61,8 +62,11 @@ export async function triggerSos(
     throw new AppError(409, 'SOS_ID_IN_USE', 'This SOS id belongs to another trip.');
   }
 
-  // Replaying a delivered SOS after the all-clear must not reopen links or alert again.
-  if (!created && !OPEN_STATUSES.includes(trip.status)) return { trip, sosEvent, deduplicated: true };
+  // Replaying a delivered SOS after the all-clear (or after it was stopped) must not reopen links,
+  // put the trip back into SOS or alert again.
+  if (!created && (sosEvent.stoppedAt || !OPEN_STATUSES.includes(trip.status))) {
+    return { trip, sosEvent, deduplicated: true };
+  }
 
   // Everything below is idempotent, so it also runs on a retry. If the first attempt
   // recorded the SOS but the server died before alerting, the client's retry still
@@ -276,6 +280,9 @@ export async function stopTripSos(
     return { trip: sos.trip };
   }
 
+  // Before the trip resumes, so a replay arriving in between cannot slip through.
+  await SosEventModel.updateMany({ tripId: trip._id, stoppedAt: null }, { $set: { stoppedAt: new Date() } });
+
   const { trip: resumed } = await transitionTripStatus({
     tripId,
     userId,
@@ -291,6 +298,13 @@ export async function stopTripSos(
   await cancelTimersForTrip(tripId, ['eta_due']);
   await scheduleTimer('eta_due', tripId, dueAt, { eta: eta.getTime() });
 
-  eventBus.emit('sos.stopped', { tripId: String(resumed._id), stopId: input.stopId });
-  return { trip: resumed };
+  // The one "SOS still open" reminder ends the stale checks, so the resumed trip starts its own.
+  await cancelTimersForTrip(tripId, ['trip_stale']);
+  await scheduleTimer('trip_stale', tripId, new Date(Date.now() + STALE_AFTER_MS));
+
+  // Everyone who got the SOS must hear it was stopped, so they are named before the trip narrows.
+  const circleIds = resumed.circleIds.map(String);
+  disconnectShareLinks(await narrowToPickedCircles(tripId));
+  eventBus.emit('sos.stopped', { tripId: String(resumed._id), stopId: input.stopId, circleIds });
+  return { trip: (await TripModel.findById(tripId)) ?? resumed };
 }

@@ -321,7 +321,7 @@ describe('Agents, Timers, and Alerts', () => {
     expect(trip2?.status).toBe('checkin_due');
   });
 
-  it('retries failed alerts with backoff up to 5 attempts then marks failed', async () => {
+  it('retries a failed trip-started message up to 5 attempts then marks it failed', async () => {
     const { tripId } = await setupTripFixture(false);
     // Starting a trip queues "trip started" messages in the background; this test is about other alerts.
     for (let i = 0; i < 50 && (await AlertModel.countDocuments({ tripId, reason: 'trip_started' })) === 0; i++) {
@@ -345,7 +345,7 @@ describe('Agents, Timers, and Alerts', () => {
 
     const alert = await AlertModel.create({
       tripId,
-      reason: 'sos',
+      reason: 'trip_started',
       contactId: tripId,
       channel: 'email',
       to: 'test@example.com',
