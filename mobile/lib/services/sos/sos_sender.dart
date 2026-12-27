@@ -70,7 +70,9 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
         .request('POST', tripId != null ? '/trips/$tripId/sos' : '/me/sos', body: body)
         .timeout(const Duration(seconds: 8));
     final serverTrip = res['trip'] as Map<String, dynamic>?;
-    if (tripId == null && serverTrip != null) {
+    // No trip was running, or the one here had already ended on the server.
+    final openedTrip = serverTrip != null && serverTrip['_id'] != tripId;
+    if (openedTrip) {
       // The server opened an emergency trip; follow it so GPS tracking starts now.
       ref.read(activeTripProvider.notifier).state = {
         ...serverTrip,
@@ -81,7 +83,7 @@ Future<SosResult> sendSos(WidgetRef ref, {required String triggeredBy}) async {
     final id = serverTrip?['_id'] as String? ?? tripId;
     final links = await _shareLinks(api, id);
     final active = ref.read(activeTripProvider);
-    if (tripId == null && links.isNotEmpty && active != null && active['_id'] == id) {
+    if (openedTrip && links.isNotEmpty && active != null && active['_id'] == id) {
       ref.read(activeTripProvider.notifier).state = {...active, 'shareLinks': links};
     }
     final alerted = links.map((l) => '${l['contactName']} (${l['role']})').toList();

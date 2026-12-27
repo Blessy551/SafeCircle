@@ -116,6 +116,8 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       return;
     }
     ref.read(activeTripProvider.notifier).state = null;
+    // There may be a newer open trip, such as the one an SOS opened after this one ended.
+    unawaited(_restoreActiveTrip());
   }
 
   /// One trip socket while a trip is open and the user is signed in, on every screen.
@@ -245,7 +247,10 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     if (enabled && allowed) {
       shake.start(
         thresholdG: threshold,
-        onShakeDetected: () => widget.router.push('/sos-countdown'),
+        onShakeDetected: () {
+          // Someone in trouble keeps shaking; one countdown is enough.
+          if (!ref.read(sosInProgressProvider).value) widget.router.push('/sos-countdown');
+        },
       );
       _shakeRunning = true;
     } else if (_shakeRunning) {

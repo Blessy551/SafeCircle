@@ -61,8 +61,11 @@ export async function triggerSos(
     throw new AppError(409, 'SOS_ID_IN_USE', 'This SOS id belongs to another trip.');
   }
 
-  // Replaying a delivered SOS after the all-clear must not reopen links or alert again.
-  if (!created && !OPEN_STATUSES.includes(trip.status)) return { trip, sosEvent, deduplicated: true };
+  // Replaying a delivered SOS after the all-clear (or after it was stopped) must not reopen links,
+  // put the trip back into SOS or alert again.
+  if (!created && (sosEvent.stoppedAt || !OPEN_STATUSES.includes(trip.status))) {
+    return { trip, sosEvent, deduplicated: true };
+  }
 
   // Everything below is idempotent, so it also runs on a retry. If the first attempt
   // recorded the SOS but the server died before alerting, the client's retry still
@@ -275,6 +278,9 @@ export async function stopTripSos(
     );
     return { trip: sos.trip };
   }
+
+  // Before the trip resumes, so a replay arriving in between cannot slip through.
+  await SosEventModel.updateMany({ tripId: trip._id, stoppedAt: null }, { $set: { stoppedAt: new Date() } });
 
   const { trip: resumed } = await transitionTripStatus({
     tripId,

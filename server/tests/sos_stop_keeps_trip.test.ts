@@ -67,6 +67,23 @@ beforeEach(async () => {
 });
 
 describe('stopping an SOS during a trip', () => {
+  it('does not raise the SOS again when the stopped SOS is delivered a second time', async () => {
+    const tripId = await startTrip();
+    // The app lost the first answer, so its offline queue sends the same SOS again later.
+    const press = { sosId: newUuid(), triggeredBy: 'button', location: HERE };
+    await post(`/trips/${tripId}/sos`, press).expect(201);
+    await stop(tripId, SAFE).expect(200);
+
+    await post(`/trips/${tripId}/sos`, press).expect(200);
+    expect((await TripModel.findById(tripId))!.status).toBe('active');
+    await post('/me/sos', press).expect(200);
+    expect((await TripModel.findById(tripId))!.status).toBe('active');
+
+    // A new press still works.
+    await post(`/trips/${tripId}/sos`, { ...press, sosId: newUuid() }).expect(201);
+    expect((await TripModel.findById(tripId))!.status).toBe('sos');
+  });
+
   it('keeps the trip going with the safe PIN, and tells the circle once', async () => {
     const tripId = await startTrip();
     await pressSos(tripId);

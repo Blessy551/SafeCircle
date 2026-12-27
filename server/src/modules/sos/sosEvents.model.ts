@@ -9,6 +9,8 @@ export interface ISosEvent extends Document {
   triggeredBy: SosTrigger;
   location?: { lat: number; lng: number } | null;
   ts: Date;
+  /** Set when the traveller stopped this SOS with the safe PIN; a late replay must not raise it again. */
+  stoppedAt?: Date | null;
 }
 
 const sosEventSchema = new Schema<ISosEvent>({
@@ -17,6 +19,7 @@ const sosEventSchema = new Schema<ISosEvent>({
   triggeredBy: { type: String, enum: ['button', 'shake', 'quiet'], required: true },
   location: { ...privateField('location'), default: null },
   ts: { type: Date, default: () => new Date(), required: true },
+  stoppedAt: { type: Date, default: null },
 });
 
 sosEventSchema.set('toJSON', { getters: true, virtuals: false });
