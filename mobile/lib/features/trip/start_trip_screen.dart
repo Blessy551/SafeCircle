@@ -493,7 +493,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                 _destinationCard(withMap: false),
                 gap,
                 SizedBox(
-                  height: MediaQuery.sizeOf(context).height * 0.3,
+                  height: MediaQuery.sizeOf(context).height * 0.22,
                   child: _destinationMap(framed: true),
                 ),
                 gap,
