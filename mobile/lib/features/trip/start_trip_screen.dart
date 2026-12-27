@@ -44,7 +44,10 @@ DateTime arrivalFor(TimeOfDay time, DateTime now) {
 }
 
 class StartTripScreen extends ConsumerStatefulWidget {
-  const StartTripScreen({super.key});
+  /// A place picked on Home: label, lat and lng.
+  final Map<String, dynamic>? destination;
+
+  const StartTripScreen({super.key, this.destination});
 
   @override
   ConsumerState<StartTripScreen> createState() => _StartTripScreenState();
@@ -87,6 +90,12 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.destination case {'label': final String label, 'lat': final num lat, 'lng': final num lng}) {
+      _labelCtrl.text = label;
+      _labelFromMap = true;
+      _dest = LatLng(lat.toDouble(), lng.toDouble());
+      _mode = _pickedMode;
+    }
     _init();
   }
 
@@ -98,6 +107,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     final userId = _userId;
     if (userId != null) _pickedMode ??= await TravelModeStore.load(userId);
     if (!mounted) return;
+    _mode ??= _pickedMode;
     try {
       final res = await ref.read(apiClientProvider).request('GET', '/circles');
       final circles = List<Map<String, dynamic>>.from(res['circles'] as List);
@@ -493,7 +503,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                 _destinationCard(withMap: false),
                 gap,
                 SizedBox(
-                  height: MediaQuery.sizeOf(context).height * 0.22,
+                  height: MediaQuery.sizeOf(context).height * 0.19,
                   child: _destinationMap(framed: true),
                 ),
                 gap,
@@ -636,22 +646,25 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   }
 
   Widget _destinationCard({required bool withMap}) {
+    // Phones get tighter controls, so the arrival time and sharing show under the map.
+    final phone = !withMap;
     return _FormCard(
+      padding: phone ? 14 : 20,
       title: 'Where are you going?',
       children: [
         TextFormField(
           controller: _labelCtrl,
           onChanged: _onLabelChanged,
           textInputAction: TextInputAction.search,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-          decoration: const InputDecoration(
+          style: TextStyle(fontSize: phone ? 16 : 20, fontWeight: FontWeight.w700),
+          decoration: InputDecoration(
             labelText: 'Search destination',
             hintText: 'Library, station, a street or an address',
-            prefixIcon: Padding(
+            prefixIcon: const Padding(
               padding: EdgeInsets.only(left: 14, right: 10),
-              child: Icon(LucideIcons.search, size: 26, color: AppTokens.navy),
+              child: Icon(LucideIcons.search, size: 22, color: AppTokens.navy),
             ),
-            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: phone ? 14 : 22),
           ),
           validator: (v) {
             final text = v?.trim() ?? '';
@@ -701,7 +714,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
             runSpacing: 8,
             children: [
               for (final m in TravelMode.values)
-                _EtaChip(label: m.label, icon: m.icon, selected: _mode == m, onTap: () => _pickMode(m)),
+                _EtaChip(label: m.label, icon: m.icon, compact: phone, selected: _mode == m, onTap: () => _pickMode(m)),
             ],
           ),
           if (_routeStatus case final status?)
@@ -854,14 +867,15 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
 class _FormCard extends ConsumerWidget {
   final String title;
   final List<Widget> children;
+  final double padding;
 
-  const _FormCard({required this.title, required this.children});
+  const _FormCard({required this.title, required this.children, this.padding = 20});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(padding),
       decoration: AppTheme.cardDecoration(highContrast: ref.watch(highContrastProvider)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -948,8 +962,9 @@ class _EtaChip extends StatelessWidget {
   final IconData? icon;
   final bool selected;
   final VoidCallback onTap;
+  final bool compact;
 
-  const _EtaChip({required this.label, required this.selected, required this.onTap, this.icon});
+  const _EtaChip({required this.label, required this.selected, required this.onTap, this.icon, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -963,9 +978,9 @@ class _EtaChip extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52, minWidth: 88),
+            constraints: BoxConstraints(minHeight: compact ? 44 : 52, minWidth: compact ? 64 : 88),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
+              padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 18),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -977,7 +992,7 @@ class _EtaChip extends StatelessWidget {
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 17,
+                      fontSize: compact ? 14 : 17,
                       fontWeight: FontWeight.w800,
                       color: selected ? Colors.white : AppTokens.ink,
                     ),

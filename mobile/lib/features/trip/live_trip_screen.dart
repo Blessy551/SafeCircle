@@ -11,7 +11,6 @@ import '../../core/layout/breakpoints.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/providers/family_providers.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/page_header.dart';
 import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../services/location/location_service.dart';
@@ -248,6 +247,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
         status: live.status ?? trip['status'] as String?,
         arrivedLabel: s.markArrivedSafe,
         onArrived: _markArrivedSafe,
+        compact: context.screenSize == ScreenSize.mobile,
       ),
       if (sharedWith != null) ...[
         const SizedBox(height: 8),
@@ -327,113 +327,11 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
           ],
         );
       case ScreenSize.mobile:
-        if (trip['emergencySosId'] != null) {
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: roomForPill([SizedBox(height: viewHeight * 0.42, child: map), const SizedBox(height: 12), ...details]),
-          );
-        }
-        // Map-first layout: live map at the top, then a clean summary card and actions below.
-        final eta = DateTime.tryParse((trip['expectedArrival'] as String?) ?? '')?.toLocal();
-        final started = DateTime.tryParse((trip['createdAt'] as String?) ?? '')?.toLocal();
-        double? progress;
-        if (started != null && eta != null && eta.isAfter(started)) {
-          final total = eta.difference(started).inSeconds;
-          final elapsed = DateTime.now().difference(started).inSeconds;
-          progress = (elapsed / total).clamp(0.05, 1.0);
-        }
+        // The map, then one card with the time left and the way to end the trip.
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: roomForPill([
-            SizedBox(height: viewHeight * 0.42, child: map),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: AppTheme.cardDecoration(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Eyebrow('On the way to'),
-                            const SizedBox(height: 4),
-                            Text(
-                              dest['label'] as String? ?? 'Your trip',
-                              style: AppFonts.display(const TextStyle(
-                                fontSize: 24,
-                                height: 1.1,
-                                fontWeight: FontWeight.w600,
-                                color: AppTokens.ink,
-                              )),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (eta != null) ...[
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            const Eyebrow('Due by'),
-                            const SizedBox(height: 4),
-                            Text(
-                              MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(eta)),
-                              style: AppFonts.heading(const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: AppTokens.ink,
-                              )),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                  if (progress != null) ...[
-                    const SizedBox(height: 12),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 6,
-                        color: AppTokens.coffee,
-                        backgroundColor: AppTokens.accentSoft,
-                      ),
-                    ),
-                  ],
-                  if (sharedWith != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: AppTokens.mint,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(LucideIcons.usersRound, size: 16, color: AppTokens.navy),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              sharedWith,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTokens.ink),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            ...details,
-          ]),
+          // Shorter on the web, where a notice sits above the card, so "I've arrived" stays on screen.
+          children: roomForPill([SizedBox(height: viewHeight * (kIsWeb ? 0.3 : 0.42), child: map), const SizedBox(height: 12), ...details]),
         );
     }
   }

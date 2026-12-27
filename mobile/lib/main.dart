@@ -171,7 +171,10 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
           builder: (context, state, child) => AppShell(location: state.matchedLocation, child: child),
           routes: [
             GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
-            GoRoute(path: '/start-trip', builder: (_, __) => const StartTripScreen()),
+            GoRoute(
+              path: '/start-trip',
+              builder: (_, state) => StartTripScreen(destination: state.extra as Map<String, dynamic>?),
+            ),
             GoRoute(path: '/live-trip', builder: (_, __) => const LiveTripScreen()),
             GoRoute(path: '/following', builder: (_, __) => const TripActivityScreen()),
             GoRoute(path: '/circle', builder: (_, __) => const CircleScreen()),
