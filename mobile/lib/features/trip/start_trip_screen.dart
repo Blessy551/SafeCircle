@@ -13,7 +13,6 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/map_credit.dart';
-import '../../core/widgets/circle_widgets.dart';
 import '../../services/api/api_client.dart';
 import '../../services/permissions/trip_permissions.dart';
 import '../settings/pin_setup_screen.dart';
@@ -31,6 +30,9 @@ const _fallbackEta = 30;
 typedef _Route = ({int meters, int minutes, List<LatLng> path});
 
 const _noteMax = 280;
+
+/// The settings that already have a sensible value, so they stay closed until wanted.
+enum _Detail { arrival, sharing, note }
 
 /// Arrival for an IST clock time picked today (in IST); if it already passed, tomorrow.
 /// Returns a UTC moment, whatever the device's time zone.
@@ -79,6 +81,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   bool _starting = false;
   bool _submitted = false;
   String? _error;
+  _Detail? _openDetail;
   final _mapController = MapController();
 
   @override
@@ -342,6 +345,9 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
       _error = null;
     });
     final fieldsOk = _formKey.currentState!.validate();
+    // Open whatever needs fixing, so its message is on screen.
+    final fix = _etaError != null ? _Detail.arrival : (_circleError != null ? _Detail.sharing : null);
+    if (fix != null) setState(() => _openDetail = fix);
     if (!fieldsOk || _dest == null || _etaError != null || _circleError != null) return;
 
     // A trip needs a safe PIN first.
@@ -477,35 +483,27 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
 
     final Widget body;
     if (size == ScreenSize.mobile) {
-      // Phones: intro, where to, the map as a rounded card, then when / who / note.
-      body = ListView(
-        // Bottom room for the floating bar and SOS button.
-        padding: const EdgeInsets.only(bottom: 24),
+      body = Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               children: roomForPill([
-                intro,
-                gap,
                 if (error != null) ...[error, gap],
                 _destinationCard(withMap: false),
                 gap,
                 SizedBox(
-                  height: MediaQuery.sizeOf(context).height * 0.36,
+                  height: MediaQuery.sizeOf(context).height * 0.3,
                   child: _destinationMap(framed: true),
                 ),
                 gap,
-                _etaCard(),
-                gap,
-                _circleCard(),
-                gap,
-                _noteCard(),
-                const SizedBox(height: 20),
-                startButton,
+                _detailsCard(),
               ]),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: MakeRoomForPill(child: startButton),
           ),
         ],
       );
@@ -530,7 +528,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [_etaCard(), gap, _circleCard(), gap, _noteCard(), const SizedBox(height: 20), startButton],
+                        children: [_detailsCard(), const SizedBox(height: 20), startButton],
                       ),
                     ),
                   ],
@@ -730,39 +728,62 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     );
   }
 
-  Widget _etaCard() {
-    final arrival = _arrival;
-    final error = _submitted ? _etaError : null;
-    return _FormCard(
-      title: 'When will you get there?',
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(color: AppTokens.mint, borderRadius: BorderRadius.circular(18)),
-          child: Row(
-            children: [
-              const Icon(LucideIcons.clock, color: AppTokens.navy, size: 28),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Expected arrival',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTokens.navy)),
-                    Text(
-                      formatIst(arrival),
-                      style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: AppTokens.ink, height: 1.2),
-                    ),
-                    if (_customTime == null && _etaMinutes == null && _route != null)
-                      const Text('Travel time plus 10 minutes to spare',
-                          style: TextStyle(fontSize: 14, color: AppTokens.navy)),
-                  ],
-                ),
-              ),
-            ],
+  String get _sharingSummary {
+    if (_circles.isEmpty) return 'No circles yet';
+    if (_selectedCircles.isEmpty) return 'Nobody selected';
+    final names = [for (final c in _circles) if (_selectedCircles.contains(c['id'])) '${c['name']}'];
+    final count = tripFollowers(_circles, _selectedCircles).length;
+    return '${names.join(', ')} \u00b7 $count ${count == 1 ? 'person' : 'people'}';
+  }
+
+  Widget _detailsCard() {
+    final note = _noteCtrl.text.trim();
+    void toggle(_Detail d) => setState(() => _openDetail = _openDetail == d ? null : d);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: AppTheme.cardDecoration(highContrast: ref.watch(highContrastProvider)),
+      child: Column(
+        children: [
+          _DetailRow(
+            icon: LucideIcons.clock,
+            title: 'Arrive by',
+            value: formatIst(_arrival),
+            open: _openDetail == _Detail.arrival,
+            onTap: () => toggle(_Detail.arrival),
+            children: _arrivalFields(),
           ),
-        ),
-        const SizedBox(height: 14),
+          const Divider(height: 1, color: AppTokens.line),
+          _DetailRow(
+            icon: LucideIcons.usersRound,
+            title: 'Share with',
+            value: _sharingSummary,
+            // With nobody to share with, say so up front rather than behind a tap.
+            open: _openDetail == _Detail.sharing || _circles.isEmpty,
+            onTap: () => toggle(_Detail.sharing),
+            children: _sharingFields(),
+          ),
+          const Divider(height: 1, color: AppTokens.line),
+          _DetailRow(
+            icon: LucideIcons.stickyNote,
+            title: 'Trip note',
+            // While the field is open it shows the note itself.
+            value: note.isEmpty || _openDetail == _Detail.note ? 'Optional' : note,
+            open: _openDetail == _Detail.note,
+            onTap: () => toggle(_Detail.note),
+            children: _noteFields(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _arrivalFields() {
+    final error = _submitted ? _etaError : null;
+    return [
+        if (_customTime == null && _etaMinutes == null && _route != null) ...[
+          const Text('Travel time plus 10 minutes to spare', style: TextStyle(fontSize: 14, color: AppTokens.navy)),
+          const SizedBox(height: 10),
+        ],
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -785,16 +806,11 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
           ],
         ),
         if (error != null) _FieldError(text: error),
-      ],
-    );
+    ];
   }
 
-  Widget _circleCard() {
-    final followers = tripFollowers(_circles, _selectedCircles);
-    return _FormCard(
-      title: 'Share this trip with',
-      trailing: _circles.isEmpty ? null : WatchingBadge(count: followers.length),
-      children: [
+  List<Widget> _sharingFields() {
+    return [
         if (_circles.isEmpty)
           const Text('You are not in any circle yet. Make one, or join one with a code, so someone can follow your trip.'),
         TripCirclePicker(
@@ -809,15 +825,14 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
           onBuddyChanged: (id) => setState(() => _buddyId = id),
           onOpenCircles: () => context.go('/circle'),
         ),
-      ],
-    );
+    ];
   }
 
-  Widget _noteCard() {
-    return _FormCard(
-      title: 'Trip note',
-      subtitle: 'Optional. Anything that helps your circle, like the bus you are taking.',
-      children: [
+  List<Widget> _noteFields() {
+    return [
+      Text('Anything that helps your circle, like the bus you are taking.',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15)),
+      const SizedBox(height: 12),
         TextFormField(
           controller: _noteCtrl,
           minLines: 2,
@@ -828,21 +843,19 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
             hintText: 'Taking the 7:10 bus, wearing a blue jacket',
             alignLabelWithHint: true,
           ),
+          onChanged: (_) => setState(() {}),
           validator: (v) =>
               (v?.trim().length ?? 0) > _noteMax ? 'Keep the note under $_noteMax characters.' : null,
         ),
-      ],
-    );
+    ];
   }
 }
 
 class _FormCard extends ConsumerWidget {
   final String title;
-  final String? subtitle;
-  final Widget? trailing;
   final List<Widget> children;
 
-  const _FormCard({required this.title, required this.children, this.subtitle, this.trailing});
+  const _FormCard({required this.title, required this.children});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -853,21 +866,79 @@ class _FormCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            alignment: WrapAlignment.spaceBetween,
-            children: [Text(title, style: t.titleLarge), if (trailing != null) trailing!],
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 4),
-            Text(subtitle!, style: t.bodyMedium?.copyWith(fontSize: 15)),
-          ],
+          Text(title, style: t.titleLarge),
           const SizedBox(height: 14),
           ...children,
         ],
       ),
+    );
+  }
+}
+
+/// One setting: its value at a glance, and its controls when opened.
+class _DetailRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String value;
+  final bool open;
+  final VoidCallback onTap;
+  final List<Widget> children;
+
+  const _DetailRow({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.open,
+    required this.onTap,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          expanded: open,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(icon, size: 22, color: AppTokens.navy),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTokens.inkMuted)),
+                        Text(
+                          value,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppTokens.ink),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    open ? 'Done' : 'Change',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTokens.navy),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (open)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+          ),
+      ],
     );
   }
 }
