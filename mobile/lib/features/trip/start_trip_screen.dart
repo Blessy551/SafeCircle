@@ -587,8 +587,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                 if (_origin != null)
                   Marker(
                     point: _origin!,
-                    width: 34,
-                    height: 34,
+                    width: MapBadge.personSize,
+                    height: MapBadge.personSize,
                     child: const MapBadge(),
                   ),
                 if (dest != null)

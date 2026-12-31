@@ -219,6 +219,9 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       emergency: trip['emergencySosId'] != null,
       destinationLabel: dest['label'] as String? ?? 'your destination',
       me: myPos,
+      bearing: myPos == null
+          ? null
+          : travelBearing(path, myPos, heading: gps.position?.heading, speed: gps.position?.speed),
       path: path,
       onReady: () => _mapReady = true,
       following: _following,
@@ -342,6 +345,7 @@ class _TripMap extends StatelessWidget {
   final LatLng destination;
   final String destinationLabel;
   final LatLng? me;
+  final double? bearing;
   final List<List<LatLng>> path;
   final bool emergency;
   final VoidCallback onReady;
@@ -356,6 +360,7 @@ class _TripMap extends StatelessWidget {
     required this.destination,
     required this.destinationLabel,
     required this.me,
+    required this.bearing,
     required this.path,
     required this.emergency,
     required this.onReady,
@@ -404,7 +409,12 @@ class _TripMap extends StatelessWidget {
                       if (!emergency)
                         Marker(point: destination, width: 36, height: 36, child: const MapBadge(destination: true)),
                       if (me != null)
-                        Marker(point: me!, width: 34, height: 34, child: MapBadge(sos: emergency)),
+                        Marker(
+                          point: me!,
+                          width: MapBadge.personSize,
+                          height: MapBadge.personSize,
+                          child: MapBadge(sos: emergency, bearing: bearing),
+                        ),
                     ],
                   ),
                   const MapCredit(),

@@ -234,7 +234,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onTap: () => context.push('/family/person/${p['userId']}'),
             ),
           ),
-      if (_me != null) Marker(point: _me!, width: 34, height: 34, child: const _YouAreHere()),
+      if (_me != null) Marker(point: _me!, width: MapBadge.personSize, height: MapBadge.personSize, child: const _YouAreHere()),
     ];
     final firstOther = markers.isEmpty ? null : markers.first.point;
     if (firstOther == null) {

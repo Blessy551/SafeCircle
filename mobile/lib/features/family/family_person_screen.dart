@@ -371,7 +371,12 @@ class _TripMap extends StatelessWidget {
                 if (trip['emergency'] != true)
                   Marker(point: dest, width: 36, height: 36, child: const MapBadge(destination: true)),
                 if (last != null)
-                  Marker(point: ll(last), width: 34, height: 34, child: MapBadge(sos: sos)),
+                  Marker(
+                    point: ll(last),
+                    width: MapBadge.personSize,
+                    height: MapBadge.personSize,
+                    child: MapBadge(sos: sos, bearing: travelBearing(lines, ll(last))),
+                  ),
               ],
             ),
             const MapCredit(),
