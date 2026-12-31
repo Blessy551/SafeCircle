@@ -20,10 +20,10 @@ const MAX_SAFETY_ATTEMPTS = 80; // a little over 6 hours
  * Whether an alert that has been failing for minutes is still true. After the quick tries the
  * trip has often moved on, and old news could contradict newer news.
  */
-function stillTrue(reason: AlertReason, status: string): boolean {
+export function stillTrue(reason: AlertReason, status: string): boolean {
   if (reason === 'sos' || reason === 'sos_reminder') return status === 'sos';
   if (reason === 'sos_stopped') return status !== 'sos';
-  if (reason === 'all_clear') return true;
+  if (reason === 'all_clear' || reason === 'trip_started') return true;
   return status === 'checkin_due' || status === 'alert' || status === 'sos';
 }
 

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { backUpSosAlert } from '../../agents/dispatcherAgent.js';
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
@@ -116,6 +117,10 @@ export async function triggerSos(
     'alert_repeat',
   ]);
 
+  const alert = { tripId: String(trip._id), reason: 'sos' as const, windowKey: `sos-${sosEvent.sosId}` };
+  // When even this cannot be saved, alert anyway and let the phone send the SOS again.
+  const notSaved = await backUpSosAlert(alert).then(() => null, (err: unknown) => ({ err }));
+
   if (created) {
     eventBus.emit('sos.triggered', {
       tripId: String(trip._id),
@@ -126,11 +131,8 @@ export async function triggerSos(
     });
   }
 
-  eventBus.emit('alert.requested', {
-    tripId: String(trip._id),
-    reason: 'sos',
-    windowKey: `sos-${sosEvent.sosId}`,
-  });
+  eventBus.emit('alert.requested', alert);
+  if (notSaved) throw notSaved.err;
 
   return { trip: currentTrip, sosEvent, deduplicated: !created };
 }

@@ -1,3 +1,4 @@
+import { stillTrue } from '../alerts/alertWorker.js';
 import type { AlertChannel, AlertReason } from '../alerts/alerts.model.js';
 import { AlertModel } from '../alerts/alerts.model.js';
 import { renderEmailContent, renderSmsBody } from '../alerts/templates.js';
@@ -12,6 +13,9 @@ import { recipientIdOf, ShareLinkModel } from '../modules/share/share.model.js';
 import { tripRecipients } from '../modules/trips/followers.service.js';
 import { TripModel } from '../modules/trips/trips.model.js';
 import { emitToTrip } from '../realtime/socket.js';
+import { scheduleTimer } from '../timers/timerService.js';
+import { TimerModel } from '../timers/timers.model.js';
+import { registerTimerHandler } from '../timers/worker.js';
 import { eventBus } from './eventBus.js';
 import { writeAlertSummary } from './messageWriter.js';
 
@@ -38,7 +42,7 @@ async function loadShareUrls(tripId: string): Promise<Map<string, string>> {
   return urls;
 }
 
-export async function handleAlertRequested(payload: {
+interface AlertRequest {
   tripId: string;
   reason: AlertReason;
   contactId?: string;
@@ -47,7 +51,40 @@ export async function handleAlertRequested(payload: {
   emailOnlyPeople?: boolean;
   /** Who to tell, when that is not the trip's circles of this moment. */
   circleIds?: string[];
-}): Promise<void> {
+}
+
+const RETRY_AFTER_MS = 5_000;
+/** Longer than a normal dispatch takes, so the saved copy of an SOS is only used if that one died. */
+const SOS_BACKUP_AFTER_MS = 15_000;
+
+const sameRequest = (r: AlertRequest) => ({
+  tripId: r.tripId,
+  type: 'alert_dispatch' as const,
+  status: 'pending' as const,
+  'payload.request.reason': r.reason,
+  'payload.request.windowKey': r.windowKey,
+});
+
+/** Saves an SOS alert before the SOS is answered, so a crash or a failed write cannot lose it. */
+export async function backUpSosAlert(request: AlertRequest): Promise<void> {
+  if (await TimerModel.exists(sameRequest(request))) return;
+  await scheduleTimer('alert_dispatch', request.tripId, new Date(Date.now() + SOS_BACKUP_AFTER_MS), { request });
+}
+
+/** Queues the messages now. When that fails, a stored timer tries again. */
+async function dispatch(request: AlertRequest): Promise<void> {
+  try {
+    await handleAlertRequested(request);
+    await TimerModel.updateMany(sameRequest(request), { $set: { status: 'cancelled' } });
+  } catch (err) {
+    logger.error({ err, tripId: request.tripId, reason: request.reason }, 'Could not queue alerts, will retry');
+    if (await TimerModel.exists(sameRequest(request))) return;
+    await scheduleTimer('alert_dispatch', request.tripId, new Date(Date.now() + RETRY_AFTER_MS), { request });
+  }
+}
+
+/** Queues the messages for one alert. Safe to repeat: each message has its own idempotency key. */
+export async function handleAlertRequested(payload: AlertRequest): Promise<void> {
   const trip = await TripModel.findById(payload.tripId);
   if (!trip) return;
 
@@ -138,13 +175,11 @@ export async function handleAlertRequested(payload: {
   }
 
   try {
-    await AlertModel.insertMany(docs, { ordered: false });
+    await AlertModel.insertMany(docs, { ordered: false, throwOnValidationError: true });
   } catch (err) {
-    // Ignore duplicate key errors from idempotencyKey
-    const code = (err as { code?: number })?.code;
-    if (code !== 11000) {
-      logger.error({ err, tripId: payload.tripId }, 'Dispatcher failed to insert alerts');
-    }
+    // Already queued by an earlier try. Anything else has to be tried again.
+    const { code, writeErrors } = err as { code?: number; writeErrors?: Array<{ code?: number }> };
+    if (code !== 11000 || writeErrors?.some((e) => e.code !== 11000)) throw err;
   }
 
   emitToTrip(trip, 'alert', {
@@ -154,16 +189,23 @@ export async function handleAlertRequested(payload: {
 }
 
 export function registerDispatcherAgent(): void {
-  eventBus.on('alert.requested', (payload) => handleAlertRequested(payload));
+  eventBus.on('alert.requested', (payload) => dispatch(payload));
+
+  registerTimerHandler('alert_dispatch', async (timer) => {
+    const request = timer.payload.request as AlertRequest;
+    const trip = await TripModel.findById(request.tripId).select('status');
+    // By now an SOS may have been stopped, or a check-in answered.
+    if (trip && stillTrue(request.reason, trip.status)) await handleAlertRequested(request);
+  });
 
   // Everyone in the trip's circles hears that it started, with their own live link.
   eventBus.on('trip.started', (payload) =>
-    handleAlertRequested({ tripId: payload.tripId, reason: 'trip_started', windowKey: 'start' }),
+    dispatch({ tripId: payload.tripId, reason: 'trip_started', windowKey: 'start' }),
   );
 
   // Everyone who got the SOS hears it was stopped, once per stop.
   eventBus.on('sos.stopped', (payload) =>
-    handleAlertRequested({
+    dispatch({
       tripId: payload.tripId,
       reason: 'sos_stopped',
       windowKey: `sos-stopped-${payload.stopId}`,
@@ -173,7 +215,7 @@ export function registerDispatcherAgent(): void {
 
   eventBus.on('trip.arrived', async (payload) => {
     if (payload.previousStatus === 'alert' || payload.previousStatus === 'sos') {
-      await handleAlertRequested({
+      await dispatch({
         tripId: payload.tripId,
         reason: 'all_clear',
         windowKey: 'all-clear',
