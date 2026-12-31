@@ -122,6 +122,30 @@ describe('stopping an SOS during a trip', () => {
     expect((await post(`/trips/${tripId}/arrive`, { pin: SAFE })).body.trip.status).toBe('arrived');
   });
 
+  it('starts a second SOS with nobody answering yet, and the same answer is news again', async () => {
+    const respond = () =>
+      request(app).post(`/family/people/${riya.id}/respond`).set(auth(mom.token)).send({ action: 'on_my_way' }).expect(201);
+    const responses = async () =>
+      (await request(app).get(`/family/people/${riya.id}/trip`).set(auth(mom.token))).body.responses as unknown[];
+    const told = async () =>
+      ((await request(app).get('/notifications').set(auth(riya.token))).body.notifications as Array<{ id: string; kind: string }>)
+        .filter((n) => n.kind === 'on_the_way')
+        .map((n) => n.id);
+
+    const tripId = await startTrip();
+    await pressSos(tripId);
+    await respond();
+    await vi.waitFor(async () => expect(await told()).toHaveLength(1));
+    const [first] = await told();
+
+    await stop(tripId, SAFE).expect(200);
+    await pressSos(tripId);
+    expect(await responses()).toEqual([]);
+    await respond();
+    await vi.waitFor(async () => expect(await told()).toHaveLength(1));
+    expect(await told()).not.toContain(first);
+  });
+
   it('works again for a second SOS on the same trip', async () => {
     const tripId = await startTrip();
     await pressSos(tripId);

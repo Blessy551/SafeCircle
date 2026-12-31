@@ -275,7 +275,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final ack in live.acks)
-                  Text('${ack.contactName} is on the way', style: const TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w700, fontSize: 18)),
+                  Text(ack.text, style: const TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w700, fontSize: 18)),
               ],
             ),
           ),

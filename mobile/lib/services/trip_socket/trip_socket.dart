@@ -11,12 +11,29 @@ import '../../core/providers/app_providers.dart';
 @visibleForTesting
 String socketOrigin(String apiBaseUrl) => Uri.parse(apiBaseUrl).origin;
 
-/// Someone in the circle tapped "I am on my way".
+/// How someone in the circle answered: on the way, checking, or reached.
 class TripAck {
+  final String contactId;
   final String contactName;
-  final String at;
+  final String kind;
 
-  const TripAck(this.contactName, this.at);
+  const TripAck({required this.contactId, required this.contactName, this.kind = 'on_my_way'});
+
+  factory TripAck.fromMap(Map<dynamic, dynamic> map) {
+    final name = map['contactName'] as String? ?? 'Someone in your circle';
+    return TripAck(
+      contactId: map['contactId'] as String? ?? name,
+      contactName: name,
+      kind: map['kind'] as String? ?? 'on_my_way',
+    );
+  }
+
+  /// The same words as the server's notice, so the two are not shown one after the other.
+  String get text => switch (kind) {
+        'checking' => '$contactName is checking on you.',
+        'reached' => '$contactName has reached you.',
+        _ => '$contactName is on the way.',
+      };
 }
 
 /// What the server has pushed for the active trip.
@@ -79,12 +96,8 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     });
     socket.on('ack', (data) {
       if (!_isCurrent(socket)) return;
-      final map = data as Map<dynamic, dynamic>;
-      final ack = TripAck(
-        (map['contactName'] as String?) ?? 'Someone in your circle',
-        (map['at'] as String?) ?? DateTime.now().toUtc().toIso8601String(),
-      );
-      final others = state.acks.where((a) => a.contactName != ack.contactName);
+      final ack = TripAck.fromMap(data as Map<dynamic, dynamic>);
+      final others = state.acks.where((a) => a.contactId != ack.contactId);
       state = state.copyWith(acks: [ack, ...others], latestAck: ack);
     });
     socket.on('location', (data) {
@@ -123,7 +136,9 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
   void _applyStatus(String next) {
     _statusRevision++;
     _ref.read(checkinDueProvider.notifier).state = next == 'checkin_due';
-    state = state.copyWith(status: next);
+    // The answers were to an SOS that is now stopped.
+    final stopped = state.status == 'sos' && next != 'sos';
+    state = state.copyWith(status: next, acks: stopped ? const [] : null);
   }
 
   /// Joins with the access token as it is right now. An expired token gets one refresh and a retry.

@@ -131,7 +131,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     }
   }
 
-  /// Shows "NAME is on the way" for a few seconds. The socket and the notifications
+  /// Shows how someone answered, such as "NAME is on the way", for a few seconds. The socket and the notifications
   /// poll can both report the same ack; the second report within two minutes is skipped.
   void _showAckToast(String text) {
     final shown = _ackShownAt[text];
@@ -311,8 +311,9 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     });
     ref.listen<TripSocketState>(tripSocketProvider, (prev, next) {
       if (next.status != prev?.status) _onServerStatus(next.status);
+      if (prev?.status == 'sos' && next.status != 'sos') _ackShownAt.clear();
       final ack = next.latestAck;
-      if (ack != null && !identical(ack, prev?.latestAck)) _showAckToast('${ack.contactName} is on the way.');
+      if (ack != null && !identical(ack, prev?.latestAck)) _showAckToast(ack.text);
     });
     ref.listen<bool>(checkinDueProvider, (prev, next) {
       if (next && prev != true) {
@@ -340,8 +341,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       if (current != null && !next.items.any((n) => n['id'] == current['id'] && n['read'] != true)) {
         setState(() => _notice = null);
       }
-      // "On the way" notices are about the user's own trip: show the toast, not the circle banner.
-      for (final n in next.fresh.where((n) => n['kind'] == 'on_the_way')) {
+      // Answers to the user's own trip: show the toast, not the circle banner.
+      final myId = ref.read(authProvider).user?['id'];
+      bool answersMe(Map<String, dynamic> n) =>
+          const {'on_the_way', 'contact_checking', 'contact_reached'}.contains(n['kind']) &&
+          (n['kind'] == 'on_the_way' || n['fromUserId'] == myId);
+      for (final n in next.fresh.where(answersMe)) {
         _showAckToast(n['text'] as String? ?? '');
       }
       // The check-in panel asks this one. The notice can get here before the socket or heartbeat.
@@ -349,7 +354,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       if (tripId != null && next.fresh.any((n) => n['kind'] == 'checkin_due' && n['tripId'] == tripId)) {
         ref.read(checkinDueProvider.notifier).state = true;
       }
-      final fresh = next.fresh.where((n) => !const {'on_the_way', 'checkin_due'}.contains(n['kind'])).toList();
+      final fresh = next.fresh.where((n) => n['kind'] != 'checkin_due' && !answersMe(n)).toList();
       if (fresh.isEmpty) return;
       final urgent = fresh.firstWhere(
         (n) => _urgentKinds.contains(n['kind']),

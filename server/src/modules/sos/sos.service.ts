@@ -5,6 +5,8 @@ import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { cancelTimersForTrip, scheduleTimer } from '../../timers/timerService.js';
 import { requirePin } from '../auth/auth.service.js';
+import { NotificationModel } from '../family/family.model.js';
+import { ResponderAckModel } from '../share/responderAck.model.js';
 import { disconnectShareLinks } from '../../realtime/socket.js';
 import { circleIdsOf, narrowToPickedCircles, widenToAllCircles } from '../trips/followers.service.js';
 import { OPEN_STATUSES, isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
@@ -293,6 +295,12 @@ export async function stopTripSos(
     extraFilter: { emergencySosId: null },
     set: { duress: null, sosReminderAt: null, sosStopId: input.stopId, activeCheckinId: null },
   });
+
+  // "On the way" answered this SOS. The next one must not look answered, and must be able to say it again.
+  await Promise.all([
+    ResponderAckModel.deleteMany({ tripId: resumed._id }),
+    NotificationModel.deleteMany({ tripId: resumed._id, kind: { $in: ['on_the_way', 'contact_checking', 'contact_reached'] } }),
+  ]);
 
   // The SOS cancelled the ETA timer. Without it a late traveller would never be checked on.
   const eta = resumed.expectedArrival;
