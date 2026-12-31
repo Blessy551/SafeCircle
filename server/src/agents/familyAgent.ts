@@ -1,4 +1,5 @@
 import {
+  notifyCheckinDue,
   notifyCircleChange,
   notifyCircleInvite,
   notifyContactResponse,
@@ -23,6 +24,7 @@ export function registerFamilyAgent(): void {
   eventBus.on('trip.started', (p) => notifyFollowers(p.tripId, 'trip_started'));
   eventBus.on('sos.triggered', (p) => notifyFollowers(p.tripId, 'sos'));
   eventBus.on('sos.triggered', (p) => sendNewestPosition(p.tripId));
+  eventBus.on('checkin.requested', (p) => notifyCheckinDue(p.tripId));
   eventBus.on('checkin.buddy_due', (p) => notifyFollowers(p.tripId, 'buddy_nudge', p.buddyUserId));
   eventBus.on('checkin.missed', (p) => notifyFollowers(p.tripId, 'missed_checkin'));
   eventBus.on('checkin.missed', (p) => notifyMissedOwnCheckin(p.tripId));

@@ -206,6 +206,21 @@ export async function notifyMissedOwnCheckin(tripId: string): Promise<void> {
   pushNotices([saved._id as mongoose.Types.ObjectId]);
 }
 
+/** Asks the traveller "Did you reach safely?" with sound, also when the app is closed. */
+export async function notifyCheckinDue(tripId: string): Promise<void> {
+  const trip = await TripModel.findById(tripId).select('userId duress');
+  if (!trip || trip.duress) return;
+  const saved = await NotificationModel.findOneAndUpdate(
+    { userId: trip.userId, kind: 'checkin_due', tripId: trip._id },
+    {
+      $set: { text: 'Did you reach safely? Open SafeCircle to answer.', readAt: null, createdAt: new Date() },
+      $setOnInsert: { fromUserId: trip.userId },
+    },
+    { upsert: true, new: true },
+  );
+  pushNotices([saved._id as mongoose.Types.ObjectId]);
+}
+
 /** Reminds the traveller that their SOS is still open. Never under duress: it would show the SOS. */
 export async function notifySosStillOpen(tripId: string): Promise<void> {
   const trip = await TripModel.findById(tripId).select('userId duress');

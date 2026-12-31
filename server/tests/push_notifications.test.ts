@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { triggerCheckin } from '../src/agents/checkinAgent.js';
 import { registerAgents } from '../src/agents/index.js';
 import { AlertModel } from '../src/alerts/alerts.model.js';
 import type { PushMessage, PushOutcome, PushProvider } from '../src/alerts/push.provider.js';
@@ -10,6 +11,8 @@ import { NotificationModel } from '../src/modules/family/family.model.js';
 import { notifyFollowers, notifyMissedOwnCheckin, notifySosStillOpen } from '../src/modules/family/family.service.js';
 import { setPushProvider } from '../src/modules/family/noticePush.service.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
+import { TimerModel } from '../src/timers/timers.model.js';
+import { processDueTimers } from '../src/timers/worker.js';
 import { registerUser, setupTestDb } from './setup.js';
 
 const OWN_TRIP_TEXT = 'Open SafeCircle to check your trip.';
@@ -190,6 +193,24 @@ describe("the traveller's own phone", () => {
     }
     // In the app the full text is still there.
     expect(saved.find((n) => n.kind === 'on_the_way')?.text).toBe('Mom is on the way.');
+  });
+
+  it('asks a due check-in out loud, and again on the second prompt', async () => {
+    const { riya, mom, tripId } = await world();
+    await triggerCheckin(tripId, 'eta_passed');
+    await until(() => push.to(riya).length === 1);
+    expect(push.to(riya)[0]).toMatchObject({
+      body: 'Did you reach safely? Open SafeCircle to answer.', priority: 'high', channelId: 'safecircle_alerts', ttlMs: 300_000,
+    });
+    await TimerModel.updateOne({ tripId, type: 'checkin_reprompt' }, { $set: { dueAt: new Date() } });
+    await processDueTimers();
+    await until(() => push.to(riya).length === 2);
+    expect(push.to(mom)).toHaveLength(0);
+
+    // Answered or escalated: the question is no longer asked.
+    await TripModel.updateOne({ _id: tripId }, { $set: { status: 'active' } });
+    const list = await request(app).get('/notifications').set(auth(riya.token));
+    expect(list.body.notifications.map((n: { kind: string }) => n.kind)).not.toContain('checkin_due');
   });
 
   it('followers get the full text for the same events', async () => {

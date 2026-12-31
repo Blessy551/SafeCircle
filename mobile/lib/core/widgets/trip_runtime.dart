@@ -344,7 +344,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       for (final n in next.fresh.where((n) => n['kind'] == 'on_the_way')) {
         _showAckToast(n['text'] as String? ?? '');
       }
-      final fresh = next.fresh.where((n) => n['kind'] != 'on_the_way').toList();
+      // The check-in panel asks this one. The notice can get here before the socket or heartbeat.
+      final tripId = ref.read(activeTripProvider)?['_id'];
+      if (tripId != null && next.fresh.any((n) => n['kind'] == 'checkin_due' && n['tripId'] == tripId)) {
+        ref.read(checkinDueProvider.notifier).state = true;
+      }
+      final fresh = next.fresh.where((n) => !const {'on_the_way', 'checkin_due'}.contains(n['kind'])).toList();
       if (fresh.isEmpty) return;
       final urgent = fresh.firstWhere(
         (n) => _urgentKinds.contains(n['kind']),
