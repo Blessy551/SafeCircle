@@ -2,11 +2,13 @@ import http from 'node:http';
 import mongoose from 'mongoose';
 import { registerAgents } from './agents/index.js';
 import { startAlertWorker } from './alerts/alertWorker.js';
+import { createPushProvider } from './alerts/fcm.provider.js';
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
 import { markExistingUsersVerified } from './modules/auth/emailCode.service.js';
 import { dropOldNoticeIndexes } from './modules/family/family.model.js';
+import { setPushProvider } from './modules/family/noticePush.service.js';
 import { startRetentionJob } from './modules/trips/retention.service.js';
 import { initSocket } from './realtime/socket.js';
 import { startTimerWorker } from './timers/worker.js';
@@ -25,6 +27,7 @@ async function main(): Promise<void> {
     logger.warn('ALERT_PROVIDER=console: no email is sent, so new accounts cannot get their verification code');
   }
 
+  setPushProvider(createPushProvider(env.FIREBASE_SERVICE_ACCOUNT_B64));
   registerAgents();
   await startTimerWorker();
   startAlertWorker();

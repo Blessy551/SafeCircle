@@ -27,6 +27,8 @@ const envSchema = z.object({
   AWS_REGION: z.string().default('ap-south-1'),
   SES_FROM: z.string().default('alerts@safecircle.local'),
   SNS_SENDER_ID: z.string().default('SafeCircle'),
+  // Firebase service-account JSON as one line of base64. Empty: push notifications are off.
+  FIREBASE_SERVICE_ACCOUNT_B64: z.string().default(''),
   LLM_ENABLED: z
     .string()
     .default('false')

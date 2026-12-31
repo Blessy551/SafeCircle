@@ -7,6 +7,7 @@ import { disconnectShareLinks } from '../../realtime/socket.js';
 import { CircleInviteModel } from '../circles/circleInvites.model.js';
 import { CircleModel } from '../circles/circles.model.js';
 import { ContactModel } from '../contacts/contacts.model.js';
+import { DeviceTokenModel } from '../devices/devices.model.js';
 import { NotificationModel } from '../family/family.model.js';
 import { RouteProfileModel } from '../routes/routes.model.js';
 import { ResponderAckModel } from '../share/responderAck.model.js';
@@ -50,6 +51,7 @@ export async function deleteAccount(userId: string, input: { password: string; p
     ResponderAckModel.deleteMany({ contactId: uid }),
     NotificationModel.deleteMany({ $or: [{ userId: uid }, { fromUserId: uid }] }),
     AlertModel.deleteMany({ userId: uid }),
+    DeviceTokenModel.deleteMany({ userId: uid }),
     RouteProfileModel.deleteMany({ userId: uid }),
     CircleInviteModel.deleteMany({ $or: [{ inviterId: uid }, { inviteeId: uid }] }),
     // Hand-typed contacts from before circles were merged, in circles they owned.

@@ -1,5 +1,6 @@
 import { privateField } from '../../lib/locationCrypto.js';
 import mongoose, { type Document, Schema, type Types } from 'mongoose';
+import type { ITrip } from '../trips/trips.model.js';
 
 export type TripNotificationKind = 'trip_started' | 'sos' | 'buddy_nudge' | 'missed_checkin' | 'arrived' | 'sos_stopped';
 export type NotificationKind =
@@ -13,6 +14,17 @@ export type NotificationKind =
   | 'contact_checking'
   | 'contact_reached'
   | 'sos_still_open';
+
+/** Some notices only make sense while the trip is still in that state. */
+export function noticeStillTrue(kind: NotificationKind, trip?: Pick<ITrip, 'status' | 'duress'> | null): boolean {
+  switch (kind) {
+    case 'sos': return trip?.status === 'sos';
+    case 'sos_still_open': return trip?.status === 'sos' && !trip.duress;
+    case 'missed_checkin': return trip?.status === 'alert';
+    case 'buddy_nudge': return trip?.status === 'checkin_due' || trip?.status === 'alert';
+    default: return true;
+  }
+}
 
 /** In-app notice for someone who follows another person's trips, or for a change to a circle. */
 export interface INotification extends Document {

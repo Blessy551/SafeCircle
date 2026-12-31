@@ -17,6 +17,7 @@ import { checkinsRouter } from './modules/checkins/checkins.routes.js';
 import { circlesRouter } from './modules/circles/circles.routes.js';
 import { contactsRouter } from './modules/contacts/contacts.routes.js';
 import { demoRouter } from './modules/demo/demo.routes.js';
+import { devicesRouter } from './modules/devices/devices.routes.js';
 import { familyRouter, notificationsRouter } from './modules/family/family.routes.js';
 import { locationsRouter } from './modules/locations/locations.routes.js';
 import { placesRouter } from './modules/places/places.routes.js';
@@ -124,6 +125,7 @@ export function createApp(): express.Express {
   app.use('/auth', authRouter);
   app.use('/me/sos', emergencySosRouter);
   app.use('/me/sos-recipients', sosRecipientsRouter);
+  app.use('/me/devices', devicesRouter);
   app.use('/me', meRouter);
   app.use('/me/routes', routesRouter);
   app.use('/places', placesRouter);
