@@ -361,6 +361,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               label: const Text('Privacy policy'),
             ),
             TextButton.icon(
+              onPressed: () => showLicensePage(context: context, applicationName: 'Cove'),
+              icon: const Icon(LucideIcons.scrollText),
+              label: const Text('Licences'),
+            ),
+            TextButton.icon(
               onPressed: () => context.go('/delete-account'),
               icon: const Icon(LucideIcons.userX),
               label: const Text('Delete account'),

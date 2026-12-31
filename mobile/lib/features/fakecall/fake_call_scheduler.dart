@@ -11,6 +11,21 @@ const fakeCallDelays = <(Duration, String)>[
   (Duration(minutes: 10), '10 min'),
 ];
 
+/// Who speaks once the call is answered. Each voice has the same six recorded lines, bundled
+/// with the app so the call works offline.
+enum FakeCallVoice {
+  woman('Woman'),
+  man('Man');
+
+  final String label;
+  const FakeCallVoice(this.label);
+
+  List<String> get clips => [for (var i = 1; i <= 6; i++) 'sounds/call/${name}_$i.mp3'];
+}
+
+/// Lives outside the fake-call screen so a scheduled call keeps the chosen voice.
+final fakeCallVoiceProvider = StateProvider<FakeCallVoice>((ref) => FakeCallVoice.woman);
+
 class FakeCallState {
   /// When the call is due, while one is scheduled.
   final DateTime? dueAt;

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safecircle/features/fakecall/fake_call_scheduler.dart';
 import 'package:safecircle/services/notifications/fake_call_notification.dart';
@@ -15,6 +16,15 @@ class _Notifier implements FakeCallNotifier {
 void main() {
   test('offers 1, 2, 5 and 10 minutes', () {
     expect(fakeCallDelays.map((d) => d.$1.inMinutes), [0, 1, 2, 5, 10]);
+  });
+
+  test('every voice has all its recorded lines bundled', () {
+    for (final v in FakeCallVoice.values) {
+      expect(v.clips, hasLength(6));
+      for (final clip in v.clips) {
+        expect(File('assets/$clip').existsSync(), isTrue, reason: clip);
+      }
+    }
   });
 
   testWidgets('a scheduled call rings once when due, and is taken once', (tester) async {
