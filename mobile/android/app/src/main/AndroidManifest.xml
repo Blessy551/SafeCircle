@@ -52,6 +52,10 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_stat_safecircle" />
+        <!-- Colours the circle behind the small icon like the app icon. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/ic_launcher_background" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
