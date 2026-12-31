@@ -87,17 +87,21 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       if (svc.activeTripId != null) svc.stopTracking();
       unawaited(ForegroundTripService.stop());
     } else if (svc.activeTripId != id) {
-      final destination = (trip?['destination'] as Map?)?['label'] as String? ?? '';
       unawaited(() async {
         final status = await svc.startTracking(id);
         // Android 14+ refuses a location foreground service without location access.
         if (mounted && status == GpsStatus.on && ref.read(activeTripProvider)?['_id'] == id) {
-          final socket = ref.read(tripSocketProvider);
-          final current = socket.tripId == id ? socket.status : null;
-          await ForegroundTripService.start(destination, status: current ?? trip?['status'] as String?);
+          await _startForeground(trip!);
         }
       }());
     }
+  }
+
+  Future<void> _startForeground(Map<String, dynamic> trip) async {
+    final destination = (trip['destination'] as Map?)?['label'] as String? ?? '';
+    final socket = ref.read(tripSocketProvider);
+    final current = socket.tripId == trip['_id'] ? socket.status : null;
+    await ForegroundTripService.start(destination, status: current ?? trip['status'] as String?);
   }
 
   void _syncBanner(String? status) {
@@ -352,6 +356,16 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       _syncSocket();
       if ((prev != null) != (next != null)) _syncShake();
       if (next == null) ref.read(checkinDueProvider.notifier).state = false;
+    });
+    ref.listen<AsyncValue<GpsState>>(gpsStateProvider, (prev, next) {
+      final before = prev?.valueOrNull?.status;
+      final now = next.valueOrNull?.status;
+      const off = {GpsStatus.denied, GpsStatus.serviceDisabled};
+      if (before == now || (!off.contains(before) && !off.contains(now))) return;
+      ref.read(tripSocketProvider.notifier).reportLocation();
+      // Without location the service could not start with the trip.
+      final trip = ref.read(activeTripProvider);
+      if (now == GpsStatus.on && trip != null) unawaited(_startForeground(trip));
     });
     ref.listen<TripSocketState>(tripSocketProvider, (prev, next) {
       if (next.status != prev?.status) _onServerStatus(next.status);

@@ -19,7 +19,9 @@ final outboxServiceProvider = Provider<OutboxService>((ref) {
 });
 
 final locationBatchServiceProvider = Provider<LocationBatchService>((ref) {
-  return LocationBatchService(ref.watch(outboxServiceProvider));
+  final service = LocationBatchService(ref.watch(outboxServiceProvider));
+  ref.onDispose(service.stopTracking);
+  return service;
 });
 
 /// Live GPS state for the active trip: on/off, current fix, path, last send.

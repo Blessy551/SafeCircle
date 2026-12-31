@@ -70,6 +70,7 @@ function tripSummary(trip: ITrip, last: KnownLocation | null) {
     connectionLost: Boolean(trip.lastContactAt && !trip.duress &&
       (trip.status === 'active' || trip.status === 'checkin_due') &&
       Date.now() - trip.lastContactAt.getTime() >= CONTACT_GAP_MS),
+    locationOff: Boolean(trip.locationOffAt) && OPEN_STATUSES.includes(trip.status),
     silent: Boolean(trip.duress),
     emergency: Boolean(trip.emergencySosId),
     destination: trip.destination,
@@ -314,19 +315,24 @@ async function connectionNotices(userId: string) {
   const gaps = await TripModel.find({
     ...sharedWith(circles), userId: { $ne: userId }, duress: null,
     status: { $in: ['active', 'checkin_due'] },
-    lastContactAt: { $lte: new Date(Date.now() - CONTACT_GAP_MS) },
-  }).select('userId lastContactAt');
+    $or: [{ lastContactAt: { $lte: new Date(Date.now() - CONTACT_GAP_MS) } }, { locationOffAt: { $ne: null } }],
+  }).select('userId lastContactAt locationOffAt');
   if (!gaps.length) return [];
   const users = await UserModel.find({ _id: { $in: [userId, ...gaps.map(t => t.userId)] } })
     .select('name +connectionReadAt');
   const names = new Map(users.map(u => [String(u._id), u]));
   const readUntil = names.get(userId)?.connectionReadAt?.getTime() ?? 0;
   return gaps.map(trip => {
-    const at = trip.lastContactAt!.getTime() + CONTACT_GAP_MS;
     const owner = String(trip.userId);
+    const name = names.get(owner)?.name ?? 'your circle member';
+    const lost = trip.lastContactAt ? trip.lastContactAt.getTime() + CONTACT_GAP_MS : Infinity;
+    // Losing contact altogether is the bigger news.
+    const at = lost <= Date.now() ? lost : trip.locationOffAt!.getTime();
     return {
       id: `connection-${trip._id}-${at}`, kind: 'connection_lost' as const,
-      text: `No updates from ${names.get(owner)?.name ?? 'your circle member'} for at least 2 minutes. Their connection may be offline.`,
+      text: lost <= Date.now()
+        ? `No updates from ${name} for at least 2 minutes. Their connection may be offline.`
+        : `Location is off on ${name}'s phone. Their position on the map is not updating.`,
       fromUserId: owner, tripId: String(trip._id), createdAt: new Date(at), read: at <= readUntil,
     };
   });

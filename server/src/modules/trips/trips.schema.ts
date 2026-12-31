@@ -42,3 +42,6 @@ export const createTripSchema = z.object({
     .regex(/^\d{4,6}$/, 'Share PIN must be 4 to 6 digits')
     .optional(),
 });
+
+/** App versions before this one send no body. */
+export const heartbeatSchema = z.object({ locationOff: z.boolean().optional() });

@@ -189,6 +189,9 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                         ),
                         if (trip?['connectionLost'] == true)
                           const Text('No contact for at least 2 minutes. Location may be out of date.',
+                              style: TextStyle(color: Colors.white))
+                        else if (trip?['locationOff'] == true)
+                          const Text('Location is off on their phone, so the map is not updating.',
                               style: TextStyle(color: Colors.white)),
                         if (silent) ...[
                           const SizedBox(height: 14),

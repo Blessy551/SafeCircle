@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../core/config/app_config.dart';
 import '../../core/providers/app_providers.dart';
+import '../location/location_service.dart';
 
 /// Socket.IO lives at `origin/socket.io` (Caddy proxies it there), not under the /api prefix.
 /// Passing the API URL itself would make the client treat "/api" as a namespace.
@@ -120,12 +121,25 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     socket.connect();
   }
 
+  /// Tells the server now that location was switched off or on, without waiting for the next beat.
+  void reportLocation() {
+    final socket = _socket;
+    final tripId = state.tripId;
+    if (socket != null && tripId != null) unawaited(_pulse(socket, tripId));
+  }
+
+  Map<String, dynamic> _locationReport() => switch (_ref.read(locationBatchServiceProvider).state.status) {
+        GpsStatus.denied || GpsStatus.serviceDisabled => {'locationOff': true},
+        GpsStatus.on => {'locationOff': false},
+        GpsStatus.off || GpsStatus.starting => const {},
+      };
+
   Future<void> _pulse(io.Socket socket, String tripId) async {
     if (!_isCurrent(socket)) return;
     final revision = ++_statusRevision;
     try {
       final result = await _ref.read(apiClientProvider).request(
-        'POST', '/trips/$tripId/heartbeat', timeout: const Duration(seconds: 10),
+        'POST', '/trips/$tripId/heartbeat', body: _locationReport(), timeout: const Duration(seconds: 10),
       );
       if (!_isCurrent(socket) || revision != _statusRevision) return;
       final next = result['status'];

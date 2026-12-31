@@ -157,7 +157,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       case GpsStatus.denied:
         return 'Location is blocked, so your circle cannot follow you. Allow location for this app, then tap Retry.';
       case GpsStatus.serviceDisabled:
-        return 'Location is turned off on this device. Turn it on, then tap Retry.';
+        return 'Location is turned off on this device, so your circle cannot follow you. Turn it on to carry on sharing.';
       case GpsStatus.off:
         return 'GPS is off for this trip.';
     }

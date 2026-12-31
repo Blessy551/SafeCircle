@@ -182,15 +182,23 @@ export async function listTrips(userId: string): Promise<Array<ReturnType<ITrip[
   return trips.map((t) => ({ ...t.toJSON(), isDemo }));
 }
 
-export async function recordContact(userId: string, tripId: string) {
+export async function recordContact(userId: string, tripId: string, locationOff?: boolean) {
   assertObjectId(tripId, 'trip');
   // Heartbeats never extend the ETA, reset stale-trip timers or reveal duress.
   const trip = await TripModel.findOneAndUpdate(
     { _id: tripId, userId, status: { $in: OPEN_STATUSES }, 'duress.shownStatus': { $ne: 'hidden' } },
     { $max: { lastContactAt: new Date() } },
     { returnDocument: 'after', timestamps: false },
-  ).select('status duress');
+  ).select('status duress locationOffAt');
   const status = shownStatus(trip ?? await getTrip(userId, tripId));
+  // Keeps the time it started. App versions that do not say change nothing.
+  if (trip && locationOff && !trip.locationOffAt) {
+    await TripModel.updateOne(
+      { _id: trip._id, locationOffAt: null }, { $set: { locationOffAt: new Date() } }, { timestamps: false },
+    );
+  } else if (trip?.locationOffAt && locationOff === false) {
+    await TripModel.updateOne({ _id: trip._id }, { $unset: { locationOffAt: 1 } }, { timestamps: false });
+  }
   if (status !== 'checkin_due') return { status };
   // The step under way now, so the countdown on the phone matches the server. None under duress.
   const step = await TimerModel.findOne({

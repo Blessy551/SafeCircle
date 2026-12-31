@@ -26,8 +26,10 @@ class _FakeGps extends GeolocatorPlatform {
   final List<Position> next;
   _FakeGps(this.first, this.next);
 
+  bool enabled = true;
+
   @override
-  Future<bool> isLocationServiceEnabled() async => true;
+  Future<bool> isLocationServiceEnabled() async => enabled;
   @override
   Future<LocationPermission> checkPermission() async => LocationPermission.whileInUse;
   @override
@@ -52,6 +54,26 @@ void main() {
     final now = DateTime.utc(2026, 12, 10, 12);
     expect(fixTime(_fix(now.subtract(const Duration(seconds: 40))), now), '2026-12-10T11:59:20.000Z');
     expect(fixTime(_fix(now.add(const Duration(minutes: 5))), now), '2026-12-10T12:00:00.000Z');
+  });
+
+  test('location switched off during a trip shows, and sharing goes on once it is back', () async {
+    final at = DateTime.now().toUtc().subtract(const Duration(seconds: 30));
+    final gps = _FakeGps(_fix(at), [_fix(at.add(const Duration(seconds: 5)))]);
+    GeolocatorPlatform.instance = gps;
+    final outbox = _FakeOutbox();
+    final service = LocationBatchService(outbox);
+    const beat = Duration(milliseconds: 20);
+    await service.startTracking('t1', interval: beat);
+    gps.enabled = false;
+    await Future<void>.delayed(beat * 5);
+    expect(service.state.status, GpsStatus.serviceDisabled);
+
+    final sent = outbox.points.length;
+    gps.enabled = true;
+    await Future<void>.delayed(beat * 5);
+    expect(service.state.status, GpsStatus.on);
+    expect(outbox.points.length, greaterThan(sent));
+    service.stopTracking();
   });
 
   test('rough fixes are still sent, but stay off the line on the map', () async {
