@@ -5,6 +5,8 @@ export interface IRefreshTokenEntry {
   expiresAt: Date;
   /** Set when the token was rotated. It stays usable for a short grace window. */
   replacedAt?: Date | null;
+  /** The token this one replaced. Until this one is used, that one still works. */
+  replacesHash?: string | null;
 }
 
 /** An emailed code: to prove the address, or to choose a new password. Removed once used. */
@@ -42,6 +44,7 @@ const refreshTokenSchema = new Schema<IRefreshTokenEntry>(
     tokenHash: { type: String, required: true },
     expiresAt: { type: Date, required: true },
     replacedAt: { type: Date, default: null },
+    replacesHash: { type: String, default: null },
   },
   { _id: false },
 );
