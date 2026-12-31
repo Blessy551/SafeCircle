@@ -57,8 +57,8 @@ function contentFor(notice: INotification, ownTrip: boolean): Content {
 
 /**
  * What to push for these notices right now, by recipient. Read again before every try, so a silent
- * SOS is never followed by an older "call them now", an SOS that was stopped is not announced, and
- * a trip under duress puts nothing on its owner's phone.
+ * SOS is never followed by an older "call them now", an SOS that was stopped is not announced, an
+ * old all-clear is not sent during a new SOS, and a trip under duress puts nothing on its owner's phone.
  */
 async function currentContent(noticeIds: NoticeId[]): Promise<Array<{ userId: string; content: Content }>> {
   const notices = await NotificationModel.find({ _id: { $in: noticeIds } });
@@ -70,6 +70,8 @@ async function currentContent(noticeIds: NoticeId[]): Promise<Array<{ userId: st
     if (notice.tripId && !trip) return [];
     const ownTrip = trip ? String(trip.userId) === String(notice.userId) : false;
     if ((ownTrip && trip!.duress) || !noticeStillTrue(notice.kind, trip)) return [];
+    // Only for pushes: the Alerts page keeps listing it as something that happened.
+    if (notice.kind === 'sos_stopped' && trip?.status === 'sos') return [];
     return [{ userId: String(notice.userId), content: contentFor(notice, ownTrip) }];
   });
 }

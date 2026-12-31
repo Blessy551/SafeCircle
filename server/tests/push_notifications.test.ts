@@ -293,6 +293,27 @@ describe('when sending goes wrong', () => {
     expect(push.tries).toBe(1);
   });
 
+  it('an all-clear is not sent by a late retry once there is a new SOS', async () => {
+    const { riya, mom, bhai, tripId } = await world();
+    await pressSos(riya, tripId).expect(201);
+    await until(() => push.sent.length === 2);
+    push.sent = [];
+    let allClearTries = 0;
+    push.answer = async (m) => {
+      if (m.data.kind !== 'sos_stopped') return 'sent';
+      if (allClearTries++ === 0) await pressSos(riya, tripId).expect(201);
+      return 'retry';
+    };
+    await request(app).post(`/trips/${tripId}/sos/stop`).set(auth(riya.token)).send({ stopId: newUuid(), pin: '1357' }).expect(200);
+    await until(() => push.sent.length === 2);
+    await settle();
+    expect(allClearTries).toBe(2); // the first try, to Mom and to Bhai
+    expect(push.sent.map((m) => [m.token, m.data.kind]).sort()).toEqual([[bhai.phone, 'sos'], [mom.phone, 'sos']]);
+
+    const listed = await request(app).get('/notifications').set(auth(mom.token)).expect(200);
+    expect(listed.body.notifications.map((n: { kind: string }) => n.kind)).toContain('sos_stopped');
+  });
+
   it('a phone FCM no longer knows is forgotten', async () => {
     const { riya, mom, bhai, tripId } = await world();
     push.answer = (m) => (m.token === mom.phone ? 'dead_token' : 'sent');
