@@ -114,6 +114,8 @@ export interface EventMap {
   };
   'circle.deleted': {
     circleId: string;
+    name: string;
+    deletedBy: string;
     /** Members other than the person who deleted it. */
     memberIds: string[];
     emailOnlyIds: string[];

@@ -151,7 +151,7 @@ describe('Family status and notifications', () => {
     expect((await request(app).get(`/trips/${tripId}`).set(auth(riya))).body.trip.circleIds).toHaveLength(2);
 
     // Leaving the circle stops Bhai from following.
-    expect((await request(app).post(`/circles/${home.id}/leave`).set(auth(bhai))).status).toBe(204);
+    expect((await request(app).post(`/circles/${home.id}/leave`).set(auth(bhai)).send({ pin: '1357' })).status).toBe(204);
     expect((await request(app).get('/family/status').set(auth(bhai))).body.people).toHaveLength(0);
   });
 });

@@ -14,7 +14,8 @@ export type NotificationKind =
   | 'contact_checking'
   | 'contact_reached'
   | 'sos_still_open'
-  | 'checkin_due';
+  | 'checkin_due'
+  | 'circle_unfollowed';
 
 /** Some notices only make sense while the trip is still in that state. */
 export function noticeStillTrue(kind: NotificationKind, trip?: Pick<ITrip, 'status' | 'duress'> | null): boolean {
@@ -63,6 +64,7 @@ const notificationSchema = new Schema<INotification>(
         'contact_reached',
         'sos_still_open',
         'checkin_due',
+        'circle_unfollowed',
       ],
       required: true,
     },

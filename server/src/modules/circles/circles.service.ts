@@ -144,13 +144,18 @@ export async function deleteCircle(userId: string, circleId: string, pin: string
   await Promise.all([circle.deleteOne(), CircleInviteModel.deleteMany({ circleId: circle._id })]);
   eventBus.emit('circle.deleted', {
     circleId: String(circle._id),
+    name: circle.name,
+    deletedBy: userId,
     memberIds: memberIds(circle).filter((id) => id !== userId),
     emailOnlyIds: circle.emailOnly.map((e) => String(e._id)),
   });
 }
 
 export async function rotateCode(userId: string, circleId: string): Promise<{ code: string }> {
-  const circle = await ownedCircle(userId, circleId);
+  return setNewCode(await ownedCircle(userId, circleId));
+}
+
+async function setNewCode(circle: ICircle): Promise<{ code: string }> {
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
       const code = newCode();
@@ -194,6 +199,8 @@ export async function inviteUser(inviterId: string, circleId: string, inviteeId:
   if (isMember(circle, inviteeId)) {
     throw new AppError(409, 'ALREADY_IN_CIRCLE', `${invitee.name} is already in this circle.`);
   }
+  // Still waiting for an answer: inviting again must not notify them again.
+  if (await CircleInviteModel.exists({ circleId: circle._id, inviteeId, status: 'pending' })) return;
   // A declined invite is reopened. An accepted one cannot exist for a non-member, so it is reopened too.
   await CircleInviteModel.findOneAndUpdate(
     { circleId: circle._id, inviteeId },
@@ -267,6 +274,8 @@ export async function removeMember(
   if (userId === ownerId) throw new AppError(400, 'CANNOT_REMOVE_OWNER', 'You cannot remove yourself. Leave the circle instead.');
   if (!isMember(circle, userId)) throw new AppError(404, 'MEMBER_NOT_FOUND', 'This person is not in the circle.');
   if ((await requirePin(ownerId, pin)) === 'duress') return;
+  // They know the code, and could use it to come straight back.
+  await setNewCode(circle);
   await Promise.all([
     CircleModel.updateOne({ _id: circle._id }, { $pull: { members: { userId: new mongoose.Types.ObjectId(userId) } } }),
     CircleInviteModel.deleteOne({ circleId: circle._id, inviteeId: userId }),
@@ -280,12 +289,9 @@ export async function removeMember(
  */
 export async function leaveCircle(userId: string, circleId: string, pin?: string): Promise<void> {
   const circle = await memberCircle(userId, circleId);
-  // Leaving a circle you own cuts off its email-only people, like removing them one by one.
-  if (
-    isOwner(circle, userId) &&
-    circle.emailOnly.length > 0 &&
-    (await UserModel.exists({ _id: userId, safePinHash: { $ne: null } }))
-  ) {
+  // An SOS no longer reaches a circle you left, so someone holding the phone needs the PIN for it.
+  // The duress PIN answers like success and changes nothing.
+  if (await UserModel.exists({ _id: userId, safePinHash: { $ne: null } })) {
     if ((await requirePin(userId, pin)) === 'duress') return;
   }
   const rest = circle.members
@@ -295,6 +301,8 @@ export async function leaveCircle(userId: string, circleId: string, pin?: string
     await Promise.all([circle.deleteOne(), CircleInviteModel.deleteMany({ circleId: circle._id })]);
     eventBus.emit('circle.deleted', {
       circleId: String(circle._id),
+      name: circle.name,
+      deletedBy: userId,
       memberIds: [],
       emailOnlyIds: circle.emailOnly.map((e) => String(e._id)),
     });

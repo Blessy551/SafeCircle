@@ -8,15 +8,26 @@ import {
   notifyMemberRemoved,
   notifyMissedOwnCheckin,
   notifySosStillOpen,
+  notifyTripUnfollowed,
 } from '../modules/family/family.service.js';
 import { sendNewestPosition } from '../modules/locations/locations.service.js';
-import { revokeLostAccess } from '../modules/trips/followers.service.js';
+import { CircleModel } from '../modules/circles/circles.model.js';
+import { dropCircleFromTrips, revokeLostAccess } from '../modules/trips/followers.service.js';
 import { disconnectShareLinks } from '../realtime/socket.js';
 import { eventBus } from './eventBus.js';
 
 /** Someone lost access to a circle: their links on open trips stop working, live sockets too. */
 async function revoke(change: { userIds?: string[]; emailOnlyIds?: string[] }): Promise<void> {
   disconnectShareLinks(await revokeLostAccess(change));
+}
+
+/** The traveller is out of the circle, so it stops following their open trip. */
+async function unfollow(circleId: string, travellerId: string): Promise<void> {
+  const { trips, revokedLinkIds } = await dropCircleFromTrips(circleId, travellerId);
+  disconnectShareLinks(revokedLinkIds);
+  // Gone when the last person left; then nobody was following through it.
+  const circle = await CircleModel.findById(circleId).select('name');
+  if (circle) await notifyTripUnfollowed(trips, circle.name);
 }
 
 /** Turns trip and circle events into in-app notices for everyone who follows the traveller. */
@@ -42,7 +53,14 @@ export function registerFamilyAgent(): void {
   eventBus.on('circle.member_removed', (p) => notifyMemberRemoved(p.circleId, p.userId));
   eventBus.on('circle.member_removed', (p) => revoke({ userIds: [p.userId] }));
   eventBus.on('circle.left', (p) => revoke({ userIds: [p.userId] }));
+  eventBus.on('circle.left', (p) => unfollow(p.circleId, p.userId));
+  eventBus.on('circle.member_removed', (p) => unfollow(p.circleId, p.userId));
   eventBus.on('circle.email_only_removed', (p) => revoke({ emailOnlyIds: [p.entryId] }));
   eventBus.on('circle.deleted', (p) => revoke({ userIds: p.memberIds, emailOnlyIds: p.emailOnlyIds }));
+  eventBus.on('circle.deleted', async (p) => {
+    const { trips, revokedLinkIds } = await dropCircleFromTrips(p.circleId);
+    disconnectShareLinks(revokedLinkIds);
+    await notifyTripUnfollowed(trips, p.name, p.deletedBy);
+  });
   eventBus.on('sos.still_open', (p) => notifySosStillOpen(p.tripId));
 }

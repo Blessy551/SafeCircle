@@ -6,7 +6,7 @@ import { UserModel } from '../auth/auth.model.js';
 import { CheckinModel } from '../checkins/checkins.model.js';
 import { CircleModel } from '../circles/circles.model.js';
 import { coMemberIds, memberIds } from '../circles/circles.service.js';
-import { circleIdsOf, tripViewerIds } from '../trips/followers.service.js';
+import { circleIdsOf, sosPeopleFor, tripRecipients, tripViewerIds } from '../trips/followers.service.js';
 import { type KnownLocation, lastKnownLocation, recentRoute } from '../locations/positions.service.js';
 import { SosEventModel } from '../sos/sosEvents.model.js';
 import { type ITrip, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
@@ -20,9 +20,14 @@ const RECENT_MS = 12 * 60 * 60 * 1000;
 
 const VIA = ['circle'] as const;
 
-/** Only people the viewer shares a circle with are in their directory at all. */
+/** Everyone the viewer shares a circle with, and anyone whose open SOS they still follow. */
+async function followedPeople(viewerId: string): Promise<string[]> {
+  return [...new Set([...(await coMemberIds(viewerId)), ...(await sosPeopleFor(viewerId))])];
+}
+
+/** Nobody else is in the viewer's directory at all. */
 async function assertInDirectory(viewerId: string, personId: string): Promise<void> {
-  if (!(await coMemberIds(viewerId)).includes(personId)) {
+  if (!(await followedPeople(viewerId)).includes(personId)) {
     throw new AppError(404, 'PERSON_NOT_FOUND', 'This person does not share their trips with you.');
   }
 }
@@ -77,7 +82,7 @@ function tripSummary(trip: ITrip, last: KnownLocation | null) {
 
 /** Status card data for everyone the user shares a circle with. */
 export async function familyStatus(userId: string) {
-  const [people, viewerCircles] = await Promise.all([coMemberIds(userId), circleIdsOf(userId)]);
+  const [people, viewerCircles] = await Promise.all([followedPeople(userId), circleIdsOf(userId)]);
   const users = await UserModel.find({ _id: { $in: people } }).select('name');
   const result = await Promise.all(
     users.map(async (u) => {
@@ -449,7 +454,7 @@ export interface ActivityEvent {
  * hours, with what happened on it (started, SOS, missed check-in, who responded, how it ended).
  */
 export async function activityFeed(userId: string) {
-  const [ids, viewerCircles] = await Promise.all([coMemberIds(userId), circleIdsOf(userId)]);
+  const [ids, viewerCircles] = await Promise.all([followedPeople(userId), circleIdsOf(userId)]);
   if (ids.length === 0) return { trips: [] };
 
   const since = new Date(Date.now() - ACTIVITY_WINDOW_MS);
@@ -551,5 +556,32 @@ export async function notifyCircleChange(circleId: string, userId: string, chang
       createdAt,
     })),
   );
+  pushNotices(saved.map((n) => n._id as mongoose.Types.ObjectId));
+}
+
+/**
+ * Tells travellers that a circle no longer follows their open trip. After their own change they
+ * only hear it when nobody follows the trip any more.
+ */
+export async function notifyTripUnfollowed(trips: ITrip[], circleName: string, changedBy?: string): Promise<void> {
+  const notices = await Promise.all(
+    trips
+      .filter((trip) => !trip.duress)
+      .map(async (trip) => {
+        const alone = (await tripRecipients(trip)).length === 0;
+        if (!alone && (!changedBy || String(trip.userId) === changedBy)) return [];
+        return [{
+          userId: trip.userId,
+          kind: 'circle_unfollowed' as const,
+          fromUserId: trip.userId,
+          tripId: null,
+          text: `"${circleName}" no longer follows your trip.${alone ? ' Nobody follows it now.' : ''}`,
+          readAt: null,
+          createdAt: new Date(),
+        }];
+      }),
+  );
+  if (notices.flat().length === 0) return;
+  const saved = await NotificationModel.insertMany(notices.flat());
   pushNotices(saved.map((n) => n._id as mongoose.Types.ObjectId));
 }

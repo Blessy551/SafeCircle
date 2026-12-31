@@ -96,7 +96,7 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
     final name = m['name'] as String;
     final ok = await _withPin(
       title: 'Remove $name?',
-      message: 'Enter your safe PIN to remove $name. They stop seeing trips shared with this circle.',
+      message: 'Enter your safe PIN to remove $name. They stop seeing trips shared with this circle, and the circle gets a new code.',
       confirm: 'Remove',
       hideKey: 'member:$_id:${m['userId']}',
       action: (pin) => ref.read(apiClientProvider).request('DELETE', '/circles/$_id/members/${m['userId']}', body: {'pin': pin}),
@@ -129,14 +129,11 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
       context.go('/circle');
     }
 
-    // Your email-only people stop getting your alerts, so it takes the PIN, like removing them.
-    final cutsPeopleOff = circle['isOwner'] == true &&
-        ((circle['emailOnly'] as List?) ?? const []).isNotEmpty &&
-        ref.read(authProvider).user?['hasSafePin'] == true;
-    if (cutsPeopleOff) {
+    // An SOS no longer reaches a circle you left, so it takes the PIN, like removing someone.
+    if (ref.read(authProvider).user?['hasSafePin'] == true) {
       final ok = await _withPin(
         title: 'Leave ${circle['name']}?',
-        message: 'Enter your safe PIN. Its email-only people stop getting your alerts.',
+        message: 'Enter your safe PIN. Its people stop getting your trips and your SOS.',
         confirm: 'Leave',
         hideKey: 'circle:$_id',
         action: (pin) => ref.read(apiClientProvider).request('POST', '/circles/$_id/leave', body: {'pin': pin}),
