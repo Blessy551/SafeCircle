@@ -169,6 +169,19 @@ describe('check-in answers', () => {
   });
 });
 
+describe('the check-in countdown', () => {
+  it('gets the time the server really waits', async () => {
+    const { id } = await startTrip();
+    await TripModel.updateOne({ _id: id }, { $set: { checkinWindowMs: 60_000 } });
+    expect((await post(`/trips/${id}/heartbeat`)).body).toEqual({ status: 'active' });
+    await triggerCheckin(id, 'eta_passed');
+    const { body } = await post(`/trips/${id}/heartbeat`);
+    expect(body.status).toBe('checkin_due');
+    expect(body.checkinEndsInMs).toBeGreaterThan(50_000);
+    expect(body.checkinEndsInMs).toBeLessThanOrEqual(60_000);
+  });
+});
+
 describe('cutting followers off', () => {
   it('needs the PIN to revoke a link during a trip, and the duress PIN revokes nothing', async () => {
     const { id, links } = await startTrip();

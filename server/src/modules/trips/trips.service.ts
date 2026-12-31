@@ -190,7 +190,13 @@ export async function recordContact(userId: string, tripId: string) {
     { $max: { lastContactAt: new Date() } },
     { returnDocument: 'after', timestamps: false },
   ).select('status duress');
-  return { status: shownStatus(trip ?? await getTrip(userId, tripId)) };
+  const status = shownStatus(trip ?? await getTrip(userId, tripId));
+  if (status !== 'checkin_due') return { status };
+  // The step under way now, so the countdown on the phone matches the server. None under duress.
+  const step = await TimerModel.findOne({
+    tripId, type: { $in: ['checkin_reprompt', 'checkin_buddy', 'checkin_alert'] }, status: 'pending',
+  }).sort({ dueAt: 1 });
+  return { status, ...(step ? { checkinEndsInMs: Math.max(0, step.dueAt.getTime() - Date.now()) } : {}) };
 }
 
 export async function getTrip(userId: string, tripId: string): Promise<ITrip> {

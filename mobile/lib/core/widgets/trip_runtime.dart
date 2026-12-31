@@ -42,6 +42,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   StreamSubscription<void>? _delivery;
   StreamSubscription<String>? _refusedExtension;
   StreamSubscription<String>? _refusedSos;
+  StreamSubscription<Map<String, dynamic>>? _tripChanged;
   String? _sosProblem;
   int _session = 0;
   bool _endingTrip = false;
@@ -233,6 +234,11 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       ref.read(extensionsUsedUpProvider.notifier).state = true;
       ref.read(checkinDueProvider.notifier).state = true;
     });
+    _tripChanged = ref.read(outboxServiceProvider).tripChanged.listen((next) {
+      final trip = mounted ? ref.read(activeTripProvider) : null;
+      if (trip == null || trip['_id'] != next['_id']) return;
+      ref.read(activeTripProvider.notifier).state = {...trip, 'expectedArrival': next['expectedArrival']};
+    });
     _refusedSos = ref.read(outboxServiceProvider).sosRefused.listen((text) {
       if (!mounted) return;
       Haptics.vibrate(800);
@@ -326,6 +332,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     _delivery?.cancel();
     _refusedExtension?.cancel();
     _refusedSos?.cancel();
+    _tripChanged?.cancel();
     _lifecycle?.dispose();
     _shake.stop();
     _ackTimer?.cancel();

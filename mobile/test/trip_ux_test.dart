@@ -128,6 +128,17 @@ void main() {
     await _teardown(tester);
   });
 
+  testWidgets('check-in countdown uses the time this trip allows', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [activeTripProvider.overrideWith((ref) => {..._trip(status: 'checkin_due'), 'checkinWindowMs': 60000})],
+      child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: CheckinPanel(onHelp: (_) {}, onAnswered: (_) {}, onSafe: () async => true),
+      ))),
+    ));
+    expect(find.text('1:00'), findsOneWidget);
+    await _teardown(tester);
+  });
+
   testWidgets('check-in panel stops offering more time once both extensions are used', (tester) async {
     await tester.pumpWidget(ProviderScope(
       overrides: [extensionsUsedUpProvider.overrideWith((ref) => true)],

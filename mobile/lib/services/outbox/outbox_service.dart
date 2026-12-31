@@ -78,6 +78,10 @@ class OutboxService {
 
   /// The trip whose "Not yet" answer was refused: it has no extensions left.
   Stream<String> get extensionRefused => _extensionRefused.stream;
+  final _tripChanged = StreamController<Map<String, dynamic>>.broadcast();
+
+  /// The trip as the server has it after a "Not yet" answer, with the new arrival time.
+  Stream<Map<String, dynamic>> get tripChanged => _tripChanged.stream;
   final _sosRefused = StreamController<String>.broadcast();
 
   /// A saved SOS that the server answered but did not take, once per SOS, with what to tell the
@@ -316,8 +320,11 @@ class OutboxService {
         }
         break;
       case 'checkin':
-        await _api.request('POST', '/trips/$tripId/checkin',
+        final session = _api.session;
+        final res = await _api.request('POST', '/trips/$tripId/checkin',
             body: queuedCheckinBody(entry, DateTime.now()), timeout: const Duration(seconds: 8));
+        if (_api.session != session) return;
+        if (res['trip'] case final Map<String, dynamic> trip when !_urgent(entry.toMap())) _tripChanged.add(trip);
         break;
     }
   }
@@ -328,6 +335,7 @@ class OutboxService {
     _extensionRefused.close();
     _delivered.close();
     _sosRefused.close();
+    _tripChanged.close();
     _connSub?.cancel();
     _sosRetryTimer?.cancel();
   }

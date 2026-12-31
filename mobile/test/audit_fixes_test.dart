@@ -7,6 +7,7 @@ import 'package:safecircle/services/outbox/outbox_service.dart';
 class _Api extends ApiClient {
   final sent = <String>[];
   ApiException? error;
+  Map<String, dynamic> answer = {};
   @override
   String? get accountId => 'me';
   @override
@@ -14,7 +15,7 @@ class _Api extends ApiClient {
       {Map<String, dynamic>? body, bool auth = true, Duration? timeout}) async {
     sent.add(path);
     if (error case final e?) throw e;
-    return {};
+    return answer;
   }
 }
 
@@ -58,6 +59,17 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(api.sent, ['/me/sos']);
     expect(box.isEmpty, isTrue);
+  });
+
+  test('the trip with its new arrival time is passed on after "Not yet"', () async {
+    final trip = {'_id': 't', 'expectedArrival': '2026-01-01T10:10:00.000Z'};
+    final outbox = OutboxService(_Api()..answer = {'trip': trip}, box: box);
+    final changed = <Map<String, dynamic>>[];
+    outbox.tripChanged.listen(changed.add);
+    await outbox.enqueue(OutboxEntry(
+        id: 'n', type: 'checkin', payload: {'tripId': 't', 'answer': 'not_yet'}, createdAt: '2026-01-01T10:00:00.000Z'));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(changed, [trip]);
   });
 
   test('a saved SOS the server refuses is reported once and still retried', () async {

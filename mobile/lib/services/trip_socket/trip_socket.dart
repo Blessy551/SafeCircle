@@ -48,15 +48,19 @@ class TripSocketState {
   /// The ack that just arrived; changes on every 'ack' event, even a repeat.
   final TripAck? latestAck;
 
-  const TripSocketState({this.tripId, this.status, this.position, this.acks = const [], this.latestAck});
+  /// When the server stops waiting for the check-in answer, by this phone's clock.
+  final DateTime? checkinEndsAt;
 
-  TripSocketState copyWith({String? status, LatLng? position, List<TripAck>? acks, TripAck? latestAck}) {
+  const TripSocketState({this.tripId, this.status, this.position, this.acks = const [], this.latestAck, this.checkinEndsAt});
+
+  TripSocketState copyWith({String? status, LatLng? position, List<TripAck>? acks, TripAck? latestAck, DateTime? checkinEndsAt}) {
     return TripSocketState(
       tripId: tripId,
       status: status ?? this.status,
       position: position ?? this.position,
       acks: acks ?? this.acks,
       latestAck: latestAck ?? this.latestAck,
+      checkinEndsAt: checkinEndsAt ?? this.checkinEndsAt,
     );
   }
 }
@@ -92,7 +96,10 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     socket.on('status', (data) {
       if (!_isCurrent(socket)) return;
       final next = (data as Map<dynamic, dynamic>)['state'] as String?;
-      if (next != null) _applyStatus(next);
+      if (next == null) return;
+      _applyStatus(next);
+      // Fetches how long there is to answer.
+      if (next == 'checkin_due') unawaited(_pulse(socket, tripId));
     });
     socket.on('ack', (data) {
       if (!_isCurrent(socket)) return;
@@ -123,6 +130,9 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
       if (!_isCurrent(socket) || revision != _statusRevision) return;
       final next = result['status'];
       if (next is String && next != state.status) _applyStatus(next);
+      if (result['checkinEndsInMs'] case final num ms) {
+        state = state.copyWith(checkinEndsAt: DateTime.now().add(Duration(milliseconds: ms.round())));
+      }
     } catch (error) {
       debugPrint('Trip heartbeat unavailable: ${error.runtimeType}');
     }
