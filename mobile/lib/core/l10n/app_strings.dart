@@ -23,7 +23,7 @@ class AppStrings {
   String get myCircle => 'My circles';
   String get sosLabel => 'SOS';
   String get markArrivedSafe => "I've arrived";
-  String get shareLinks => 'Share links';
+  String get followers => 'Who can follow';
   String get navigate => 'Navigate';
 
   String get checkinYes => "I'm safe";
