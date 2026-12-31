@@ -218,6 +218,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
         ),
         GoRoute(path: '/sos-countdown', builder: (_, state) => SosCountdownScreen(
           helpId: state.extra is String ? state.extra as String : null,
+          triggeredBy: state.uri.queryParameters['by'] == 'shake' ? 'shake' : 'button',
         )),
         GoRoute(path: '/update', builder: (_, __) => const UpdateRequiredScreen()),
         GoRoute(path: '/privacy', builder: (_, __) => const PrivacyScreen()),

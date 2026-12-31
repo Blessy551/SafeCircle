@@ -16,7 +16,11 @@ import '../../services/sos/sos_sender.dart';
 
 class SosCountdownScreen extends ConsumerStatefulWidget {
   final String? helpId;
-  const SosCountdownScreen({super.key, this.helpId});
+
+  /// What started the countdown: 'button' or 'shake'.
+  final String triggeredBy;
+
+  const SosCountdownScreen({super.key, this.helpId, this.triggeredBy = 'button'});
 
   @override
   ConsumerState<SosCountdownScreen> createState() => _SosCountdownScreenState();
@@ -76,7 +80,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     final session = api.session;
     final helpId = widget.helpId;
     final result = helpId == null
-        ? await sendSos(ref, triggeredBy: 'button')
+        ? await sendSos(ref, triggeredBy: widget.triggeredBy)
         : await checkinHelpResult(ref, helpId);
     if (!mounted || session != api.session) return;
     switch (result.outcome) {

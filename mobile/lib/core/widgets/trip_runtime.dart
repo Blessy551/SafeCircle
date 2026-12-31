@@ -274,7 +274,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
         thresholdG: threshold,
         onShakeDetected: () {
           // Someone in trouble keeps shaking; one countdown is enough.
-          if (!ref.read(sosInProgressProvider).value) widget.router.push('/sos-countdown');
+          if (!ref.read(sosInProgressProvider).value) widget.router.push('/sos-countdown?by=shake');
         },
       );
       _shakeRunning = true;
