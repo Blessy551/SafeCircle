@@ -61,6 +61,8 @@ export interface ITrip extends Document {
   duress?: TripDuress | null;
   /** Newest location, check-in or status change: a trip quiet for 24 h is stale. */
   lastContactAt?: Date;
+  /** Since when the phone reports that its location is switched off or blocked. */
+  locationOffAt?: Date;
   lastActivityAt: Date;
   /** When the one "SOS still open" reminder went out. */
   sosReminderAt?: Date | null;
@@ -117,6 +119,7 @@ const tripSchema = new Schema<ITrip>(
     enforceSingleTrip: { type: Boolean, select: false },
     emergencySosId: { type: String, default: undefined },
     lastContactAt: Date,
+    locationOffAt: Date,
     lastActivityAt: { type: Date, default: () => new Date() },
     sosReminderAt: { type: Date, default: null },
     sosStopId: { type: String, default: null },
@@ -142,6 +145,7 @@ const tripSchema = new Schema<ITrip>(
         delete ret.extensionIds;
         delete ret.activeCheckinId;
         delete ret.lastContactAt;
+        delete ret.locationOffAt;
         delete ret.duress;
         // Server bookkeeping; under duress even its name would hint at an SOS.
         delete ret.sosReminderAt;

@@ -32,6 +32,16 @@ export async function sendNewestPosition(tripId: string): Promise<void> {
   if (trip && newest) emitPosition(trip, newest);
 }
 
+/**
+ * A phone whose clock runs ahead would send points from the future, and the position followers see
+ * would not move until that time came. The whole batch moves back, so its points stay in order.
+ */
+function inThePast(points: LocationPointInput[]): LocationPointInput[] {
+  const ahead = Math.max(...points.map((p) => Date.parse(p.ts))) - Date.now();
+  if (ahead <= 0) return [...points];
+  return points.map((p) => ({ ...p, ts: new Date(Date.parse(p.ts) - ahead).toISOString() }));
+}
+
 export async function recordLocations(
   userId: string,
   tripId: string,
@@ -49,7 +59,7 @@ export async function recordLocations(
     throw new AppError(409, 'TRIP_ENDED', 'Cannot add locations after a trip has ended.');
   }
 
-  const sorted = [...points].sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
+  const sorted = inThePast(points).sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
 
   const ops = sorted.map((p) => ({
     updateOne: {

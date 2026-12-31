@@ -5,6 +5,7 @@ import { DEMO_DOMAIN, isDemoEmail } from '../../lib/demo.js';
 import { AppError } from '../../lib/errors.js';
 import { newUuid, sha256 } from '../../lib/ids.js';
 import { type IRefreshTokenEntry, type IUser, UserModel } from './auth.model.js';
+import { DeviceTokenModel } from '../devices/devices.model.js';
 import { checkCode, resetPasswordWithCode, sendCode, sendResetCode } from './emailCode.service.js';
 
 const BCRYPT_ROUNDS = 10;
@@ -14,6 +15,22 @@ const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCK_MS = 15 * 60 * 1000;
 /** A rotated refresh token still works this long, so parallel refreshes do not look like theft. */
 export const REFRESH_REUSE_GRACE_MS = 30 * 1000;
+
+/** The tokens handed out in exchange for this one that were never used themselves. */
+function unusedSuccessors(tokens: IRefreshTokenEntry[], tokenHash: string): IRefreshTokenEntry[] {
+  const successors = tokens.filter((t) => t.replacesHash === tokenHash);
+  return successors.some((t) => t.replacedAt) ? [] : successors;
+}
+
+/**
+ * A rotated token keeps working for the grace window, and after it for as long as nobody has used
+ * what replaced it: then the answer never reached the phone, and it has only the old token.
+ */
+function stillAccepted(tokens: IRefreshTokenEntry[], token: IRefreshTokenEntry, now: Date): boolean {
+  if (token.expiresAt <= now) return false;
+  if (!token.replacedAt || now.getTime() - token.replacedAt.getTime() < REFRESH_REUSE_GRACE_MS) return true;
+  return unusedSuccessors(tokens, token.tokenHash).length > 0;
+}
 
 export interface SafeUser {
   id: string;
@@ -137,6 +154,8 @@ export async function forgotPassword(email: string): Promise<{ devCode?: string 
 export async function resetPassword(input: { email: string; code: string; password: string }): Promise<Session> {
   const user = await findForReset(input.email);
   await resetPasswordWithCode(user, input.code, await bcrypt.hash(input.password, BCRYPT_ROUNDS));
+  // Every phone is signed out, so none may keep getting notices. This one registers again.
+  await DeviceTokenModel.deleteMany({ userId: user!._id });
   return issueSession(String(user!._id));
 }
 
@@ -147,9 +166,8 @@ export async function issueSession(userId: string): Promise<Session> {
     throw new AppError(404, 'USER_NOT_FOUND', 'Account not found.');
   }
   const now = new Date();
-  user.refreshTokens = user.refreshTokens.filter(
-    (t) => t.expiresAt > now && (!t.replacedAt || now.getTime() - t.replacedAt.getTime() < REFRESH_REUSE_GRACE_MS),
-  );
+  const tokens = [...user.refreshTokens];
+  user.refreshTokens = tokens.filter((t) => stillAccepted(tokens, t, now));
   const accessToken = signAccessToken(String(user._id));
   const refresh = signRefreshToken(String(user._id));
   user.refreshTokens.push({ tokenHash: sha256(refresh.token), expiresAt: refresh.expiresAt, replacedAt: null });
@@ -185,13 +203,11 @@ export async function refreshTokens(
 
   const tokenHash = sha256(rawRefreshToken);
   const now = new Date();
-  const match = user.refreshTokens.find((t) => t.tokenHash === tokenHash && t.expiresAt > now);
-  const withinGrace = (t: IRefreshTokenEntry) =>
-    !t.replacedAt || now.getTime() - t.replacedAt.getTime() < REFRESH_REUSE_GRACE_MS;
-
-  if (!match || !withinGrace(match)) {
-    // Unknown token, or one rotated long ago: treat it as stolen and end every session.
+  const match = user.refreshTokens.find((t) => t.tokenHash === tokenHash);
+  if (!match || !stillAccepted(user.refreshTokens, match, now)) {
+    // Unknown token, or one whose replacement is in use: treat it as stolen and end every session.
     await UserModel.updateOne({ _id: user._id }, { $set: { refreshTokens: [] } });
+    await DeviceTokenModel.deleteMany({ userId: user._id });
     throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Session is no longer valid. Please sign in again.');
   }
 
@@ -203,33 +219,41 @@ export async function refreshTokens(
       { $set: { 'refreshTokens.$[t].replacedAt': now } },
       { arrayFilters: [{ 't.tokenHash': tokenHash, 't.replacedAt': null }] },
     );
+  } else if (now.getTime() - match.replacedAt.getTime() >= REFRESH_REUSE_GRACE_MS) {
+    // The earlier answer was lost. Its tokens end here, so if someone does hold one, using it
+    // shows up as theft.
+    const lost = unusedSuccessors(user.refreshTokens, tokenHash).map((t) => t.tokenHash);
+    await UserModel.updateOne({ _id: user._id }, { $pull: { refreshTokens: { tokenHash: { $in: lost } } } });
+    await UserModel.updateOne(
+      { _id: user._id },
+      { $set: { 'refreshTokens.$[t].replacedAt': now } },
+      { arrayFilters: [{ 't.tokenHash': tokenHash }] },
+    );
   }
 
   const accessToken = signAccessToken(String(user._id));
   const nextRefresh = signRefreshToken(String(user._id));
   await UserModel.updateOne(
     { _id: user._id },
-    { $push: { refreshTokens: { tokenHash: sha256(nextRefresh.token), expiresAt: nextRefresh.expiresAt, replacedAt: null } } },
+    {
+      $push: {
+        refreshTokens: {
+          tokenHash: sha256(nextRefresh.token), expiresAt: nextRefresh.expiresAt, replacedAt: null, replacesHash: tokenHash,
+        },
+      },
+    },
   );
   await pruneRefreshTokens(String(user._id), now);
   return { accessToken, refreshToken: nextRefresh.token };
 }
 
-/** Drops expired tokens and tokens rotated more than the grace window ago. */
+/** Drops the tokens that no longer work. */
 async function pruneRefreshTokens(userId: string, now: Date): Promise<void> {
-  await UserModel.updateOne(
-    { _id: userId },
-    {
-      $pull: {
-        refreshTokens: {
-          $or: [
-            { expiresAt: { $lte: now } },
-            { replacedAt: { $lte: new Date(now.getTime() - REFRESH_REUSE_GRACE_MS) } },
-          ],
-        },
-      },
-    },
-  );
+  const user = await UserModel.findById(userId).select('refreshTokens');
+  if (!user) return;
+  const dead = user.refreshTokens.filter((t) => !stillAccepted(user.refreshTokens, t, now)).map((t) => t.tokenHash);
+  if (dead.length === 0) return;
+  await UserModel.updateOne({ _id: userId }, { $pull: { refreshTokens: { tokenHash: { $in: dead } } } });
 }
 
 export async function logout(rawRefreshToken: string): Promise<void> {

@@ -7,11 +7,18 @@ export interface SummaryInput {
   /** Null for a trip without a destination. */
   destinationLabel: string | null;
   minutesAgo?: number;
+  /** An SOS with no trip: there is no destination to name. */
+  emergency?: boolean;
 }
 
 function templateSummary(input: SummaryInput): string {
   const dest = input.destinationLabel;
   const onTheWay = dest ? `on the way to ${dest}` : 'during their trip';
+  if (input.emergency) {
+    if (input.reason === 'sos') return `${input.name} triggered an SOS.`;
+    if (input.reason === 'all_clear') return `${input.name} ended the SOS and is marked safe.`;
+    if (input.reason === 'sos_reminder') return `The SOS from ${input.name} is still open.`;
+  }
   switch (input.reason) {
     case 'sos':
       return `${input.name} triggered an SOS ${dest ? `while heading to ${dest}` : 'during their trip'}.`;

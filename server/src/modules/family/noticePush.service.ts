@@ -17,14 +17,17 @@ const URGENT = new Set<NotificationKind>([
   'on_the_way',
   'contact_checking',
   'contact_reached',
+  'checkin_due',
 ]);
-const ALERT_CHANNEL = new Set<NotificationKind>(['sos', 'missed_checkin', 'buddy_nudge', 'sos_still_open']);
+const ALERT_CHANNEL = new Set<NotificationKind>(['sos', 'missed_checkin', 'buddy_nudge', 'sos_still_open', 'checkin_due']);
 
 /**
  * All a traveller's own phone says about their trip. A push shows on the lock screen, where someone
  * holding the phone could read that the circle was told.
  */
 const OWN_TRIP_TEXT = 'Open Cove to check your trip.';
+/** A check-in question waits a few minutes. A phone that was offline for longer must not ask it. */
+const CHECKIN_TTL_MS = 5 * 60 * 1000;
 
 let provider: PushProvider = new ConsolePushProvider();
 let retryDelays = RETRY_DELAYS_MS;
@@ -38,10 +41,12 @@ type NoticeId = mongoose.Types.ObjectId;
 type Content = Omit<PushMessage, 'token'>;
 
 function contentFor(notice: INotification, ownTrip: boolean): Content {
-  const alert = !ownTrip && ALERT_CHANNEL.has(notice.kind);
+  // The question gives nothing away, unlike everything else about the traveller's own trip.
+  const question = notice.kind === 'checkin_due';
+  const alert = question || (!ownTrip && ALERT_CHANNEL.has(notice.kind));
   return {
     title: 'Cove',
-    body: ownTrip ? OWN_TRIP_TEXT : notice.text,
+    body: ownTrip && !question ? OWN_TRIP_TEXT : notice.text,
     data: {
       kind: ownTrip ? 'own_trip' : notice.kind,
       fromUserId: String(notice.fromUserId),
@@ -51,7 +56,7 @@ function contentFor(notice: INotification, ownTrip: boolean): Content {
     channelId: alert ? 'safecircle_alerts' : 'safecircle_updates',
     priority: ownTrip || URGENT.has(notice.kind) ? 'high' : 'normal',
     tag: ownTrip ? `own-trip-${notice.tripId}` : `notice-${notice._id}`,
-    ttlMs: alert ? HOUR_MS : 24 * HOUR_MS,
+    ttlMs: question ? CHECKIN_TTL_MS : alert ? HOUR_MS : 24 * HOUR_MS,
   };
 }
 

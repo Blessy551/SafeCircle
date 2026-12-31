@@ -311,6 +311,8 @@ export function CircleView() {
             kind: 'ready',
             data: {
               ...prev.data,
+              // The answers were to an SOS that is now stopped.
+              acks: prev.data.trip.status === 'sos' && st.state !== 'sos' ? [] : prev.data.acks,
               trip: {
                 ...prev.data.trip,
                 status: st.state,

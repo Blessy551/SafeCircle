@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../features/checkin/checkin_panel.dart';
 import '../../features/fakecall/fake_call_scheduler.dart';
@@ -40,6 +41,9 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   bool _restoring = false;
   StreamSubscription<void>? _delivery;
   StreamSubscription<String>? _refusedExtension;
+  StreamSubscription<String>? _refusedSos;
+  StreamSubscription<Map<String, dynamic>>? _tripChanged;
+  String? _sosProblem;
   int _session = 0;
   bool _endingTrip = false;
   Map<String, dynamic>? _notice;
@@ -83,17 +87,21 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       if (svc.activeTripId != null) svc.stopTracking();
       unawaited(ForegroundTripService.stop());
     } else if (svc.activeTripId != id) {
-      final destination = (trip?['destination'] as Map?)?['label'] as String? ?? '';
       unawaited(() async {
         final status = await svc.startTracking(id);
         // Android 14+ refuses a location foreground service without location access.
         if (mounted && status == GpsStatus.on && ref.read(activeTripProvider)?['_id'] == id) {
-          final socket = ref.read(tripSocketProvider);
-          final current = socket.tripId == id ? socket.status : null;
-          await ForegroundTripService.start(destination, status: current ?? trip?['status'] as String?);
+          await _startForeground(trip!);
         }
       }());
     }
+  }
+
+  Future<void> _startForeground(Map<String, dynamic> trip) async {
+    final destination = (trip['destination'] as Map?)?['label'] as String? ?? '';
+    final socket = ref.read(tripSocketProvider);
+    final current = socket.tripId == trip['_id'] ? socket.status : null;
+    await ForegroundTripService.start(destination, status: current ?? trip['status'] as String?);
   }
 
   void _syncBanner(String? status) {
@@ -117,7 +125,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     }
     ref.read(activeTripProvider.notifier).state = null;
     // There may be a newer open trip, such as the one an SOS opened after this one ended.
-    unawaited(_restoreActiveTrip());
+    unawaited(_catchUp());
   }
 
   /// One trip socket while a trip is open and the user is signed in, on every screen.
@@ -131,7 +139,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     }
   }
 
-  /// Shows "NAME is on the way" for a few seconds. The socket and the notifications
+  /// Shows how someone answered, such as "NAME is on the way", for a few seconds. The socket and the notifications
   /// poll can both report the same ack; the second report within two minutes is skipped.
   void _showAckToast(String text) {
     final shown = _ackShownAt[text];
@@ -145,16 +153,17 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   }
 
   /// After a reload or a new sign-in the app forgets the trip; ask the server for an open one.
-  Future<void> _restoreActiveTrip() async {
-    if (_restoring || ref.read(activeTripProvider) != null) return;
-    if (!ref.read(authProvider).authenticated) return;
+  /// False when the server could not be asked.
+  Future<bool> _restoreActiveTrip() async {
+    if (_restoring || ref.read(activeTripProvider) != null) return true;
+    if (!ref.read(authProvider).authenticated) return true;
     _restoring = true;
     final session = _session;
     try {
       final res = await ref.read(apiClientProvider).request('GET', '/trips');
       final trips = List<Map<String, dynamic>>.from((res['trips'] as List?) ?? []);
       final open = trips.where((t) => _openStatuses.contains(t['status'])).toList();
-      if (open.isEmpty || !mounted || session != _session) return;
+      if (open.isEmpty || !mounted || session != _session) return true;
       final links = await _shareLinksFor(open.first['_id'] as String);
       if (mounted && session == _session && ref.read(activeTripProvider) == null) {
         ref.read(activeTripProvider.notifier).state = {
@@ -163,11 +172,29 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
           'contacts': <Map<String, dynamic>>[],
         };
       }
+      return true;
     } catch (error) {
       debugPrint('Could not restore trip: ${error.runtimeType}');
+      return false;
     } finally {
       if (session == _session) _restoring = false;
     }
+  }
+
+  Timer? _catchUpTimer;
+
+  /// Restores the open trip and the profile, and keeps asking until the server has answered: the
+  /// app may have been opened without a signal.
+  Future<void> _catchUp() async {
+    _catchUpTimer?.cancel();
+    _catchUpTimer = null;
+    if (!mounted || !ref.read(authProvider).authenticated) return;
+    final trip = _restoreActiveTrip();
+    final profile = ref.read(authProvider.notifier).refreshIfStale();
+    final done = await trip & await profile;
+    if (!mounted || done) return;
+    _catchUpTimer?.cancel();
+    _catchUpTimer = Timer(const Duration(seconds: 15), _catchUp);
   }
 
   /// The trip's live share links; an empty list if they cannot be fetched, so restore still works.
@@ -186,6 +213,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   /// Checks once a day, when the app comes back to the front, that the SOS phones are current.
   AppLifecycleListener? _lifecycle;
 
+  void _onResume() {
+    _syncSosRecipients();
+    // Timers do not run while the phone sleeps.
+    if (_catchUpTimer != null) unawaited(_catchUp());
+  }
+
   void _syncSosRecipients() {
     if (!ref.read(authProvider).authenticated) return;
     unawaited(ref.read(sosRecipientsCacheProvider).refreshIfStale());
@@ -195,7 +228,9 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   void initState() {
     super.initState();
     _delivery = ref.read(outboxServiceProvider).emergencyDelivered.listen((_) {
-      if (mounted) unawaited(_restoreActiveTrip());
+      if (!mounted) return;
+      if (_sosProblem != null) setState(() => _sosProblem = null);
+      unawaited(_catchUp());
     });
     // The check-in is still waiting for an answer, so ask again, without "Not yet".
     _refusedExtension = ref.read(outboxServiceProvider).extensionRefused.listen((tripId) {
@@ -203,18 +238,28 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       ref.read(extensionsUsedUpProvider.notifier).state = true;
       ref.read(checkinDueProvider.notifier).state = true;
     });
+    _tripChanged = ref.read(outboxServiceProvider).tripChanged.listen((next) {
+      final trip = mounted ? ref.read(activeTripProvider) : null;
+      if (trip == null || trip['_id'] != next['_id']) return;
+      ref.read(activeTripProvider.notifier).state = {...trip, 'expectedArrival': next['expectedArrival']};
+    });
+    _refusedSos = ref.read(outboxServiceProvider).sosRefused.listen((text) {
+      if (!mounted) return;
+      Haptics.vibrate(800);
+      setState(() => _sosProblem = text);
+    });
     _shake = ref.read(shakeServiceProvider);
     widget.router.routerDelegate.addListener(_onRouteChanged);
     if (kIsWeb) {
       WebBridge.onPageVisible(_onPageVisible);
     }
-    _lifecycle = AppLifecycleListener(onResume: _syncSosRecipients);
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncSosRecipients();
       _syncTracking(ref.read(activeTripProvider));
       _syncSocket();
-      unawaited(_restoreActiveTrip());
+      unawaited(_catchUp());
     });
   }
 
@@ -249,7 +294,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
         thresholdG: threshold,
         onShakeDetected: () {
           // Someone in trouble keeps shaking; one countdown is enough.
-          if (!ref.read(sosInProgressProvider).value) widget.router.push('/sos-countdown');
+          if (!ref.read(sosInProgressProvider).value) widget.router.push('/sos-countdown?by=shake');
         },
       );
       _shakeRunning = true;
@@ -290,9 +335,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     widget.router.routerDelegate.removeListener(_onRouteChanged);
     _delivery?.cancel();
     _refusedExtension?.cancel();
+    _refusedSos?.cancel();
+    _tripChanged?.cancel();
     _lifecycle?.dispose();
     _shake.stop();
     _ackTimer?.cancel();
+    _catchUpTimer?.cancel();
     super.dispose();
   }
 
@@ -309,10 +357,21 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       if ((prev != null) != (next != null)) _syncShake();
       if (next == null) ref.read(checkinDueProvider.notifier).state = false;
     });
+    ref.listen<AsyncValue<GpsState>>(gpsStateProvider, (prev, next) {
+      final before = prev?.valueOrNull?.status;
+      final now = next.valueOrNull?.status;
+      const off = {GpsStatus.denied, GpsStatus.serviceDisabled};
+      if (before == now || (!off.contains(before) && !off.contains(now))) return;
+      ref.read(tripSocketProvider.notifier).reportLocation();
+      // Without location the service could not start with the trip.
+      final trip = ref.read(activeTripProvider);
+      if (now == GpsStatus.on && trip != null) unawaited(_startForeground(trip));
+    });
     ref.listen<TripSocketState>(tripSocketProvider, (prev, next) {
       if (next.status != prev?.status) _onServerStatus(next.status);
+      if (prev?.status == 'sos' && next.status != 'sos') _ackShownAt.clear();
       final ack = next.latestAck;
-      if (ack != null && !identical(ack, prev?.latestAck)) _showAckToast('${ack.contactName} is on the way.');
+      if (ack != null && !identical(ack, prev?.latestAck)) _showAckToast(ack.text);
     });
     ref.listen<bool>(checkinDueProvider, (prev, next) {
       if (next && prev != true) {
@@ -325,11 +384,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       _syncSocket();
       if (next.authenticated && prev?.authenticated != true) {
         unawaited(ref.read(outboxServiceProvider).flush());
-        unawaited(_restoreActiveTrip());
+        unawaited(_catchUp());
         unawaited(ref.read(sosRecipientsCacheProvider).refresh());
       }
       if (!next.authenticated) {
         _session++;
+        _sosProblem = null;
         _restoring = false;
         ref.read(activeTripProvider.notifier).state = null;
         if (prev?.authenticated == true) unawaited(ref.read(sosRecipientsCacheProvider).clear());
@@ -340,11 +400,20 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       if (current != null && !next.items.any((n) => n['id'] == current['id'] && n['read'] != true)) {
         setState(() => _notice = null);
       }
-      // "On the way" notices are about the user's own trip: show the toast, not the circle banner.
-      for (final n in next.fresh.where((n) => n['kind'] == 'on_the_way')) {
+      // Answers to the user's own trip: show the toast, not the circle banner.
+      final myId = ref.read(authProvider).user?['id'];
+      bool answersMe(Map<String, dynamic> n) =>
+          const {'on_the_way', 'contact_checking', 'contact_reached'}.contains(n['kind']) &&
+          (n['kind'] == 'on_the_way' || n['fromUserId'] == myId);
+      for (final n in next.fresh.where(answersMe)) {
         _showAckToast(n['text'] as String? ?? '');
       }
-      final fresh = next.fresh.where((n) => n['kind'] != 'on_the_way').toList();
+      // The check-in panel asks this one. The notice can get here before the socket or heartbeat.
+      final tripId = ref.read(activeTripProvider)?['_id'];
+      if (tripId != null && next.fresh.any((n) => n['kind'] == 'checkin_due' && n['tripId'] == tripId)) {
+        ref.read(checkinDueProvider.notifier).state = true;
+      }
+      final fresh = next.fresh.where((n) => n['kind'] != 'checkin_due' && !answersMe(n)).toList();
       if (fresh.isEmpty) return;
       final urgent = fresh.firstWhere(
         (n) => _urgentKinds.contains(n['kind']),
@@ -397,7 +466,9 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     final notice = disguised ? null : _notice;
     final ackToast = disguised ? null : _ackToast;
 
-    final page = _withNotice(widget.child, notice);
+    // The SOS screen still says the SOS will send, so this shows there too. A fake call must look real.
+    final sosProblem = path == '/fake-call' ? null : _sosProblem;
+    final page = _withNotice(widget.child, notice, sosProblem);
 
     final bottomInset = phone ? 0.0 : MediaQuery.paddingOf(context).bottom;
     final stack = Stack(
@@ -494,10 +565,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
 
   /// The page always sits at the same place in the tree, banner or not. Wrapping it only
   /// when a banner arrives would rebuild every open screen from scratch, an SOS countdown included.
-  Widget _withNotice(Widget page, Map<String, dynamic>? notice) {
+  Widget _withNotice(Widget page, Map<String, dynamic>? notice, String? sosProblem) {
     return Column(
       children: [
-        if (notice != null)
+        if (sosProblem != null)
+          _SosProblemBanner(text: sosProblem, onClose: () => setState(() => _sosProblem = null))
+        else if (notice != null)
           _FamilyNoticeBanner(
             notice: notice,
             onView: () {
@@ -509,7 +582,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
-            removeTop: notice != null,
+            removeTop: notice != null || sosProblem != null,
             child: page,
           ),
         ),
@@ -604,6 +677,47 @@ class _AckToast extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The traveller's own SOS reached the server but went to nobody.
+class _SosProblemBanner extends StatelessWidget {
+  final String text;
+  final VoidCallback onClose;
+
+  const _SosProblemBanner({required this.text, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    const action = TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16);
+    return Material(
+      color: AppTokens.sosRed,
+      child: SafeArea(
+        bottom: false,
+        child: Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 4, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(text, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => launchUrl(Uri.parse('tel:112')),
+                      child: const Text('Call 112', style: action),
+                    ),
+                    TextButton(onPressed: onClose, child: const Text('Close', style: action)),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

@@ -1,7 +1,6 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { env } from '../src/config/env.js';
 import { registerUser, setupTestDb, withEmailOnlyFixture } from './setup.js';
 
 setupTestDb();
@@ -56,7 +55,7 @@ const list = (token: string, tripId: string) =>
   request(app).get(`/trips/${tripId}/share-links`).set(auth(token));
 
 describe('GET /trips/:id/share-links', () => {
-  it('gives the owner the same URLs that were made when the trip started', async () => {
+  it('tells the owner who holds a link, without the addresses', async () => {
     const token = await register('Riya', 'riya@example.com');
     const { tripId, created } = await startTrip(token);
     const res = await list(token, tripId);
@@ -64,10 +63,11 @@ describe('GET /trips/:id/share-links', () => {
     expect(res.body.shareLinks).toHaveLength(2);
     for (const link of created) {
       expect(res.body.shareLinks).toContainEqual(
-        expect.objectContaining({ contactId: link.contactId, role: link.role, url: link.url }),
+        expect.objectContaining({ contactId: link.contactId, role: link.role }),
       );
     }
-    expect(res.body.shareLinks[0].url.startsWith(`${env.WEB_BASE_URL}/t/`)).toBe(true);
+    // A link would show whoever holds the phone a silent SOS.
+    expect(res.body.shareLinks.map((l: { url: string }) => l.url)).toEqual(['', '']);
     expect(res.body.shareLinks[0].contactName).toBeTruthy();
   });
 

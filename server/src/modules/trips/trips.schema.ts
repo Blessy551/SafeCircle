@@ -50,3 +50,6 @@ export const createTripSchema = z.object({
   path: ['expectedArrival'],
   message: 'A trip with a destination needs an expected arrival time.',
 });
+
+/** App versions before this one send no body. */
+export const heartbeatSchema = z.object({ locationOff: z.boolean().optional() });

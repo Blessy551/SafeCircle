@@ -13,7 +13,9 @@ export type NotificationKind =
   | 'on_the_way'
   | 'contact_checking'
   | 'contact_reached'
-  | 'sos_still_open';
+  | 'sos_still_open'
+  | 'checkin_due'
+  | 'circle_unfollowed';
 
 /** Some notices only make sense while the trip is still in that state. */
 export function noticeStillTrue(kind: NotificationKind, trip?: Pick<ITrip, 'status' | 'duress'> | null): boolean {
@@ -22,6 +24,7 @@ export function noticeStillTrue(kind: NotificationKind, trip?: Pick<ITrip, 'stat
     case 'sos_still_open': return trip?.status === 'sos' && !trip.duress;
     case 'missed_checkin': return trip?.status === 'alert';
     case 'buddy_nudge': return trip?.status === 'checkin_due' || trip?.status === 'alert';
+    case 'checkin_due': return trip?.status === 'checkin_due';
     default: return true;
   }
 }
@@ -60,6 +63,8 @@ const notificationSchema = new Schema<INotification>(
         'contact_checking',
         'contact_reached',
         'sos_still_open',
+        'checkin_due',
+        'circle_unfollowed',
       ],
       required: true,
     },

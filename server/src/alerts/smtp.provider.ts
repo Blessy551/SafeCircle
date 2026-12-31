@@ -11,6 +11,10 @@ export class SmtpAlertProvider implements AlertProvider {
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
       secure: env.SMTP_PORT === 465,
+      // Together well under CLAIM_MS in alertWorker.ts, so a slow server is not sent the same mail twice.
+      connectionTimeout: 20_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 40_000,
       auth: { user: env.SMTP_USER, pass: env.SMTP_PASS },
     });
   }

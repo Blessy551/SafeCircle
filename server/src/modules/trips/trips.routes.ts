@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { type AuthRequest, requireAuth } from '../auth/auth.middleware.js';
 import { endTripWithPin } from './endTrip.service.js';
-import { createTripSchema, endTripSchema } from './trips.schema.js';
+import { createTripSchema, endTripSchema, heartbeatSchema } from './trips.schema.js';
 import * as tripsService from './trips.service.js';
 
 export const tripsRouter = Router();
@@ -38,7 +38,8 @@ tripsRouter.get('/:id', async (req: AuthRequest, res, next) => {
 
 tripsRouter.post('/:id/heartbeat', async (req: AuthRequest, res, next) => {
   try {
-    res.json(await tripsService.recordContact(req.userId!, String(req.params.id)));
+    const { locationOff } = heartbeatSchema.parse(req.body ?? {});
+    res.json(await tripsService.recordContact(req.userId!, String(req.params.id), locationOff));
   } catch (err) {
     next(err);
   }

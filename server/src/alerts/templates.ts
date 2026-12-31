@@ -12,9 +12,21 @@ export interface TemplateContext {
   /** The duress PIN was used: a call could tell the person with them that help is coming. */
   silent?: boolean;
   /** How the trip ended, for the all-clear wording. */
-  endReason?: 'arrived' | 'cancelled';
+  endReason?: 'arrived' | 'cancelled' | 'sos_ended';
   /** When they expect to arrive. Null when no arrival time was set. */
   arrival?: string | null;
+}
+
+/** One sentence for the end of a trip, the same in email and SMS. */
+function allClearLine(ctx: TemplateContext): string {
+  switch (ctx.endReason) {
+    case 'cancelled':
+      return `${ctx.name} has ended the trip and is marked safe. You no longer need to follow this trip.`;
+    case 'sos_ended':
+      return `${ctx.name} has ended the SOS and is marked safe. You do not need to do anything more.`;
+    default:
+      return `${ctx.name} has arrived safely. You no longer need to follow this trip.`;
+  }
 }
 
 export interface EmailContent {
@@ -47,7 +59,7 @@ export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string
         `Cove: ${ctx.name} missed a check-in at ${ctx.time}. Please check on them: ${ctx.link}`,
       );
     case 'all_clear':
-      return clampSms(`${ctx.name} has arrived safely. You no longer need to follow this trip.`);
+      return clampSms(`Cove: ${allClearLine(ctx)}`);
     case 'trip_started': {
       const full = `Cove: ${ctx.name} started a trip. Expected by ${ctx.arrival}. Follow live: ${ctx.link}`;
       // The link comes last, so a long name must cost the arrival time and never the link.
@@ -220,6 +232,15 @@ export function renderPasswordResetEmail(code: string): EmailContent {
   );
 }
 
+export function renderPinResetEmail(code: string): EmailContent {
+  return codeEmail(
+    'Your Cove PIN code',
+    code,
+    'choose a new safe PIN',
+    'If you did not ask for this, someone may be using your account. Your PIN stays the same. Never share this code.',
+  );
+}
+
 export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): EmailContent {
   const live = (label: string, kind: ButtonKind): Button => ({ label, href: ctx.link, kind });
   const maps: Button[] = ctx.location
@@ -325,10 +346,8 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
       );
     }
     case 'all_clear': {
-      const arrived = ctx.endReason !== 'cancelled';
-      const line = arrived
-        ? `${ctx.name} has arrived safely. You no longer need to follow this trip.`
-        : `${ctx.name} has ended the trip and is marked safe. You no longer need to follow this trip.`;
+      const arrived = (ctx.endReason ?? 'arrived') === 'arrived';
+      const line = allClearLine(ctx);
       return email(
         arrived ? `Cove All-Clear: ${ctx.name} arrived safely` : `Cove All-Clear: ${ctx.name} is marked safe`,
         { heading: arrived ? `${ctx.name} arrived safely` : `${ctx.name} is marked safe`, tone: 'safe', paragraphs: [line], buttons: [] },

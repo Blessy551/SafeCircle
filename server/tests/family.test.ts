@@ -71,6 +71,16 @@ describe('Family status and notifications', () => {
     await request(app).post(`/trips/${tripId}/heartbeat`).set(auth(owner)).expect(200, { status: 'active' });
     expect(await notices(viewer)).toHaveLength(0);
     expect(await AlertModel.countDocuments({ tripId, reason: 'sos' })).toBe(0);
+    const beat = (body: object) => request(app).post(`/trips/${tripId}/heartbeat`).set(auth(owner)).send(body).expect(200);
+    await beat({ locationOff: true });
+    const off = await notices(viewer);
+    await beat({ locationOff: true });
+    await beat({}); // An app version that does not say.
+    expect(off[0].text).toContain('Location is off');
+    expect(await notices(viewer)).toEqual(off);
+    expect((await request(app).get('/family/status').set(auth(viewer))).body.people[0].trip.locationOff).toBe(true);
+    await beat({ locationOff: false });
+    expect(await notices(viewer)).toHaveLength(0);
     await gap(121000);
     await request(app).post(`/trips/${tripId}/sos`).set(auth(owner)).send({ sosId: newUuid() }).expect(201);
     expect(await notices(viewer)).toHaveLength(0);
@@ -151,7 +161,7 @@ describe('Family status and notifications', () => {
     expect((await request(app).get(`/trips/${tripId}`).set(auth(riya))).body.trip.circleIds).toHaveLength(2);
 
     // Leaving the circle stops Bhai from following.
-    expect((await request(app).post(`/circles/${home.id}/leave`).set(auth(bhai))).status).toBe(204);
+    expect((await request(app).post(`/circles/${home.id}/leave`).set(auth(bhai)).send({ pin: '1357' })).status).toBe(204);
     expect((await request(app).get('/family/status').set(auth(bhai))).body.people).toHaveLength(0);
   });
 });

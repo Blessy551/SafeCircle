@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -109,30 +108,35 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     if (ended && mounted) context.go('/home');
   }
 
-  void _showShareLinks(List<Map<String, dynamic>> links) {
+  /// Names only. The addresses would show whoever holds the phone what the circle sees, a silent
+  /// SOS included.
+  void _showFollowers(List<Map<String, dynamic>> links) {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppTokens.background,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Share links', style: Theme.of(ctx).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            ...links.map((link) => ListTile(
-                  title: Text(link['contactName'] as String),
-                  subtitle: Text(link['url'] as String),
-                  trailing: ElevatedButton(
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: link['url'] as String));
-                      Navigator.pop(ctx);
-                    },
-                    child: const Text('Copy'),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(ref.read(stringsProvider).followers, style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(links.isEmpty
+                  ? 'The names could not be loaded. Your circle still gets its own link to this trip.'
+                  : 'Each person got their own link to this trip by email or SMS.'),
+              const SizedBox(height: 12),
+              for (final link in links)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    link['contactName'] as String? ?? 'Circle member',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
-                )),
-          ],
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -153,7 +157,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       case GpsStatus.denied:
         return 'Location is blocked, so your circle cannot follow you. Allow location for this app, then tap Retry.';
       case GpsStatus.serviceDisabled:
-        return 'Location is turned off on this device. Turn it on, then tap Retry.';
+        return 'Location is turned off on this device, so your circle cannot follow you. Turn it on to carry on sharing.';
       case GpsStatus.off:
         return 'GPS is off for this trip.';
     }
@@ -278,7 +282,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final ack in live.acks)
-                  Text('${ack.contactName} is on the way', style: const TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w700, fontSize: 18)),
+                  Text(ack.text, style: const TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w700, fontSize: 18)),
               ],
             ),
           ),
@@ -287,9 +291,9 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       const SizedBox(height: 12),
       _ButtonPair(
         first: OutlinedButton.icon(
-          onPressed: () => _showShareLinks(links),
-          icon: const Icon(LucideIcons.share2),
-          label: Text(s.shareLinks),
+          onPressed: () => _showFollowers(links),
+          icon: const Icon(LucideIcons.users),
+          label: Text(s.followers),
         ),
         second: OutlinedButton.icon(
           onPressed: () => context.push('/fake-call'),

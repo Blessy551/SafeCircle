@@ -170,13 +170,66 @@ export async function narrowToPickedCircles(tripId: string): Promise<string[]> {
     { $set: { circleIds: trip.pickedCircleIds }, $unset: { pickedCircleIds: 1 } },
     { new: true },
   );
-  if (!narrowed) return [];
-  const stay = new Set((await tripRecipients(narrowed)).map((r) => r.id));
-  const links = await ShareLinkModel.find({ tripId: narrowed._id, revokedAt: null });
+  return narrowed ? revokeNonFollowers(narrowed) : [];
+}
+
+/** Takes the live links of everyone who no longer follows the trip. Returns their ids. */
+async function revokeNonFollowers(trip: ITrip): Promise<string[]> {
+  const stay = new Set((await tripRecipients(trip)).map((r) => r.id));
+  const links = await ShareLinkModel.find({ tripId: trip._id, revokedAt: null });
   const gone = links.filter((l) => !stay.has(recipientIdOf(l))).map((l) => l._id);
   if (gone.length === 0) return [];
   await ShareLinkModel.updateMany({ _id: { $in: gone } }, { $set: { revokedAt: new Date() } });
   return gone.map(String);
+}
+
+/**
+ * A circle stops following open trips: the traveller left it, was removed from it, or it was
+ * deleted (then `travellerId` is left out and it counts for every trip). During an SOS nobody is
+ * cut off; the circle drops out when the SOS is stopped. Returns the trips it was taken from, and
+ * the revoked link ids, whose sockets the caller kicks.
+ */
+export async function dropCircleFromTrips(
+  circleId: string,
+  travellerId?: string,
+): Promise<{ trips: ITrip[]; revokedLinkIds: string[] }> {
+  const id = new mongoose.Types.ObjectId(circleId);
+  const open = await TripModel.find({
+    circleIds: id,
+    status: { $in: OPEN_STATUSES },
+    ...(travellerId ? { userId: travellerId } : {}),
+  });
+  const trips: ITrip[] = [];
+  const revokedLinkIds: string[] = [];
+  for (const trip of open) {
+    const without = (ids: mongoose.Types.ObjectId[]) => ids.filter((c) => !c.equals(id));
+    const changed = await TripModel.findOneAndUpdate(
+      { _id: trip._id, status: { $in: OPEN_STATUSES, $ne: 'sos' } },
+      { $pull: { circleIds: id } },
+      { new: true },
+    );
+    if (changed) {
+      trips.push(changed);
+      revokedLinkIds.push(...(await revokeNonFollowers(changed)));
+      continue;
+    }
+    await TripModel.updateOne(
+      { _id: trip._id, status: 'sos' },
+      {
+        $set: {
+          pickedCircleIds: without(trip.pickedCircleIds ?? trip.circleIds),
+          ...(trip.duress?.shownCircleIds ? { 'duress.shownCircleIds': without(trip.duress.shownCircleIds) } : {}),
+        },
+      },
+    );
+  }
+  return { trips, revokedLinkIds };
+}
+
+/** People with an SOS open that the viewer follows, also when they share no circle any more. */
+export async function sosPeopleFor(viewerId: string): Promise<string[]> {
+  const ids = await TripModel.distinct('userId', { status: 'sos', circleIds: { $in: await circleIdsOf(viewerId) } });
+  return ids.map(String).filter((id) => id !== viewerId);
 }
 
 /**

@@ -224,7 +224,11 @@ class ApiClient {
     }
     if (_accessToken != null && _accessToken != rejectedToken) return true;
     final refreshToken = storedRefresh ?? _refreshToken;
-    if (refreshToken == null) return false;
+    if (refreshToken == null) {
+      // Nothing left to renew with: only signing in again helps.
+      await _expire();
+      return false;
+    }
 
     for (var attempt = 0; attempt < 2; attempt++) {
       if (_session != session) return false;

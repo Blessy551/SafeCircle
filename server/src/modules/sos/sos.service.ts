@@ -1,9 +1,12 @@
 import mongoose from 'mongoose';
+import { backUpSosAlert } from '../../agents/dispatcherAgent.js';
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
 import { cancelTimersForTrip, scheduleTimer } from '../../timers/timerService.js';
 import { requirePin } from '../auth/auth.service.js';
+import { NotificationModel } from '../family/family.model.js';
+import { ResponderAckModel } from '../share/responderAck.model.js';
 import { disconnectShareLinks } from '../../realtime/socket.js';
 import { circleIdsOf, narrowToPickedCircles, widenToAllCircles } from '../trips/followers.service.js';
 import { OPEN_STATUSES, isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
@@ -116,6 +119,10 @@ export async function triggerSos(
     'alert_repeat',
   ]);
 
+  const alert = { tripId: String(trip._id), reason: 'sos' as const, windowKey: `sos-${sosEvent.sosId}` };
+  // When even this cannot be saved, alert anyway and let the phone send the SOS again.
+  const notSaved = await backUpSosAlert(alert).then(() => null, (err: unknown) => ({ err }));
+
   if (created) {
     eventBus.emit('sos.triggered', {
       tripId: String(trip._id),
@@ -126,11 +133,8 @@ export async function triggerSos(
     });
   }
 
-  eventBus.emit('alert.requested', {
-    tripId: String(trip._id),
-    reason: 'sos',
-    windowKey: `sos-${sosEvent.sosId}`,
-  });
+  eventBus.emit('alert.requested', alert);
+  if (notSaved) throw notSaved.err;
 
   return { trip: currentTrip, sosEvent, deduplicated: !created };
 }
@@ -291,6 +295,12 @@ export async function stopTripSos(
     extraFilter: { emergencySosId: null },
     set: { duress: null, sosReminderAt: null, sosStopId: input.stopId, activeCheckinId: null },
   });
+
+  // "On the way" answered this SOS. The next one must not look answered, and must be able to say it again.
+  await Promise.all([
+    ResponderAckModel.deleteMany({ tripId: resumed._id }),
+    NotificationModel.deleteMany({ tripId: resumed._id, kind: { $in: ['on_the_way', 'contact_checking', 'contact_reached'] } }),
+  ]);
 
   // The SOS cancelled the ETA timer. Without it a late traveller would never be checked on.
   await cancelTimersForTrip(tripId, ['eta_due']);

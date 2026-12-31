@@ -101,7 +101,7 @@ describe('Agents, Timers, and Alerts', () => {
     vi.useRealTimers();
   });
 
-  it('deduplicates SOS by sosId, supports quiet type, and sends all-clear email on arrive', async () => {
+  it('deduplicates SOS by sosId, supports quiet type, and sends the all-clear on arrive', async () => {
     const { token, tripId } = await setupTripFixture();
     const sosId = newUuid();
 
@@ -137,10 +137,10 @@ describe('Agents, Timers, and Alerts', () => {
       .send({ pin: '1357' });
     expect(arriveRes.status).toBe(200);
 
-    await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'all_clear' })) === 2);
+    await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'all_clear' })) === 4);
     const allClearAlerts = await AlertModel.find({ tripId, reason: 'all_clear' });
-    expect(allClearAlerts).toHaveLength(2);
-    expect(allClearAlerts.every((a) => a.channel === 'email')).toBe(true);
+    // By SMS too, for those who got the SOS by SMS.
+    expect(allClearAlerts.map((a) => a.channel).sort()).toEqual(['email', 'email', 'sms', 'sms']);
   });
 
   it('climbs the escalation ladder with fake timers including buddy nudge and not_yet cap', async () => {

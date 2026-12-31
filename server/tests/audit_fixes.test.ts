@@ -169,6 +169,19 @@ describe('check-in answers', () => {
   });
 });
 
+describe('the check-in countdown', () => {
+  it('gets the time the server really waits', async () => {
+    const { id } = await startTrip();
+    await TripModel.updateOne({ _id: id }, { $set: { checkinWindowMs: 60_000 } });
+    expect((await post(`/trips/${id}/heartbeat`)).body).toEqual({ status: 'active' });
+    await triggerCheckin(id, 'eta_passed');
+    const { body } = await post(`/trips/${id}/heartbeat`);
+    expect(body.status).toBe('checkin_due');
+    expect(body.checkinEndsInMs).toBeGreaterThan(50_000);
+    expect(body.checkinEndsInMs).toBeLessThanOrEqual(60_000);
+  });
+});
+
 describe('cutting followers off', () => {
   it('needs the PIN to revoke a link during a trip, and the duress PIN revokes nothing', async () => {
     const { id, links } = await startTrip();
@@ -212,10 +225,10 @@ describe('signing out', () => {
 describe('alerts that keep failing', () => {
   const down = { async send(): Promise<{ id: string }> { throw new Error('mail down'); } };
 
-  async function failingAlert(reason: 'sos' | 'trip_started', tripId: string) {
+  async function failingAlert(reason: 'sos' | 'trip_started', tripId: string, attempts = 5) {
     return AlertModel.create({
       tripId, reason, userId: mom.id, channel: 'email', to: 'mom@example.com', subject: 's', body: 'b',
-      status: 'retry', attempts: 5, nextAttemptAt: new Date(0), idempotencyKey: newUuid(),
+      status: 'retry', attempts, nextAttemptAt: new Date(0), idempotencyKey: newUuid(),
     });
   }
 
@@ -230,6 +243,31 @@ describe('alerts that keep failing', () => {
     await TripModel.updateOne({ _id: id }, { $set: { status: 'arrived' } });
     await processDueAlerts(new Date(Date.now() + 10 * 60 * 1000));
     expect((await AlertModel.findById(alert._id))!.status).toBe('skipped');
+    setAlertProviders(createDefaultProviders());
+  });
+
+  it('does not send an SOS on its second try when the SOS was stopped meanwhile', async () => {
+    const { id } = await startTrip();
+    const alert = await failingAlert('sos', id, 1);
+    await processDueAlerts(new Date());
+    expect((await AlertModel.findById(alert._id))!.status).toBe('skipped');
+  });
+
+  it('does not hand a message to a second poll while a slow server is still taking it', async () => {
+    const { id } = await startTrip();
+    await pressSos(id);
+    let sends = 0;
+    let finish = () => {};
+    const slow = { send: () => { sends++; return new Promise<{ id: string }>((r) => { finish = () => r({ id: 'x' }); }); } };
+    await AlertModel.deleteMany({});
+    setAlertProviders({ email: slow, sms: slow });
+    await failingAlert('sos', id);
+    const first = processDueAlerts(new Date());
+    await vi.waitFor(() => expect(sends).toBe(1));
+    await processDueAlerts(new Date(Date.now() + 100_000));
+    expect(sends).toBe(1);
+    finish();
+    await first;
     setAlertProviders(createDefaultProviders());
   });
 });

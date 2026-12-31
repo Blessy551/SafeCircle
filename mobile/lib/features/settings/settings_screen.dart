@@ -13,6 +13,7 @@ import '../trip/trip_actions.dart';
 import 'change_pin_screen.dart';
 import 'check_pins_screen.dart';
 import 'edit_profile_dialog.dart';
+import 'forgot_pin_screen.dart';
 import 'nav_side_picker.dart';
 import 'pin_setup_screen.dart';
 import '../../core/widgets/nav_pill_room.dart';
@@ -269,6 +270,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       icon: const Icon(LucideIcons.keyRound),
                       label: const Text('Check my PINs'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(builder: (_) => const ForgotPinScreen()),
+                      ),
+                      child: const Text('Forgot your safe PIN?'),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
