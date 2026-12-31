@@ -67,8 +67,15 @@ function tripSummary(trip: ITrip, last: KnownLocation | null) {
       Date.now() - trip.lastContactAt.getTime() >= CONTACT_GAP_MS),
     silent: Boolean(trip.duress),
     emergency: Boolean(trip.emergencySosId),
-    destination: trip.destination,
-    expectedArrival: trip.expectedArrival,
+    // Installed apps from before trips could have no destination read this without a check, so
+    // they get a stand-in. Newer apps go by `hasDestination`.
+    destination: trip.destination ?? {
+      lat: last?.lat ?? trip.origin?.lat ?? 0,
+      lng: last?.lng ?? trip.origin?.lng ?? 0,
+      label: 'No destination set',
+    },
+    hasDestination: Boolean(trip.destination),
+    expectedArrival: trip.expectedArrival ?? null,
     startedAt: trip.startedAt,
     endedAt: trip.endedAt ?? null,
     lastLocation: last ? { lat: last.lat, lng: last.lng, ts: last.ts } : null,
@@ -128,13 +135,13 @@ function responseJson(a: { contactId: unknown; contactName: string; kind: Respon
   };
 }
 
-const NOTICE_TEXT: Record<TripNotificationKind, (name: string, dest: string) => string> = {
-  trip_started: (n, d) => `${n} started a trip to ${d}.`,
+const NOTICE_TEXT: Record<TripNotificationKind, (name: string, dest?: string) => string> = {
+  trip_started: (n, d) => `${n} started a trip${d ? ` to ${d}` : ' without a set destination'}.`,
   sos: (n) => `${n} pressed SOS. Call them now.`,
   buddy_nudge: (n) => `${n} missed a check-in. You are their buddy, so please check on them.`,
-  missed_checkin: (n, d) => `${n} did not answer a check-in on the way to ${d}.`,
-  arrived: (n, d) => `${n} arrived safely at ${d}.`,
-  sos_stopped: (n, d) => `${n} stopped the SOS and is safe. The trip to ${d} goes on.`,
+  missed_checkin: (n, d) => `${n} did not answer a check-in ${d ? `on the way to ${d}` : 'during their trip'}.`,
+  arrived: (n, d) => (d ? `${n} arrived safely at ${d}.` : `${n} ended their trip safely.`),
+  sos_stopped: (n, d) => `${n} stopped the SOS and is safe. ${d ? `The trip to ${d}` : 'Their trip'} goes on.`,
 };
 
 const REPEATABLE = new Set<TripNotificationKind>(['sos', 'sos_stopped', 'buddy_nudge', 'missed_checkin']);
@@ -159,7 +166,7 @@ export async function notifyFollowers(
   const text =
     silent
       ? `Silent SOS: ${name} may be in danger. Do not call or text them.`
-      : NOTICE_TEXT[kind](name, trip.destination.label);
+      : NOTICE_TEXT[kind](name, trip.destination?.label);
   const news = { text, readAt: null, createdAt: new Date() };
   const followerIds = followers.map((id) => new mongoose.Types.ObjectId(id));
   const saved = await NotificationModel.bulkWrite(
@@ -463,7 +470,7 @@ export async function activityFeed(userId: string) {
       events.push(
         trip.emergencySosId
           ? { type: 'trip_started', at: trip.startedAt, text: `${who} pressed SOS with no trip running.` }
-          : { type: 'trip_started', at: trip.startedAt, text: `${who} started a trip to ${trip.destination.label}.` },
+          : { type: 'trip_started', at: trip.startedAt, text: NOTICE_TEXT.trip_started(who, trip.destination?.label) },
       );
       for (const e of sosEvents.filter((x) => String(x.tripId) === String(trip._id))) {
         events.push({ type: 'sos', at: e.ts, text: trip.duress && e.triggeredBy === 'quiet' ? `${who} sent a silent SOS.` : `${who} pressed SOS.` });
@@ -477,7 +484,7 @@ export async function activityFeed(userId: string) {
       }
       if (trip.endedAt && (trip.status === 'arrived' || trip.status === 'cancelled' || trip.status === 'expired')) {
         const ended = {
-          arrived: `${who} arrived safely at ${trip.destination.label}.`,
+          arrived: NOTICE_TEXT.arrived(who, trip.destination?.label),
           cancelled: `${who} cancelled the trip.`,
           expired: `The trip ended without ${who} confirming arrival.`,
         }[trip.status];

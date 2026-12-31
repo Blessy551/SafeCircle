@@ -13,6 +13,8 @@ export interface TemplateContext {
   silent?: boolean;
   /** How the trip ended, for the all-clear wording. */
   endReason?: 'arrived' | 'cancelled';
+  /** When they expect to arrive. Null when no arrival time was set. */
+  arrival?: string | null;
 }
 
 export interface EmailContent {
@@ -46,8 +48,13 @@ export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string
       );
     case 'all_clear':
       return clampSms(`${ctx.name} has arrived safely. You no longer need to follow this trip.`);
-    case 'trip_started':
-      return clampSms(`Cove: ${ctx.name} started a trip at ${ctx.time}. Follow live: ${ctx.link}`);
+    case 'trip_started': {
+      const full = `Cove: ${ctx.name} started a trip. Expected by ${ctx.arrival}. Follow live: ${ctx.link}`;
+      // The link comes last, so a long name must cost the arrival time and never the link.
+      return ctx.arrival && full.length <= 160
+        ? full
+        : clampSms(`Cove: ${ctx.name} started a trip at ${ctx.time}. Follow live: ${ctx.link}`);
+    }
     case 'still_unconfirmed':
       return clampSms(
         `Cove final alert: ${ctx.name} is still unconfirmed at ${ctx.time}. Please call them. Live: ${ctx.link}`,
@@ -287,6 +294,7 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
       const lines = [
         `${ctx.name} started a trip at ${ctx.time} and chose you to follow along.`,
         ctx.summary ?? null,
+        ctx.arrival ? `Expected arrival: ${ctx.arrival}.` : 'They did not set an arrival time.',
         'You will get another message if they need help.',
       ];
       return email(

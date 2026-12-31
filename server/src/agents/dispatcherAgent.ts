@@ -78,7 +78,7 @@ export async function handleAlertRequested(payload: {
     (await writeAlertSummary({
       name: userName,
       reason: payload.reason,
-      destinationLabel: trip.destination.label,
+      destinationLabel: trip.destination?.label ?? null,
     }));
 
   const windowKey = payload.windowKey ?? 'default';
@@ -110,6 +110,7 @@ export async function handleAlertRequested(payload: {
       summary,
       silent,
       endReason,
+      arrival: trip.expectedArrival ? formatIst(trip.expectedArrival) : null,
     };
     const id = new mongoose.Types.ObjectId(r.id);
     const base = {

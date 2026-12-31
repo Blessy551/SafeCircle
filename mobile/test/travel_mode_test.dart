@@ -163,6 +163,39 @@ void main() {
       expect(find.textContaining('by car'), findsOneWidget);
     });
 
+    testWidgets('starts without a destination, with the arrival time optional', (tester) async {
+      final api = _FakeApi();
+      await _open(tester, api);
+      await _tap(tester, 'Start without a destination');
+      expect(find.text('Search destination'), findsNothing);
+      expect(find.text('Arrive by (optional)'), findsOneWidget);
+      expect(find.text('No arrival time'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Start trip'));
+      await _settle(tester);
+      expect(api.trips.last.keys, isNot(anyOf(contains('destination'), contains('expectedArrival'), contains('travelMode'))));
+      expect(api.trips.last['circleIds'], ['c1']);
+
+      // A time can still be set.
+      final timed = _FakeApi();
+      await _open(tester, timed);
+      await _tap(tester, 'Start without a destination');
+      await _tap(tester, 'Arrive by (optional)');
+      await _tap(tester, '45 min');
+      expect(await _start(tester, timed), inInclusiveRange(44, 45));
+      expect(timed.trips.last.containsKey('destination'), isFalse);
+    });
+
+    testWidgets('going back to a destination asks for one again', (tester) async {
+      final api = _FakeApi();
+      await _open(tester, api);
+      await _tap(tester, 'Start without a destination');
+      await _tap(tester, 'Choose a destination instead');
+      await tester.tap(find.widgetWithText(FilledButton, 'Start trip'));
+      await _settle(tester);
+      expect(api.trips, isEmpty);
+      expect(find.text('Enter where you are going.'), findsOneWidget);
+    });
+
     testWidgets('a time the user chose stays when the mode changes', (tester) async {
       final api = _FakeApi();
       await _open(tester, api);

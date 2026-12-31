@@ -20,6 +20,7 @@ import '../../services/location/position_within.dart';
 import '../../services/permissions/trip_permissions.dart';
 import '../fakecall/fake_call_scheduler.dart';
 import '../onboarding/onboarding_state.dart';
+import '../trip/start_trip_screen.dart';
 import '../trip/trip_actions.dart';
 import '../trip/trip_permission_flow.dart';
 import '../trip/trip_status_card.dart';
@@ -173,6 +174,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ? _WhereToCard(
               recent: ref.watch(recentDestinationsProvider).valueOrNull ?? const [],
               onPick: (place) => context.go('/start-trip', extra: place),
+              onNoDestination: () => context.go('/start-trip', extra: StartTripScreen.withoutDestination),
             )
           : TripStatusCard(
               trip: activeTrip,
@@ -741,7 +743,9 @@ class _WhereToCard extends StatelessWidget {
   final List<Map<String, dynamic>> recent;
   final void Function(Map<String, dynamic>? place) onPick;
 
-  const _WhereToCard({required this.recent, required this.onPick});
+  final VoidCallback onNoDestination;
+
+  const _WhereToCard({required this.recent, required this.onPick, required this.onNoDestination});
 
   @override
   Widget build(BuildContext context) {
@@ -801,6 +805,18 @@ class _WhereToCard extends StatelessWidget {
               ],
             ),
           ],
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: Colors.transparent,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: onNoDestination,
+            icon: const Icon(LucideIcons.footprints, size: 18),
+            label: const Text('Start without a destination'),
+          ),
         ],
       ),
     );

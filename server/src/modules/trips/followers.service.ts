@@ -97,7 +97,7 @@ export async function ensureShareLinks(
 
   // Links added by an SOS keep the PIN the traveller chose for the trip.
   const pinHash = opts.pin ? await bcrypt.hash(opts.pin, 10) : (existing.find((l) => l.pinHash)?.pinHash ?? null);
-  const expiresAt = new Date(Math.max(trip.expectedArrival.getTime(), Date.now()) + LINK_TTL_MS);
+  const expiresAt = new Date(Math.max(trip.expectedArrival?.getTime() ?? 0, Date.now()) + LINK_TTL_MS);
   const created: CreatedShareLinkInfo[] = [];
   const docs = missing.map((r) => {
     const token = randomToken(24);

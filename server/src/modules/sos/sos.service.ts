@@ -7,7 +7,7 @@ import { requirePin } from '../auth/auth.service.js';
 import { disconnectShareLinks } from '../../realtime/socket.js';
 import { circleIdsOf, narrowToPickedCircles, widenToAllCircles } from '../trips/followers.service.js';
 import { OPEN_STATUSES, isShownOpen, type ITrip, SHOWN_OPEN, type ShownStatus, shownStatus, TripModel } from '../trips/trips.model.js';
-import { emitStatus, getTrip, isTransitionConflict, STALE_AFTER_MS, startTrip, transitionTripStatus } from '../trips/trips.service.js';
+import { emitStatus, getTrip, isTransitionConflict, scheduleSafetyChecks, STALE_AFTER_MS, startTrip, transitionTripStatus } from '../trips/trips.service.js';
 import { type ISosEvent, SosEventModel, type SosTrigger } from './sosEvents.model.js';
 
 /** The position sent with an SOS is as old as the press, so it must not look newer than that. */
@@ -293,10 +293,8 @@ export async function stopTripSos(
   });
 
   // The SOS cancelled the ETA timer. Without it a late traveller would never be checked on.
-  const eta = resumed.expectedArrival;
-  const dueAt = new Date(Math.max(eta.getTime(), Date.now()));
   await cancelTimersForTrip(tripId, ['eta_due']);
-  await scheduleTimer('eta_due', tripId, dueAt, { eta: eta.getTime() });
+  await scheduleSafetyChecks(resumed);
 
   // The one "SOS still open" reminder ends the stale checks, so the resumed trip starts its own.
   await cancelTimersForTrip(tripId, ['trip_stale']);

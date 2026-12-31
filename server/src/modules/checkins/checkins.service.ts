@@ -1,11 +1,11 @@
 import { eventBus } from '../../agents/eventBus.js';
 import { LADDER_CONFIG } from '../../agents/checkinAgent.js';
 import { AppError } from '../../lib/errors.js';
-import { cancelTimersForTrip, scheduleTimer } from '../../timers/timerService.js';
+import { cancelTimersForTrip } from '../../timers/timerService.js';
 import { triggerTripSos } from '../sos/sos.service.js';
 import { TripModel } from '../trips/trips.model.js';
 import { endTripWithPin } from '../trips/endTrip.service.js';
-import { transitionTripStatus } from '../trips/trips.service.js';
+import { scheduleSafetyChecks, transitionTripStatus } from '../trips/trips.service.js';
 import { CheckinModel } from './checkins.model.js';
 
 export async function answerCheckin(
@@ -57,7 +57,9 @@ export async function answerCheckin(
     if (asked && input.queuedForMs !== undefined && Date.now() - input.queuedForMs < asked.promptedAt.getTime()) {
       return { trip };
     }
-    const onTheWay = Boolean(asked && asked.reason !== 'eta_passed' && trip.expectedArrival.getTime() > Date.now());
+    // Without an arrival time there is nothing to extend, however long the trip lasts.
+    const eta = trip.expectedArrival;
+    const onTheWay = !eta || Boolean(asked && asked.reason !== 'eta_passed' && eta.getTime() > Date.now());
     const inc = { extensions: onTheWay ? 0 : 1 };
     if (!onTheWay && trip.extensions >= LADDER_CONFIG.maxExtensions) {
       throw new AppError(
@@ -68,8 +70,8 @@ export async function answerCheckin(
     }
 
     const newExpectedArrival = onTheWay
-      ? trip.expectedArrival
-      : new Date(Math.max(Date.now(), trip.expectedArrival.getTime()) + LADDER_CONFIG.notYetExtensionMs);
+      ? eta ?? null
+      : new Date(Math.max(Date.now(), eta.getTime()) + LADDER_CONFIG.notYetExtensionMs);
 
     if (trip.duress?.shownStatus === 'checkin_due') {
       // The SOS stays on. Only what the traveller sees moves on, as it would normally.
@@ -103,7 +105,7 @@ export async function answerCheckin(
     );
 
     await cancelTimersForTrip(tripId, ['checkin_reprompt', 'checkin_buddy', 'checkin_alert', 'eta_due']);
-    await scheduleTimer('eta_due', tripId, newExpectedArrival, { eta: newExpectedArrival.getTime() });
+    await scheduleSafetyChecks(updated);
 
     eventBus.emit('checkin.answered', {
       tripId,

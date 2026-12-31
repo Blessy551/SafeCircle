@@ -28,10 +28,10 @@ export const LADDER_CONFIG = {
   maxExtensions: 2,
 };
 
-export async function triggerCheckin(tripId: string, reason: string, eta?: number): Promise<void> {
+export async function triggerCheckin(tripId: string, reason: string, eta?: number | null): Promise<void> {
   const trip = await TripModel.findById(tripId);
   if (!trip || trip.status !== 'active') return;
-  if (eta !== undefined && trip.expectedArrival.getTime() !== eta) return;
+  if (eta !== undefined && (trip.expectedArrival?.getTime() ?? null) !== eta) return;
 
   const checkinId = newUuid();
   await CheckinModel.create({
@@ -55,7 +55,7 @@ export async function triggerCheckin(tripId: string, reason: string, eta?: numbe
   try {
     await transitionTripStatus({
       tripId, from: ['active'], to: 'checkin_due',
-      extraFilter: { expectedArrival: trip.expectedArrival },
+      extraFilter: { expectedArrival: trip.expectedArrival ?? null },
       set: { activeCheckinId: checkinId },
     });
   } catch (err) {
@@ -81,7 +81,12 @@ export function registerCheckinAgent(): void {
   registerTimerHandler('eta_due', async (timer) => {
     // A claimed timer can outlive an extension. Old timers lack the ETA snapshot.
     const eta = timer.payload?.eta;
-    await triggerCheckin(String(timer.tripId), 'eta_passed', typeof eta === 'number' ? eta : undefined);
+    // Null: the daily question on a trip without an arrival time.
+    await triggerCheckin(
+      String(timer.tripId),
+      eta === null ? 'long_trip' : 'eta_passed',
+      typeof eta === 'number' || eta === null ? eta : undefined,
+    );
   });
 
   registerTimerHandler('checkin_reprompt', async (timer) => {

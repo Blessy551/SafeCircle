@@ -9,7 +9,8 @@ export interface ICheckin extends Document {
   respondedAt?: Date | null;
   result: CheckinResult;
   attempt: number;
-  /** Why it was asked: 'eta_passed', or the risk seen on the way ('deviation', 'long_stop'). */
+  /** Why it was asked: 'eta_passed', 'long_trip' for the daily question without an arrival time,
+   * or the risk seen on the way ('deviation', 'long_stop'). */
   reason: string;
 }
 

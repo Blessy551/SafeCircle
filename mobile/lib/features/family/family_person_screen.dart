@@ -230,7 +230,11 @@ class _FamilyPersonScreenState extends ConsumerState<FamilyPersonScreen> {
                       onReady: () => _mapReady = true,
                     ),
                     const SizedBox(height: 10),
-                    if (trip['emergency'] != true) Text('Destination: ${(trip['destination'] as Map)['label']}', style: t.bodyMedium),
+                    if (trip['emergency'] != true)
+                      Text(
+                        tripHasDestination(trip) ? 'Destination: ${(trip['destination'] as Map)['label']}' : 'No destination set',
+                        style: t.bodyMedium,
+                      ),
                   ],
                 ]),
               ),
@@ -336,14 +340,15 @@ class _TripMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     LatLng ll(Map m) => LatLng((m['lat'] as num).toDouble(), (m['lng'] as num).toDouble());
-    final dest = ll(trip['destination'] as Map);
+    final dest = trip['emergency'] == true || !tripHasDestination(trip) ? null : ll(trip['destination'] as Map);
     final last = trip['lastLocation'] as Map?;
+    final centre = last != null ? ll(last) : dest;
     final lines = routeSegments(path.map((p) => (
       point: ll(p), time: DateTime.tryParse(p['ts'] as String? ?? ''),
       accuracy: (p['accuracy'] as num?)?.toDouble() ?? 0.0,
     )));
     final sos = trip['status'] == 'sos';
-    if (trip['emergency'] == true && last == null) {
+    if (centre == null) {
       return const Center(child: Text('Waiting for GPS location.'));
     }
 
@@ -358,7 +363,7 @@ class _TripMap extends StatelessWidget {
         child: FlutterMap(
           mapController: controller,
           options: MapOptions(
-            initialCenter: last != null ? ll(last) : dest,
+            initialCenter: centre,
             initialZoom: 15,
             onMapReady: onReady,
           ),
@@ -368,7 +373,7 @@ class _TripMap extends StatelessWidget {
               PolylineLayer(polylines: [for (final line in lines) Polyline(points: line, strokeWidth: 4, color: AppTokens.navy)]),
             MarkerLayer(
               markers: [
-                if (trip['emergency'] != true)
+                if (dest != null)
                   Marker(point: dest, width: 36, height: 36, child: const MapBadge(destination: true)),
                 if (last != null)
                   Marker(

@@ -247,7 +247,6 @@ class _TripCard extends StatelessWidget {
     final needsHelp = sos || status == 'alert';
     final open = trip['open'] == true;
     final last = trip['lastLocation'] as Map?;
-    final dest = (trip['destination'] as Map?)?['label'] ?? '';
 
     final Color bg = sos ? AppTokens.sosRed : needsHelp ? AppTokens.navy : AppTokens.surface;
     final Color fg = needsHelp ? Colors.white : AppTokens.ink;
@@ -255,7 +254,7 @@ class _TripCard extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: '$name. ${trip['statusLabel']} to $dest. Open details.',
+      label: '$name. ${tripStatusLine(trip)}. Open details.',
       child: Material(
         color: bg,
         borderRadius: BorderRadius.circular(AppTokens.cardRadius),
@@ -279,7 +278,7 @@ class _TripCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${trip['statusLabel']} ${open ? 'to' : 'at'} $dest',
+                  tripStatusLine(trip),
                   style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w800),
                 ),
                 if (open && last != null)

@@ -21,11 +21,15 @@ export const createTripSchema = z.object({
       lng: z.number().min(-180).max(180),
     })
     .optional(),
-  destination: z.object({
-    lat: z.number().min(-90).max(90),
-    lng: z.number().min(-180).max(180),
-    label: z.string().trim().min(1, 'Destination label is required').max(200),
-  }),
+  /** Left out for a trip started without a destination. */
+  destination: z
+    .object({
+      lat: z.number().min(-90).max(90),
+      lng: z.number().min(-180).max(180),
+      label: z.string().trim().min(1, 'Destination label is required').max(200),
+    })
+    .nullish(),
+  /** Optional only for a trip without a destination. */
   expectedArrival: z
     .string()
     .datetime({ message: 'Valid UTC ISO expectedArrival is required' })
@@ -34,11 +38,15 @@ export const createTripSchema = z.object({
     })
     .refine((v) => Date.parse(v) <= Date.now() + 24 * 60 * 60 * 1000, {
       message: 'Expected arrival must be within the next 24 hours.',
-    }),
+    })
+    .nullish(),
   note: z.string().trim().max(280, 'Trip note must be 280 characters or fewer').optional(),
   travelMode: z.enum(TRAVEL_MODES).optional(),
   pin: z
     .string()
     .regex(/^\d{4,6}$/, 'Share PIN must be 4 to 6 digits')
     .optional(),
+}).refine((trip) => !trip.destination || trip.expectedArrival, {
+  path: ['expectedArrival'],
+  message: 'A trip with a destination needs an expected arrival time.',
 });
