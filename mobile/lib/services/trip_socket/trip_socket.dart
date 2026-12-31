@@ -52,9 +52,27 @@ class TripSocketState {
   /// When the server stops waiting for the check-in answer, by this phone's clock.
   final DateTime? checkinEndsAt;
 
-  const TripSocketState({this.tripId, this.status, this.position, this.acks = const [], this.latestAck, this.checkinEndsAt});
+  /// The open check-in was asked because the traveller has not moved for a while.
+  final bool checkinStalled;
 
-  TripSocketState copyWith({String? status, LatLng? position, List<TripAck>? acks, TripAck? latestAck, DateTime? checkinEndsAt}) {
+  const TripSocketState({
+    this.tripId,
+    this.status,
+    this.position,
+    this.acks = const [],
+    this.latestAck,
+    this.checkinEndsAt,
+    this.checkinStalled = false,
+  });
+
+  TripSocketState copyWith({
+    String? status,
+    LatLng? position,
+    List<TripAck>? acks,
+    TripAck? latestAck,
+    DateTime? checkinEndsAt,
+    bool? checkinStalled,
+  }) {
     return TripSocketState(
       tripId: tripId,
       status: status ?? this.status,
@@ -62,6 +80,7 @@ class TripSocketState {
       acks: acks ?? this.acks,
       latestAck: latestAck ?? this.latestAck,
       checkinEndsAt: checkinEndsAt ?? this.checkinEndsAt,
+      checkinStalled: checkinStalled ?? this.checkinStalled,
     );
   }
 }
@@ -99,7 +118,7 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
       final next = (data as Map<dynamic, dynamic>)['state'] as String?;
       if (next == null) return;
       _applyStatus(next);
-      // Fetches how long there is to answer.
+      // Fetches how long there is to answer and which question it is.
       if (next == 'checkin_due') unawaited(_pulse(socket, tripId));
     });
     socket.on('ack', (data) {
@@ -121,8 +140,8 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     socket.connect();
   }
 
-  /// Tells the server now that location was switched off or on, without waiting for the next beat.
-  void reportLocation() {
+  /// Does not wait for the next beat: location was switched off or on, or a check-in is due.
+  void beatNow() {
     final socket = _socket;
     final tripId = state.tripId;
     if (socket != null && tripId != null) unawaited(_pulse(socket, tripId));
@@ -144,6 +163,7 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
       if (!_isCurrent(socket) || revision != _statusRevision) return;
       final next = result['status'];
       if (next is String && next != state.status) _applyStatus(next);
+      if (next == 'checkin_due') state = state.copyWith(checkinStalled: result['checkinStalled'] == true);
       if (result['checkinEndsInMs'] case final num ms) {
         state = state.copyWith(checkinEndsAt: DateTime.now().add(Duration(milliseconds: ms.round())));
       }
@@ -162,7 +182,12 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     _ref.read(checkinDueProvider.notifier).state = next == 'checkin_due';
     // The answers were to an SOS that is now stopped.
     final stopped = state.status == 'sos' && next != 'sos';
-    state = state.copyWith(status: next, acks: stopped ? const [] : null);
+    state = state.copyWith(
+      status: next,
+      acks: stopped ? const [] : null,
+      // The next question may be another one.
+      checkinStalled: next == 'checkin_due' ? null : false,
+    );
   }
 
   /// Joins with the access token as it is right now. An expired token gets one refresh and a retry.

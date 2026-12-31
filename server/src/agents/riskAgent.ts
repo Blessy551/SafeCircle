@@ -1,7 +1,7 @@
 import { haversineMeters } from '../lib/geo.js';
 import { encodeGeohash, geohashNeighbors } from '../lib/geohash.js';
 import { RiskEventModel } from '../modules/checkins/riskEvents.model.js';
-import { LocationModel, MAX_ACCURACY_METERS } from '../modules/locations/locations.model.js';
+import { MAX_ACCURACY_METERS } from '../modules/locations/locations.model.js';
 import { TripModel } from '../modules/trips/trips.model.js';
 import { eventBus } from './eventBus.js';
 
@@ -13,7 +13,6 @@ export const RISK_CONFIG = {
   coldStartMinDetourMeters: 1000,
   consecutiveDeviationRequired: 2,
   longStopRadiusMeters: 30,
-  longStopDurationMs: 15 * 60 * 1000,
   longStopMinDestDistanceMeters: 100,
   cooldownMs: 30 * 60 * 1000,
 };
@@ -128,33 +127,6 @@ export async function evaluateLocations(payload: {
       }
     } else {
       consecutiveDeviations.set(payload.tripId, { count: 0, time: pt.ts.getTime() });
-    }
-  }
-
-  // Long stop check: look at recent valid points for this trip
-  const latest = validPoints[validPoints.length - 1];
-  if (latest.ts.getTime() < (consecutiveDeviations.get(payload.tripId)?.time ?? 0)) return;
-  const distToDest = haversineMeters(latest, dest);
-  if (distToDest > RISK_CONFIG.longStopMinDestDistanceMeters) {
-    const windowStart = new Date(latest.ts.getTime() - RISK_CONFIG.longStopDurationMs);
-    const accurate = { tripId: trip._id, accuracy: { $lte: RISK_CONFIG.maxAccuracyMeters } };
-    const olderPoint = await LocationModel.findOne({ ...accurate, ts: { $lte: windowStart } }).sort({ ts: -1 });
-    // Most points are on the move; only a stopped traveller needs the whole window read.
-    if (olderPoint && haversineMeters(olderPoint, latest) <= RISK_CONFIG.longStopRadiusMeters) {
-      const windowPoints = await LocationModel.find({ ...accurate, ts: { $gte: olderPoint.ts, $lte: latest.ts } });
-      const allWithinRadius =
-        windowPoints.length >= 2 &&
-        windowPoints.every(
-          (p) => haversineMeters(p, latest) <= RISK_CONFIG.longStopRadiusMeters,
-        );
-      if (allWithinRadius) {
-        await emitRisk(
-          payload.tripId,
-          'long_stop',
-          { radiusMeters: RISK_CONFIG.longStopRadiusMeters },
-          latest.ts,
-        );
-      }
     }
   }
 }

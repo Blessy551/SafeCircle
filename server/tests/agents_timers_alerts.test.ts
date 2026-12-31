@@ -10,7 +10,6 @@ import { processDueAlerts, setAlertProviders } from '../src/alerts/alertWorker.j
 import { createApp } from '../src/app.js';
 import { newUuid } from '../src/lib/ids.js';
 import { CheckinModel } from '../src/modules/checkins/checkins.model.js';
-import { LocationModel } from '../src/modules/locations/locations.model.js';
 import { SosEventModel } from '../src/modules/sos/sosEvents.model.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
 import { TimerModel } from '../src/timers/timers.model.js';
@@ -275,7 +274,7 @@ describe('Agents, Timers, and Alerts', () => {
     expect(trip?.status).toBe('checkin_due');
   });
 
-  it('detects deviation only after 2 consecutive accurate points and detects long stop', async () => {
+  it('detects deviation only after 2 consecutive accurate points', async () => {
     const { tripId } = await setupTripFixture(false);
     const t0 = new Date('2026-12-04T10:00:00.000Z');
 
@@ -303,22 +302,6 @@ describe('Agents, Timers, and Alerts', () => {
     await waitFor(async () => (await TripModel.findById(tripId))?.status === 'checkin_due');
     trip = await TripModel.findById(tripId);
     expect(trip?.status).toBe('checkin_due');
-
-    // Long stop test on a fresh trip
-    const { tripId: trip2Id } = await setupTripFixture(false);
-    const stopStart = new Date('2026-12-04T11:00:00.000Z');
-    const stopEnd = new Date(stopStart.getTime() + 16 * 60 * 1000);
-    await LocationModel.create([
-      { tripId: trip2Id, pointId: 's1', lat: 12.955, lng: 77.585, accuracy: 10, ts: stopStart },
-      { tripId: trip2Id, pointId: 's2', lat: 12.95505, lng: 77.58505, accuracy: 10, ts: stopEnd },
-    ]);
-    await evaluateLocations({
-      tripId: trip2Id,
-      points: [{ pointId: 's2', lat: 12.95505, lng: 77.58505, accuracy: 10, ts: stopEnd }],
-    });
-    await waitFor(async () => (await TripModel.findById(trip2Id))?.status === 'checkin_due');
-    const trip2 = await TripModel.findById(trip2Id);
-    expect(trip2?.status).toBe('checkin_due');
   });
 
   it('retries a failed trip-started message up to 5 attempts then marks it failed', async () => {

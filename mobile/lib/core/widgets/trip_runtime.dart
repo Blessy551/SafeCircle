@@ -362,7 +362,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       final now = next.valueOrNull?.status;
       const off = {GpsStatus.denied, GpsStatus.serviceDisabled};
       if (before == now || (!off.contains(before) && !off.contains(now))) return;
-      ref.read(tripSocketProvider.notifier).reportLocation();
+      ref.read(tripSocketProvider.notifier).beatNow();
       // Without location the service could not start with the trip.
       final trip = ref.read(activeTripProvider);
       if (now == GpsStatus.on && trip != null) unawaited(_startForeground(trip));
@@ -412,6 +412,8 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       final tripId = ref.read(activeTripProvider)?['_id'];
       if (tripId != null && next.fresh.any((n) => n['kind'] == 'checkin_due' && n['tripId'] == tripId)) {
         ref.read(checkinDueProvider.notifier).state = true;
+        // Without the socket, the question and its deadline would wait for the next heartbeat.
+        ref.read(tripSocketProvider.notifier).beatNow();
       }
       final fresh = next.fresh.where((n) => n['kind'] != 'checkin_due' && !answersMe(n)).toList();
       if (fresh.isEmpty) return;

@@ -213,6 +213,21 @@ describe("the traveller's own phone", () => {
     expect(list.body.notifications.map((n: { kind: string }) => n.kind)).not.toContain('checkin_due');
   });
 
+  it('asks "Are you safe?" after a stall, also on a trip with a destination, and on the second prompt', async () => {
+    const { riya, mom, tripId } = await world();
+    await triggerCheckin(tripId, 'long_stop');
+    await until(() => push.to(riya).length === 1);
+    await TimerModel.updateOne({ tripId, type: 'checkin_reprompt' }, { $set: { dueAt: new Date() } });
+    await processDueTimers();
+    await until(() => push.to(riya).length === 2);
+    for (const m of push.to(riya)) {
+      expect(m).toMatchObject({
+        body: 'Are you safe? Open Cove to answer.', priority: 'high', channelId: 'safecircle_alerts', ttlMs: 300_000,
+      });
+    }
+    expect(push.to(mom)).toHaveLength(0);
+  });
+
   it('followers get the full text for the same events', async () => {
     const { bhai, mom } = await ownNotices();
     expect(push.to(bhai).map((m) => [m.data.kind, m.body])).toEqual([

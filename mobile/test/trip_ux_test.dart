@@ -12,12 +12,27 @@ import 'package:safecircle/core/widgets/sos_button.dart';
 import 'package:safecircle/features/checkin/checkin_panel.dart';
 import 'package:safecircle/features/trip/start_trip_screen.dart';
 import 'package:safecircle/features/trip/trip_status_card.dart';
+import 'package:safecircle/services/trip_socket/trip_socket.dart';
 
 class _Queue extends OutboxService {
   _Queue() : super(ApiClient());
   final entries = <OutboxEntry>[];
   @override
   Future<void> enqueue(OutboxEntry entry) async => entries.add(entry);
+}
+
+class _StalledSocket extends TripSocketNotifier {
+  _StalledSocket(super.ref) {
+    state = const TripSocketState(tripId: 't1', status: 'checkin_due', checkinStalled: true);
+  }
+}
+
+class _HeartbeatApi extends ApiClient {
+  Map<String, dynamic> answer = {};
+  @override
+  Future<Map<String, dynamic>> request(String method, String path,
+          {Map<String, dynamic>? body, bool auth = true, Duration? timeout}) async =>
+      answer;
 }
 
 Future<void> _host(WidgetTester tester, Widget child) async {
@@ -152,6 +167,40 @@ void main() {
     await tester.pump();
     expect(answer, 'not_yet');
     await _teardown(tester);
+  });
+
+  testWidgets('check-in panel asks "Are you safe?" after a long stop on a trip with a destination', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        activeTripProvider.overrideWith((ref) => _trip(status: 'checkin_due')),
+        tripSocketProvider.overrideWith((ref) => _StalledSocket(ref)),
+      ],
+      child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: CheckinPanel(onHelp: (_) {}, onAnswered: (_) {}, onSafe: () async => true),
+      ))),
+    ));
+    expect(find.text('Are you safe?'), findsOneWidget);
+    expect(find.text('Did you reach safely?'), findsNothing);
+    expect(find.textContaining('still on the way'), findsOneWidget);
+    await _teardown(tester);
+  });
+
+  test('the heartbeat says which question is open, and the next question starts fresh', () async {
+    final api = _HeartbeatApi();
+    final c = ProviderContainer(overrides: [apiClientProvider.overrideWithValue(api)]);
+    addTearDown(c.dispose);
+    final socket = c.read(tripSocketProvider.notifier)..connect('t1');
+    Future<bool> beat(Map<String, dynamic> answer) async {
+      api.answer = answer;
+      socket.beatNow();
+      await pumpEventQueue();
+      return c.read(tripSocketProvider).checkinStalled;
+    }
+
+    expect(await beat({'status': 'checkin_due', 'checkinStalled': true}), isTrue);
+    expect(await beat({'status': 'active'}), isFalse);
+    // A server from before this question does not send the flag.
+    expect(await beat({'status': 'checkin_due'}), isFalse);
   });
 
   testWidgets('check-in countdown uses the time this trip allows', (tester) async {

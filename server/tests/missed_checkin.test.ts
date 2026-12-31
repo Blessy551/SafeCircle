@@ -76,6 +76,9 @@ describe('an unanswered check-in', () => {
     }
     expect(await waitFor(async () => (await AlertModel.countDocuments({ tripId, reason: 'missed_checkin' })) > 0)).toBe(true);
 
+    // The stall check only looks at active trips, so it asks nothing and ends here.
+    await step('stall_check');
+    expect((await TripModel.findById(tripId))?.status).toBe('alert');
     // Nothing is left that would repeat or escalate.
     expect(await TimerModel.countDocuments({ tripId, type: { $nin: ['trip_expire', 'trip_stale'] }, status: 'pending' })).toBe(0);
     const sent = await AlertModel.find({ tripId, reason: { $ne: 'trip_started' } });

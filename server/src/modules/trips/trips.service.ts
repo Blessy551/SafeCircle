@@ -60,7 +60,7 @@ function assertObjectId(id: string, label: string): void {
   }
 }
 
-/** On a trip without a destination, staying in one place this long asks "Are you safe?". */
+/** Staying in one place this long during a trip asks "Are you safe?". */
 export const STALL_AFTER_MS = 20 * 60 * 1000;
 
 /** Sets the one pending stall check of a trip. */
@@ -72,12 +72,12 @@ export async function scheduleStallCheck(tripId: string, dueAt: Date): Promise<v
 /**
  * Runs whenever a trip becomes active. Arms the check-in at the arrival time, or at once if that
  * has passed. A trip without one is asked once a day instead, so a forgotten trip never shares a
- * location without end. A trip without a destination is also watched for a stall.
+ * location without end. Every trip is also watched for a stall.
  */
 export async function scheduleSafetyChecks(
-  trip: Pick<ITrip, '_id' | 'expectedArrival' | 'destination'>,
+  trip: Pick<ITrip, '_id' | 'expectedArrival'>,
 ): Promise<void> {
-  if (!trip.destination) await scheduleStallCheck(String(trip._id), new Date(Date.now() + STALL_AFTER_MS));
+  await scheduleStallCheck(String(trip._id), new Date(Date.now() + STALL_AFTER_MS));
   const eta = trip.expectedArrival?.getTime() ?? null;
   const dueAt = eta === null ? Date.now() + HOURS_24_MS : Math.max(eta, Date.now());
   await scheduleTimer('eta_due', String(trip._id), new Date(dueAt), { eta });
@@ -208,6 +208,12 @@ export async function listTrips(userId: string): Promise<Array<ReturnType<ITrip[
   return trips.map((t) => ({ ...t.toJSON(), isDemo }));
 }
 
+/** True when the check-in now open was asked because of a stall. */
+export async function isStallCheckin(trip: Pick<ITrip, '_id' | 'activeCheckinId'>): Promise<boolean> {
+  if (!trip.activeCheckinId) return false;
+  return Boolean(await CheckinModel.exists({ tripId: trip._id, checkinId: trip.activeCheckinId, reason: 'long_stop' }));
+}
+
 export async function recordContact(userId: string, tripId: string, locationOff?: boolean) {
   assertObjectId(tripId, 'trip');
   // Heartbeats never extend the ETA, reset stale-trip timers or reveal duress.
@@ -215,7 +221,7 @@ export async function recordContact(userId: string, tripId: string, locationOff?
     { _id: tripId, userId, status: { $in: OPEN_STATUSES }, 'duress.shownStatus': { $ne: 'hidden' } },
     { $max: { lastContactAt: new Date() } },
     { returnDocument: 'after', timestamps: false },
-  ).select('status duress locationOffAt');
+  ).select('status duress locationOffAt activeCheckinId');
   const status = shownStatus(trip ?? await getTrip(userId, tripId));
   // Keeps the time it started. App versions that do not say change nothing.
   if (trip && locationOff && !trip.locationOffAt) {
@@ -230,7 +236,12 @@ export async function recordContact(userId: string, tripId: string, locationOff?
   const step = await TimerModel.findOne({
     tripId, type: { $in: ['checkin_reprompt', 'checkin_buddy', 'checkin_alert'] }, status: 'pending',
   }).sort({ dueAt: 1 });
-  return { status, ...(step ? { checkinEndsInMs: Math.max(0, step.dueAt.getTime() - Date.now()) } : {}) };
+  return {
+    status,
+    // So the app asks "Are you safe?" instead of "Did you reach safely?".
+    checkinStalled: trip ? await isStallCheckin(trip) : false,
+    ...(step ? { checkinEndsInMs: Math.max(0, step.dueAt.getTime() - Date.now()) } : {}),
+  };
 }
 
 export async function getTrip(userId: string, tripId: string): Promise<ITrip> {
