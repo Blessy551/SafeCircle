@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../features/checkin/checkin_panel.dart';
 import '../../features/fakecall/fake_call_scheduler.dart';
@@ -40,6 +41,8 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   bool _restoring = false;
   StreamSubscription<void>? _delivery;
   StreamSubscription<String>? _refusedExtension;
+  StreamSubscription<String>? _refusedSos;
+  String? _sosProblem;
   int _session = 0;
   bool _endingTrip = false;
   Map<String, dynamic>? _notice;
@@ -220,13 +223,20 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   void initState() {
     super.initState();
     _delivery = ref.read(outboxServiceProvider).emergencyDelivered.listen((_) {
-      if (mounted) unawaited(_catchUp());
+      if (!mounted) return;
+      if (_sosProblem != null) setState(() => _sosProblem = null);
+      unawaited(_catchUp());
     });
     // The check-in is still waiting for an answer, so ask again, without "Not yet".
     _refusedExtension = ref.read(outboxServiceProvider).extensionRefused.listen((tripId) {
       if (!mounted || ref.read(activeTripProvider)?['_id'] != tripId) return;
       ref.read(extensionsUsedUpProvider.notifier).state = true;
       ref.read(checkinDueProvider.notifier).state = true;
+    });
+    _refusedSos = ref.read(outboxServiceProvider).sosRefused.listen((text) {
+      if (!mounted) return;
+      Haptics.vibrate(800);
+      setState(() => _sosProblem = text);
     });
     _shake = ref.read(shakeServiceProvider);
     widget.router.routerDelegate.addListener(_onRouteChanged);
@@ -315,6 +325,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     widget.router.routerDelegate.removeListener(_onRouteChanged);
     _delivery?.cancel();
     _refusedExtension?.cancel();
+    _refusedSos?.cancel();
     _lifecycle?.dispose();
     _shake.stop();
     _ackTimer?.cancel();
@@ -357,6 +368,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       }
       if (!next.authenticated) {
         _session++;
+        _sosProblem = null;
         _restoring = false;
         ref.read(activeTripProvider.notifier).state = null;
         if (prev?.authenticated == true) unawaited(ref.read(sosRecipientsCacheProvider).clear());
@@ -433,7 +445,9 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     final notice = disguised ? null : _notice;
     final ackToast = disguised ? null : _ackToast;
 
-    final page = _withNotice(widget.child, notice);
+    // The SOS screen still says the SOS will send, so this shows there too. A fake call must look real.
+    final sosProblem = path == '/fake-call' ? null : _sosProblem;
+    final page = _withNotice(widget.child, notice, sosProblem);
 
     final bottomInset = phone ? 0.0 : MediaQuery.paddingOf(context).bottom;
     final stack = Stack(
@@ -530,10 +544,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
 
   /// The page always sits at the same place in the tree, banner or not. Wrapping it only
   /// when a banner arrives would rebuild every open screen from scratch, an SOS countdown included.
-  Widget _withNotice(Widget page, Map<String, dynamic>? notice) {
+  Widget _withNotice(Widget page, Map<String, dynamic>? notice, String? sosProblem) {
     return Column(
       children: [
-        if (notice != null)
+        if (sosProblem != null)
+          _SosProblemBanner(text: sosProblem, onClose: () => setState(() => _sosProblem = null))
+        else if (notice != null)
           _FamilyNoticeBanner(
             notice: notice,
             onView: () {
@@ -545,7 +561,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
-            removeTop: notice != null,
+            removeTop: notice != null || sosProblem != null,
             child: page,
           ),
         ),
@@ -640,6 +656,47 @@ class _AckToast extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The traveller's own SOS reached the server but went to nobody.
+class _SosProblemBanner extends StatelessWidget {
+  final String text;
+  final VoidCallback onClose;
+
+  const _SosProblemBanner({required this.text, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    const action = TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16);
+    return Material(
+      color: AppTokens.sosRed,
+      child: SafeArea(
+        bottom: false,
+        child: Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 4, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(text, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => launchUrl(Uri.parse('tel:112')),
+                      child: const Text('Call 112', style: action),
+                    ),
+                    TextButton(onPressed: onClose, child: const Text('Close', style: action)),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

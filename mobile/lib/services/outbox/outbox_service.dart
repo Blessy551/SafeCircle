@@ -78,6 +78,11 @@ class OutboxService {
 
   /// The trip whose "Not yet" answer was refused: it has no extensions left.
   Stream<String> get extensionRefused => _extensionRefused.stream;
+  final _sosRefused = StreamController<String>.broadcast();
+
+  /// A saved SOS that the server answered but did not take, once per SOS, with what to tell the
+  /// traveller. They may still think it is only waiting for a signal.
+  Stream<String> get sosRefused => _sosRefused.stream;
   Stream<String> get locationDelivered => _uploads.stream;
   Stream<void> get emergencyDelivered => _delivered.stream;
 
@@ -259,9 +264,20 @@ class OutboxService {
             if (error.code == 'MAX_EXTENSIONS_REACHED') _extensionRefused.add(entry.payload['tripId'] as String);
             continue;
           }
+          final refused = _urgent(raw) && error is ApiException && _isRefusal(error);
+          if (refused && error.code == 'NO_CONTACTS') {
+            // The same as an SOS sent directly: there is nobody it could ever reach.
+            await box.deleteAll(ids);
+            _sosRefused.add('Your SOS did not reach anyone, because nobody is in your circle yet. Call 112 now.');
+            continue;
+          }
+          if (refused && raw['told'] != true) {
+            _sosRefused.add('Your SOS has not been delivered. The app keeps trying. Call 112 if you need help now.');
+          }
           debugPrint('Offline ${entry.type} delivery deferred: ${error.runtimeType}');
           await box.put(entry.id, {
             ...raw, 'attempts': entry.attempts + 1,
+            if (refused) 'told': true,
             if (error is ApiException && error.statusCode == 400) 'separate': true,
           });
           if (error is ApiException && (error.statusCode == 0 || error.statusCode == 408)) {
@@ -277,6 +293,10 @@ class OutboxService {
       }
     }
   }
+
+  /// The server said no, as opposed to no signal, a busy server or a session being renewed.
+  static bool _isRefusal(ApiException e) =>
+      e.statusCode >= 400 && e.statusCode < 500 && !const {401, 408, 429}.contains(e.statusCode);
 
   Future<void> _dispatch(OutboxEntry entry) async {
     final tripId = entry.payload['tripId'] as String?;
@@ -307,6 +327,7 @@ class OutboxService {
     _uploads.close();
     _extensionRefused.close();
     _delivered.close();
+    _sosRefused.close();
     _connSub?.cancel();
     _sosRetryTimer?.cancel();
   }
