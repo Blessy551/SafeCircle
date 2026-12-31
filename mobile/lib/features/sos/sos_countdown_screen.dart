@@ -117,7 +117,11 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     }
   }
 
-  bool get _hasSafePin => (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
+  /// Without a profile (the app was opened without a signal) nobody knows, so ask for the PIN.
+  bool get _hasSafePin {
+    final user = ref.read(authProvider).user;
+    return user == null || user['hasSafePin'] == true;
+  }
 
   /// Same id on every try, so a retried duress cancel alerts the circle once.
   final _cancelId = const Uuid().v4();

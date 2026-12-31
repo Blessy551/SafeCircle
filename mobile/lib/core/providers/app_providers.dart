@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart' show ValueNotifier, debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/api/api_client.dart';
 import '../../services/location/location_service.dart';
 import '../../services/outbox/outbox_service.dart';
@@ -80,6 +82,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     _expiredSub = _api.sessionExpired.listen((_) {
       if (state.authenticated) state = const AuthState(loading: false, authenticated: false);
     });
+    addListener(_saveProfile, fireImmediately: false);
   }
 
   late final StreamSubscription<void> _expiredSub;
@@ -90,23 +93,78 @@ class AuthNotifier extends StateNotifier<AuthState> {
     super.dispose();
   }
 
+  static const _profileKey = 'account.profile';
+  Map<String, dynamic>? _savedUser;
+
+  /// The profile on screen was read from the phone, or is missing, because the server could not be
+  /// asked yet.
+  bool _stale = false;
+
+  /// Signs in from what is saved on the phone. Opening the app without a signal must still reach
+  /// SOS, so nothing but a refusal by the server signs anyone out.
   Future<void> init() async {
     if (!_api.isAuthenticated) await _api.loadTokens();
     if (!_api.isAuthenticated) {
       state = const AuthState(loading: false, authenticated: false);
       return;
     }
+    _stale = true;
+    final user = await _savedProfile();
+    if (user != null) {
+      state = AuthState(loading: false, authenticated: true, user: user);
+      unawaited(refreshIfStale());
+      return;
+    }
+    await refreshIfStale();
+    // Without an answer the session is still there, only the name and settings are missing.
+    if (state.loading) state = AuthState(loading: false, authenticated: _api.isAuthenticated);
+  }
+
+  /// Fetches the profile if the server has not been reached since the app started. True when
+  /// nothing is left to fetch.
+  Future<bool> refreshIfStale() async {
+    if (!_stale) return true;
     try {
       final res = await _api.request('GET', '/me', timeout: const Duration(seconds: 12));
-      state = AuthState(
-        loading: false,
-        authenticated: true,
-        user: res['user'] as Map<String, dynamic>,
-      );
+      if (!mounted || !_stale) return true;
+      _stale = false;
+      state = AuthState(loading: false, authenticated: true, user: res['user'] as Map<String, dynamic>);
+      return true;
     } catch (error) {
-      // Only an explicitly rejected refresh invalidates stored credentials.
-      debugPrint('Could not restore account: ${error.runtimeType}');
-      state = const AuthState(loading: false, authenticated: false);
+      debugPrint('Could not load the account: ${error.runtimeType}');
+      if (!mounted) return true;
+      if (error is ApiException && error.code == 'USER_NOT_FOUND') await logout();
+      return !_stale || !_api.isAuthenticated;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _savedProfile() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = jsonDecode(prefs.getString(_profileKey) ?? 'null');
+      if (saved is Map && saved['account'] == _api.accountId && saved['user'] is Map) {
+        return Map<String, dynamic>.from(saved['user'] as Map);
+      }
+    } catch (e) {
+      debugPrint('Could not read the saved account: $e');
+    }
+    return null;
+  }
+
+  /// Keeps the profile on the phone for the next start, and removes it on sign-out.
+  Future<void> _saveProfile(AuthState next) async {
+    if (next.loading || (next.authenticated && identical(next.user, _savedUser))) return;
+    _savedUser = next.user;
+    final account = _api.accountId;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!next.authenticated) {
+        await prefs.remove(_profileKey);
+      } else if (next.user != null && account != null) {
+        await prefs.setString(_profileKey, jsonEncode({'account': account, 'user': next.user}));
+      }
+    } catch (e) {
+      debugPrint('Could not save the account: $e');
     }
   }
 
@@ -143,6 +201,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       res['accessToken'] as String,
       res['refreshToken'] as String,
     );
+    _stale = false;
     state = AuthState(
       loading: false,
       authenticated: true,
@@ -191,6 +250,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> logout() async {
+    _stale = false;
     await _api.clearTokens();
     state = const AuthState(loading: false, authenticated: false);
   }

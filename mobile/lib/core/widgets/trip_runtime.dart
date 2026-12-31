@@ -117,7 +117,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     }
     ref.read(activeTripProvider.notifier).state = null;
     // There may be a newer open trip, such as the one an SOS opened after this one ended.
-    unawaited(_restoreActiveTrip());
+    unawaited(_catchUp());
   }
 
   /// One trip socket while a trip is open and the user is signed in, on every screen.
@@ -145,16 +145,17 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   }
 
   /// After a reload or a new sign-in the app forgets the trip; ask the server for an open one.
-  Future<void> _restoreActiveTrip() async {
-    if (_restoring || ref.read(activeTripProvider) != null) return;
-    if (!ref.read(authProvider).authenticated) return;
+  /// False when the server could not be asked.
+  Future<bool> _restoreActiveTrip() async {
+    if (_restoring || ref.read(activeTripProvider) != null) return true;
+    if (!ref.read(authProvider).authenticated) return true;
     _restoring = true;
     final session = _session;
     try {
       final res = await ref.read(apiClientProvider).request('GET', '/trips');
       final trips = List<Map<String, dynamic>>.from((res['trips'] as List?) ?? []);
       final open = trips.where((t) => _openStatuses.contains(t['status'])).toList();
-      if (open.isEmpty || !mounted || session != _session) return;
+      if (open.isEmpty || !mounted || session != _session) return true;
       final links = await _shareLinksFor(open.first['_id'] as String);
       if (mounted && session == _session && ref.read(activeTripProvider) == null) {
         ref.read(activeTripProvider.notifier).state = {
@@ -163,11 +164,29 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
           'contacts': <Map<String, dynamic>>[],
         };
       }
+      return true;
     } catch (error) {
       debugPrint('Could not restore trip: ${error.runtimeType}');
+      return false;
     } finally {
       if (session == _session) _restoring = false;
     }
+  }
+
+  Timer? _catchUpTimer;
+
+  /// Restores the open trip and the profile, and keeps asking until the server has answered: the
+  /// app may have been opened without a signal.
+  Future<void> _catchUp() async {
+    _catchUpTimer?.cancel();
+    _catchUpTimer = null;
+    if (!mounted || !ref.read(authProvider).authenticated) return;
+    final trip = _restoreActiveTrip();
+    final profile = ref.read(authProvider.notifier).refreshIfStale();
+    final done = await trip & await profile;
+    if (!mounted || done) return;
+    _catchUpTimer?.cancel();
+    _catchUpTimer = Timer(const Duration(seconds: 15), _catchUp);
   }
 
   /// The trip's live share links; an empty list if they cannot be fetched, so restore still works.
@@ -186,6 +205,12 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   /// Checks once a day, when the app comes back to the front, that the SOS phones are current.
   AppLifecycleListener? _lifecycle;
 
+  void _onResume() {
+    _syncSosRecipients();
+    // Timers do not run while the phone sleeps.
+    if (_catchUpTimer != null) unawaited(_catchUp());
+  }
+
   void _syncSosRecipients() {
     if (!ref.read(authProvider).authenticated) return;
     unawaited(ref.read(sosRecipientsCacheProvider).refreshIfStale());
@@ -195,7 +220,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   void initState() {
     super.initState();
     _delivery = ref.read(outboxServiceProvider).emergencyDelivered.listen((_) {
-      if (mounted) unawaited(_restoreActiveTrip());
+      if (mounted) unawaited(_catchUp());
     });
     // The check-in is still waiting for an answer, so ask again, without "Not yet".
     _refusedExtension = ref.read(outboxServiceProvider).extensionRefused.listen((tripId) {
@@ -208,13 +233,13 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     if (kIsWeb) {
       WebBridge.onPageVisible(_onPageVisible);
     }
-    _lifecycle = AppLifecycleListener(onResume: _syncSosRecipients);
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _syncSosRecipients();
       _syncTracking(ref.read(activeTripProvider));
       _syncSocket();
-      unawaited(_restoreActiveTrip());
+      unawaited(_catchUp());
     });
   }
 
@@ -293,6 +318,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
     _lifecycle?.dispose();
     _shake.stop();
     _ackTimer?.cancel();
+    _catchUpTimer?.cancel();
     super.dispose();
   }
 
@@ -326,7 +352,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
       _syncSocket();
       if (next.authenticated && prev?.authenticated != true) {
         unawaited(ref.read(outboxServiceProvider).flush());
-        unawaited(_restoreActiveTrip());
+        unawaited(_catchUp());
         unawaited(ref.read(sosRecipientsCacheProvider).refresh());
       }
       if (!next.authenticated) {
