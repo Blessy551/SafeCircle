@@ -56,7 +56,7 @@ describe('forgot password', () => {
 
     expect((await forgot(' RIYA@example.com ')).status).toBe(204);
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ channel: 'email', to: riya.email, subject: 'Your SafeCircle password code' });
+    expect(sent[0]).toMatchObject({ channel: 'email', to: riya.email, subject: 'Your Cove password code' });
     expect(sent[0].body).toContain('If you did not ask for this, ignore this email.');
     const code = lastCode();
     expect((await UserModel.findOne({ email: riya.email }))!.passwordReset!.hash).toMatch(/^\$2/);

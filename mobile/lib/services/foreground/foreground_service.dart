@@ -14,8 +14,8 @@ class ForegroundTripService {
 
   // Only use the status shown to the traveller.
   static String statusText(String destination, String? status) => switch (status) {
-        'checkin_due' => 'Check-in due. Open SafeCircle to respond.',
-        'alert' => 'Check-in missed. Open SafeCircle to say you are safe.',
+        'checkin_due' => 'Check-in due. Open Cove to respond.',
+        'alert' => 'Check-in missed. Open Cove to say you are safe.',
         'sos' => 'SOS active. Your circle can follow your location.',
         _ => notificationText(destination),
       };
@@ -23,7 +23,7 @@ class ForegroundTripService {
   static Future<void> update(String destination, String status) async {
     if (!_supported || !await FlutterForegroundTask.isRunningService) return;
     final result = await FlutterForegroundTask.updateService(
-      notificationTitle: 'SafeCircle trip active',
+      notificationTitle: 'Cove trip active',
       notificationText: statusText(destination, status),
     );
     if (result is ServiceRequestFailure) debugPrint('Trip notification update failed: ${result.error}');
@@ -34,7 +34,7 @@ class ForegroundTripService {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'safecircle_trip',
-        channelName: 'SafeCircle live trip',
+        channelName: 'Cove live trip',
         channelDescription: 'Shown while a trip is sharing your location.',
         channelImportance: NotificationChannelImportance.LOW,
         priority: NotificationPriority.LOW,
@@ -52,7 +52,7 @@ class ForegroundTripService {
   /// the app. Must be called while the app is on screen and location is allowed (Android 14+).
   static Future<void> start(String destinationLabel, {String? status}) async {
     if (!_supported) return;
-    const title = 'SafeCircle trip active';
+    const title = 'Cove trip active';
     final text = statusText(destinationLabel, status);
     final ServiceRequestResult result;
     if (await FlutterForegroundTask.isRunningService) {
@@ -61,7 +61,7 @@ class ForegroundTripService {
       result = await FlutterForegroundTask.startService(
         notificationTitle: title,
         notificationText: text,
-        // The white SafeCircle mark; the colour launcher icon would show as a white square.
+        // The white Cove mark; the colour launcher icon would show as a white square.
         notificationIcon: const NotificationIcon(metaDataName: 'com.safecircle.TRIP_NOTIFICATION_ICON'),
       );
     }

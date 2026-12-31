@@ -59,8 +59,8 @@ class UpdateRequiredScreen extends StatelessWidget {
                   const HeroCard(
                     tone: HeroTone.blue,
                     eyebrow: 'Update required',
-                    title: 'Update Safe Circle',
-                    body: 'This version no longer works with Safe Circle. Update the app to keep sharing trips '
+                    title: 'Update Cove',
+                    body: 'This version no longer works with Cove. Update the app to keep sharing trips '
                         'with your circle. SOS still works from this screen.',
                   ),
                   const SizedBox(height: 24),

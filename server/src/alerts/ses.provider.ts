@@ -15,7 +15,7 @@ export class SesAlertProvider implements AlertProvider {
         Source: env.SES_FROM,
         Destination: { ToAddresses: [a.to] },
         Message: {
-          Subject: { Data: a.subject ?? 'SafeCircle Alert', Charset: 'UTF-8' },
+          Subject: { Data: a.subject ?? 'Cove Alert', Charset: 'UTF-8' },
           Body: {
             Text: { Data: a.body, Charset: 'UTF-8' },
             ...(a.html ? { Html: { Data: a.html, Charset: 'UTF-8' } } : {}),

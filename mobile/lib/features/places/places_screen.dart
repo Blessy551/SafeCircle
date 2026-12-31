@@ -97,7 +97,7 @@ class _PlacesScreenState extends ConsumerState<PlacesScreen> {
     } on http.ClientException catch (e) {
       debugPrint('Places request failed: $e');
       if (mounted && id == _loadId) {
-        setState(() => _error = 'Could not reach SafeCircle. Check your connection, then tap Retry.');
+        setState(() => _error = 'Could not reach Cove. Check your connection, then tap Retry.');
       }
     } catch (e) {
       if (mounted && id == _loadId) {

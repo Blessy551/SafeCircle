@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../providers/family_providers.dart';
 import '../theme/app_theme.dart';
-import 'safe_circle_logo.dart';
+import 'cove_logo.dart';
 
 /// Small spaced capitals above a title, like "TRIP PLANNER".
 class Eyebrow extends StatelessWidget {
@@ -22,20 +22,20 @@ class Eyebrow extends StatelessWidget {
   }
 }
 
-/// The SafeCircle kolam in the corner of title cards: navy on light cards, light on dark ones.
-class KolamMotif extends StatelessWidget {
+/// The Cove mark in the corner of title cards: navy on light cards, light on dark ones.
+class LogoMotif extends StatelessWidget {
   final double size;
   final bool onDark;
 
-  const KolamMotif({super.key, this.size = 44, this.onDark = true});
+  const LogoMotif({super.key, this.size = 44, this.onDark = true});
 
   @override
   Widget build(BuildContext context) =>
-      onDark ? SafeCircleLogo.onDark(size: size) : SafeCircleLogo(size: size);
+      onDark ? CoveLogo.onDark(size: size) : CoveLogo(size: size);
 }
 
 /// The coloured title card at the top of a screen: eyebrow, serif title, a line of
-/// text and the kolam in the corner.
+/// text and the Cove mark in the corner.
 class HeroCard extends StatelessWidget {
   final HeroTone tone;
   final String eyebrow;
@@ -67,7 +67,7 @@ class HeroCard extends StatelessWidget {
       decoration: AppTheme.heroDecoration(tone),
       child: Stack(
         children: [
-          Positioned(top: 0, right: 0, child: KolamMotif(onDark: !light)),
+          Positioned(top: 0, right: 0, child: LogoMotif(onDark: !light)),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -173,7 +173,7 @@ class BrandMark extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: const BoxDecoration(color: AppTokens.navy, shape: BoxShape.circle),
-      child: SafeCircleLogo.onDark(size: size * 0.74),
+      child: CoveLogo.onDark(size: size * 0.74),
     );
   }
 }

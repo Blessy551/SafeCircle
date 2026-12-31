@@ -24,7 +24,7 @@ const ALERT_CHANNEL = new Set<NotificationKind>(['sos', 'missed_checkin', 'buddy
  * All a traveller's own phone says about their trip. A push shows on the lock screen, where someone
  * holding the phone could read that the circle was told.
  */
-const OWN_TRIP_TEXT = 'Open SafeCircle to check your trip.';
+const OWN_TRIP_TEXT = 'Open Cove to check your trip.';
 
 let provider: PushProvider = new ConsolePushProvider();
 let retryDelays = RETRY_DELAYS_MS;
@@ -40,7 +40,7 @@ type Content = Omit<PushMessage, 'token'>;
 function contentFor(notice: INotification, ownTrip: boolean): Content {
   const alert = !ownTrip && ALERT_CHANNEL.has(notice.kind);
   return {
-    title: 'SafeCircle',
+    title: 'Cove',
     body: ownTrip ? OWN_TRIP_TEXT : notice.text,
     data: {
       kind: ownTrip ? 'own_trip' : notice.kind,

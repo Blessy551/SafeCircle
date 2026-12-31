@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
-/// Shows a ringing heads-up notification for a fake call that comes due while SafeCircle is not
+/// Shows a ringing heads-up notification for a fake call that comes due while Cove is not
 /// on screen. Tapping it opens the app, which is already on the ringing /fake-call screen.
 /// No full-screen intent and no exact alarm: Play restricts both.
 abstract class FakeCallNotifier {

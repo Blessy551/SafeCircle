@@ -8,7 +8,7 @@ import '../../services/web/web_bridge.dart';
 const appUrl = 'https://safecircle-app.duckdns.org';
 
 String joinInviteText(String circleName, String code) =>
-    'Join my SafeCircle circle $circleName with code $code at $appUrl';
+    'Join my Cove circle $circleName with code $code at $appUrl';
 
 void _toast(BuildContext context, String text) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));

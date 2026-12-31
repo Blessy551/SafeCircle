@@ -150,7 +150,7 @@ class ApiClient {
     throw ApiException(
       res.statusCode,
       'BAD_RESPONSE',
-      'SafeCircle is not answering properly right now. Please try again in a minute.',
+      'Cove is not answering properly right now. Please try again in a minute.',
     );
   }
 
@@ -170,7 +170,7 @@ class ApiClient {
       throw ApiException(408, 'TIMEOUT', 'The server took too long to answer. Please try again.');
     } on http.ClientException catch (e) {
       debugPrint('Request to ${uri.path} failed: $e');
-      throw ApiException(0, 'NETWORK', 'Could not reach SafeCircle. Check your connection and try again.');
+      throw ApiException(0, 'NETWORK', 'Could not reach Cove. Check your connection and try again.');
     }
   }
 

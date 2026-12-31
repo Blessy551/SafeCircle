@@ -99,7 +99,7 @@ class _TripRuntimeState extends ConsumerState<TripRuntime> {
   void _syncBanner(String? status) {
     if (!kIsWeb) return;
     WebBridge.setTripStatus(status == null ? '' : status == 'active'
-        ? 'Trip in progress. Open SafeCircle for details.'
+        ? 'Trip in progress. Open Cove for details.'
         : ForegroundTripService.statusText('', status));
   }
 

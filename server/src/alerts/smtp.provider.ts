@@ -20,7 +20,7 @@ export class SmtpAlertProvider implements AlertProvider {
     const info = await this.transporter.sendMail({
       from: env.SMTP_FROM,
       to: a.to,
-      subject: a.subject ?? 'SafeCircle Alert',
+      subject: a.subject ?? 'Cove Alert',
       text: a.body,
       ...(a.html ? { html: a.html } : {}),
     });

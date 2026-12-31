@@ -329,7 +329,7 @@ class _CircleDetailScreenState extends ConsumerState<CircleDetailScreen> {
                       Text('Get email alerts only (no app)', style: t.titleLarge),
                       const SizedBox(height: 4),
                       Text(
-                        'You added them before SafeCircle needed an account. They get emails about your own trips, never about anyone else in this circle.',
+                        'You added them before Cove needed an account. They get emails about your own trips, never about anyone else in this circle.',
                         style: t.bodyMedium,
                       ),
                       const SizedBox(height: 8),

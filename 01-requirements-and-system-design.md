@@ -1,4 +1,4 @@
-# SafeCircle: Requirements and System Design (v1.1)
+# Cove: Requirements and System Design (v1.1)
 
 Safety companion for students. Live trip sharing, one-tap SOS, and an agent layer that notices missed check-ins and unusual routes, then alerts a trusted circle.
 

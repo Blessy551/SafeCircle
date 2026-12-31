@@ -262,7 +262,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
     final highContrast = ref.watch(highContrastProvider);
 
     return MaterialApp.router(
-      title: 'SafeCircle',
+      title: 'Cove',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: _messengerKey,
       theme: AppTheme.light(highContrast: highContrast),

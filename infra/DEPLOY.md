@@ -1,4 +1,4 @@
-# SafeCircle Deployment Guide (DuckDNS + AWS)
+# Cove Deployment Guide (DuckDNS + AWS)
 
 Free HTTPS via a single DuckDNS subdomain + Let's Encrypt, running on one EC2 instance.
 
@@ -124,7 +124,7 @@ SMTP_HOST=smtp-relay.brevo.com
 SMTP_PORT=587
 SMTP_USER=<SMTP login shown in Brevo>
 SMTP_PASS=<SMTP key, not the account password>
-SMTP_FROM=SafeCircle <alerts@yourdomain.com>
+SMTP_FROM=Cove <alerts@yourdomain.com>
 ```
 
 **Option B: AWS SES and SNS.** Set these lines, and see the SES sandbox note below:

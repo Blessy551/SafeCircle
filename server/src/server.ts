@@ -38,7 +38,7 @@ async function main(): Promise<void> {
   initSocket(server);
 
   server.listen(env.PORT, () => {
-    logger.info({ port: env.PORT }, 'SafeCircle server listening');
+    logger.info({ port: env.PORT }, 'Cove server listening');
   });
 }
 

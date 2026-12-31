@@ -324,7 +324,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: [
                   Text('Getting started', style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 4),
-                  const Text('See again what Safe Circle does and where everything is.'),
+                  const Text('See again what Cove does and where everything is.'),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: _replayTour,
@@ -423,7 +423,7 @@ class _ProfileCard extends StatelessWidget {
   }
 }
 
-/// Whether the phone lets SafeCircle show notifications. Only the system settings can change that.
+/// Whether the phone lets Cove show notifications. Only the system settings can change that.
 class _NotificationsRow extends StatefulWidget {
   final PermissionGateway gateway;
 

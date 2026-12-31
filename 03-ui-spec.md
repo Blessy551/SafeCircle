@@ -1,4 +1,4 @@
-# SafeCircle: UI Spec
+# Cove: UI Spec
 
 Two clients: Flutter app (the user) and a small React web view (circle members via link). No admin UI.
 

@@ -29,7 +29,7 @@ export function codeShownInApp(e: Pick<Env, 'NODE_ENV' | 'ALERT_PROVIDER'> = env
 export function requireEmailService(e: Pick<Env, 'NODE_ENV' | 'ALERT_PROVIDER'> = env): void {
   if (e.NODE_ENV === 'production' && e.ALERT_PROVIDER === 'console') {
     logger.error('A code was requested but ALERT_PROVIDER=console sends no email');
-    throw new AppError(503, 'EMAIL_NOT_SET_UP', 'Safe Circle cannot send emails right now. Please try again later.');
+    throw new AppError(503, 'EMAIL_NOT_SET_UP', 'Cove cannot send emails right now. Please try again later.');
   }
 }
 
@@ -135,7 +135,7 @@ export async function sendCode(
 /**
  * Emails a code for choosing a new password. The answer is the same whether or not the address
  * has an account (`user` is null then), a limit was hit or the email failed, so it never tells a
- * stranger who uses SafeCircle. The email is therefore not waited for; a failure is logged.
+ * stranger who uses Cove. The email is therefore not waited for; a failure is logged.
  */
 export async function sendResetCode(user: IUser | null): Promise<string | undefined> {
   requireEmailService();

@@ -19,7 +19,7 @@ void main() {
   test('no connection gives a sentence, not a ClientException', () async {
     final e = await _failure(MockClient((_) => throw http.ClientException('Failed to fetch')));
     expect(e.code, 'NETWORK');
-    expect(e.message, contains('Could not reach SafeCircle'));
+    expect(e.message, contains('Could not reach Cove'));
   });
 
   test('an HTML error page from the proxy gives a sentence, not a FormatException', () async {

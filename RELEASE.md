@@ -1,4 +1,4 @@
-# SafeCircle Android release kit
+# Cove Android release kit
 
 Package `dev.slipstream.safecircle`, target API 36. Build steps and signing: `mobile/README.md`. What the app collects: `PRIVACY.md`. Anything marked TODO is a guess or needs your decision.
 
@@ -25,14 +25,14 @@ TODO before submitting: if `LLM_ENABLED=true` in production, the alert summary (
 ## 2. Foreground service declaration (Android 14+)
 
 - Type: `location` (`mobile/android/app/src/main/AndroidManifest.xml`, service `com.pravera.flutter_foreground_task.service.ForegroundService`).
-- User-facing feature: live trip sharing that the user starts, shown with an ongoing notification ("SafeCircle trip active, sharing your location on the way to DESTINATION") until the trip ends.
+- User-facing feature: live trip sharing that the user starts, shown with an ongoing notification ("Cove trip active, sharing your location on the way to DESTINATION") until the trip ends.
 - Why it cannot wait or be deferred: the people following the trip need the location while it happens, including with the screen off; a delayed position is useless in an emergency.
 - Started only from the visible app, at trip start (or when an open trip is restored on app start), and stopped when the trip ends.
 
 Demo video (Play asks for a link, for example an unlisted YouTube video). Record on one phone, about 60 to 90 seconds:
-1. Open SafeCircle, go to Start a trip, pick a circle and a destination, tap Start trip.
+1. Open Cove, go to Start a trip, pick a circle and a destination, tap Start trip.
 2. Show the location explanation screen, tap Continue, choose "While using the app".
-3. Show the trip running, then pull down the notification shade: "SafeCircle trip active".
+3. Show the trip running, then pull down the notification shade: "Cove trip active".
 4. Lock the screen, wait a few seconds, then show a second phone or the website following the trip and the position moving.
 5. Unlock, end the trip with the PIN, and show that the notification is gone.
 
@@ -40,7 +40,7 @@ Demo video (Play asks for a link, for example an unlisted YouTube video). Record
 
 | Permission | Why |
 |---|---|
-| INTERNET | Talk to the SafeCircle server |
+| INTERNET | Talk to the Cove server |
 | ACCESS_FINE_LOCATION | Precise position during a trip and for SOS |
 | ACCESS_COARSE_LOCATION | Requested together with fine location, as Android requires |
 | FOREGROUND_SERVICE | Keep the trip running with the screen off |
@@ -61,11 +61,11 @@ Short description (80 characters max):
 > Share your trip with the people you trust, and reach them fast with SOS.
 
 Full description draft:
-> SafeCircle keeps the people you trust with you on the way home.
+> Cove keeps the people you trust with you on the way home.
 >
-> Start a trip, pick which of your circles can follow it, and they see where you are until you arrive. If you do not check in on time, SafeCircle asks if you are safe, and tells your circle if you do not answer.
+> Start a trip, pick which of your circles can follow it, and they see where you are until you arrive. If you do not check in on time, Cove asks if you are safe, and tells your circle if you do not answer.
 >
-> Press SOS, or shake your phone during a trip, and everyone in all your circles gets an alert with your location and a live map. With no signal, SafeCircle opens a ready-made text message to them, and sends the SOS as soon as you are back online.
+> Press SOS, or shake your phone during a trip, and everyone in all your circles gets an alert with your location and a live map. With no signal, Cove opens a ready-made text message to them, and sends the SOS as soon as you are back online.
 >
 > A duress PIN looks like it cancels an SOS or ends a trip, while quietly alerting your circle.
 >
@@ -118,7 +118,7 @@ Build versionCode: ____
 | Shake SOS with the screen off during a trip | | | | |
 | SOS push received with the app swiped away, with sound, and a tap opens the person | | | | |
 | SOS push received after the phone was idle for an hour with the screen off | | | | |
-| Traveller's own push on the lock screen says only "Open SafeCircle to check your trip." | | | | |
+| Traveller's own push on the lock screen says only "Open Cove to check your trip." | | | | |
 | After the duress PIN: no push on the traveller's phone, the silent text on the followers' phones | | | | |
 | No push after signing out | | | | |
 | Offline SOS opens a filled-in SMS (airplane mode, then the SOS arrives once back online) | | | | |

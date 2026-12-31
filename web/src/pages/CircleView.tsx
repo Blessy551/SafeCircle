@@ -230,7 +230,7 @@ export function CircleView() {
         }
       } catch {
         if (revision !== viewRevision.current) return;
-        showTransientError('Unable to reach SafeCircle. Check your internet connection and try again.');
+        showTransientError('Unable to reach Cove. Check your internet connection and try again.');
       }
     },
     [token],
@@ -399,7 +399,7 @@ export function CircleView() {
         body?.error?.message ?? 'Could not send your update. Please try again.',
       );
     } catch {
-      setAckError('Could not reach SafeCircle. Check your internet connection and try again.');
+      setAckError('Could not reach Cove. Check your internet connection and try again.');
     } finally {
       setAckSending(false);
     }
@@ -418,7 +418,7 @@ export function CircleView() {
       <header className="sc-appbar">
         <div className="sc-brand">
           <img src={`${import.meta.env.BASE_URL}safecircle.svg`} alt="" width={32} height={32} />
-          <span>SafeCircle</span>
+          <span>Cove</span>
         </div>
         {screen.kind === 'ready' && (
           <span

@@ -1,4 +1,4 @@
-# SafeCircle: Backend Spec
+# Cove: Backend Spec
 
 Read `01-requirements-and-system-design.md` first. This file is the build detail.
 
@@ -78,7 +78,7 @@ interface AlertProvider { send(a: { channel: 'email'|'sms'; to: string; subject?
 Implementations: console (dev default), SES (email), SNS (SMS). Worker picks `pending` or `retry` alerts, backoff 5 s, 15 s, 45 s, max 5, then `failed`. Email goes for every reason. SMS only for `sos`, `sos_stopped`, `sos_reminder` and `trip_started`. A missed check-in emails only contacts with no account. Every alert contains name, reason, time, last location link and that contact's own share link.
 
 Templates (plain text, no emoji, SMS under 160 chars):
-- SMS SOS: `SafeCircle: {name} pressed SOS at {time}. Live location: {link} Please call them now.`
+- SMS SOS: `Cove: {name} pressed SOS at {time}. Live location: {link} Please call them now.`
 - Email all-clear: `{name} has arrived safely. You no longer need to follow this trip.`
 - Quiet SOS uses the normal SOS wording.
 

@@ -1,4 +1,4 @@
-# SafeCircle: rules for the coding agent
+# Cove: rules for the coding agent
 
 Read these before any task: `01-requirements-and-system-design.md`, then the spec for the part you are building (`02-backend-spec.md` or `03-ui-spec.md`).
 
@@ -48,7 +48,7 @@ Never build admin, warden or hostel features
 5. Explain what changed and any remaining issues.
 
 
-Context: SafeCircle is a personal-safety website. Stack: Node/Express/TypeScript/MongoDB/Socket.IO server (server/), Flutter web app for the traveller (mobile/), React/Vite "circle view" for watchers (web/), deployed with infra/deploy.ps1 (Docker Compose + Caddy on EC2). Live at https://safecircle-app.duckdns.org.
+Context: Cove is a personal-safety website. Stack: Node/Express/TypeScript/MongoDB/Socket.IO server (server/), Flutter web app for the traveller (mobile/), React/Vite "circle view" for watchers (web/), deployed with infra/deploy.ps1 (Docker Compose + Caddy on EC2). Live at https://safecircle-app.duckdns.org.
 
 Rules for this task:
 - First read the relevant code and tell me what you found before changing anything. If what I describe doesn't match the code, stop and tell me.
