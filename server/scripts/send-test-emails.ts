@@ -23,7 +23,7 @@ const ctx = {
   link: `${env.WEB_BASE_URL}/t/test-token-not-real`,
   location: { lat: 12.9716, lng: 77.5946 },
   phone: '+919800000000',
-  summary: 'This is a test email from SafeCircle. Nobody is in danger.',
+  summary: 'This is a test email from Cove. Nobody is in danger.',
 };
 
 const emails: Array<[string, EmailContent]> = [

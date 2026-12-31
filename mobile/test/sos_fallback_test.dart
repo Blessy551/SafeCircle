@@ -25,13 +25,13 @@ void main() {
     expect(
       Uri.decodeComponent(uri.query.substring('body='.length)),
       'SOS from Ananya. My location: https://www.google.com/maps/search/?api=1&query=17.385,78.4867. '
-      'Sent from SafeCircle.',
+      'Sent from Cove.',
     );
   });
 
   test('offline without a location leaves the link out', () {
     final body = Uri.decodeComponent(decide(location: null)!.query.substring('body='.length));
-    expect(body, 'SOS from Ananya. Sent from SafeCircle.');
+    expect(body, 'SOS from Ananya. Sent from Cove.');
   });
 
   test('duress (a PIN was entered to cancel): never opens the SMS app', () {

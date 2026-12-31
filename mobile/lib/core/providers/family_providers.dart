@@ -151,13 +151,23 @@ void openPush(GoRouter router, Map<String, dynamic> data, AuthState auth) {
   }
 }
 
+/// Followers always get a destination, because older apps need one. `hasDestination` is false
+/// when it only stands in for a trip started without one.
+bool tripHasDestination(Map<String, dynamic> trip) => trip['hasDestination'] != false;
+
+/// "On trip to Library", "Arrived safe at Library", or only the status without a destination.
+String tripStatusLine(Map<String, dynamic> trip) {
+  final label = trip['statusLabel'] as String? ?? '';
+  if (!tripHasDestination(trip)) return label;
+  final dest = (trip['destination'] as Map?)?['label'] ?? '';
+  return trip['open'] == true ? '$label to $dest' : '$label at $dest';
+}
+
 /// Short written status, never color alone.
 String personStatusText(Map<String, dynamic> person) {
   final trip = person['trip'] as Map<String, dynamic>?;
   if (trip == null) return 'No trip shared with you';
-  final label = trip['statusLabel'] as String? ?? '';
-  final dest = (trip['destination'] as Map?)?['label'] ?? '';
-  return trip['open'] == true ? '$label to $dest' : '$label at $dest';
+  return tripStatusLine(trip);
 }
 
 String agoText(String? iso) {

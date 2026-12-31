@@ -16,7 +16,11 @@ import '../../services/sos/sos_sender.dart';
 
 class SosCountdownScreen extends ConsumerStatefulWidget {
   final String? helpId;
-  const SosCountdownScreen({super.key, this.helpId});
+
+  /// What started the countdown: 'button' or 'shake'.
+  final String triggeredBy;
+
+  const SosCountdownScreen({super.key, this.helpId, this.triggeredBy = 'button'});
 
   @override
   ConsumerState<SosCountdownScreen> createState() => _SosCountdownScreenState();
@@ -76,7 +80,7 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     final session = api.session;
     final helpId = widget.helpId;
     final result = helpId == null
-        ? await sendSos(ref, triggeredBy: 'button')
+        ? await sendSos(ref, triggeredBy: widget.triggeredBy)
         : await checkinHelpResult(ref, helpId);
     if (!mounted || session != api.session) return;
     switch (result.outcome) {
@@ -117,7 +121,11 @@ class _SosCountdownScreenState extends ConsumerState<SosCountdownScreen> {
     }
   }
 
-  bool get _hasSafePin => (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
+  /// Without a profile (the app was opened without a signal) nobody knows, so ask for the PIN.
+  bool get _hasSafePin {
+    final user = ref.read(authProvider).user;
+    return user == null || user['hasSafePin'] == true;
+  }
 
   /// Same id on every try, so a retried duress cancel alerts the circle once.
   final _cancelId = const Uuid().v4();

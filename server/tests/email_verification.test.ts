@@ -58,9 +58,9 @@ describe('email verification', () => {
     expect([res.status, res.body]).toEqual([201, { email: riya.email }]);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ channel: 'email', to: riya.email });
-    expect(sent[0].body).toContain('SafeCircle');
+    expect(sent[0].body).toContain('Cove');
     expect(sent[0].body).toContain('expires in 10 minutes');
-    expect(sent[0].body).toContain('If you did not sign up for SafeCircle, ignore this email.');
+    expect(sent[0].body).toContain('If you did not sign up for Cove, ignore this email.');
 
     for (const c of await mongoose.connection.db!.collections()) {
       expect(JSON.stringify(await c.find().toArray())).not.toContain(`is ${lastCode()}`);

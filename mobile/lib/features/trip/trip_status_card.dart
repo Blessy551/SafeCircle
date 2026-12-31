@@ -110,7 +110,7 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
     final t = Theme.of(context).textTheme;
     final emergency = widget.trip['emergencySosId'] != null;
     final status = _status;
-    final dest = (widget.trip['destination'] as Map?)?['label'] as String? ?? 'Destination';
+    final dest = (widget.trip['destination'] as Map?)?['label'] as String? ?? 'No destination set';
     final note = (widget.trip['note'] as String?)?.trim();
     final eta = emergency ? null : DateTime.tryParse((widget.trip['expectedArrival'] as String?) ?? '')?.toLocal();
     final left = eta?.difference(DateTime.now());
@@ -133,9 +133,9 @@ class _TripStatusCardState extends ConsumerState<TripStatusCard> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _StatusPill(status: status),
-              if (eta != null)
+              if (!emergency)
                 Text(
-                  'Arrive by ${formatIst(eta)}',
+                  eta == null ? 'No arrival time' : 'Arrive by ${formatIst(eta)}',
                   style: t.bodyMedium?.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
                 ),
             ],

@@ -12,7 +12,21 @@ export interface TemplateContext {
   /** The duress PIN was used: a call could tell the person with them that help is coming. */
   silent?: boolean;
   /** How the trip ended, for the all-clear wording. */
-  endReason?: 'arrived' | 'cancelled';
+  endReason?: 'arrived' | 'cancelled' | 'sos_ended';
+  /** When they expect to arrive. Null when no arrival time was set. */
+  arrival?: string | null;
+}
+
+/** One sentence for the end of a trip, the same in email and SMS. */
+function allClearLine(ctx: TemplateContext): string {
+  switch (ctx.endReason) {
+    case 'cancelled':
+      return `${ctx.name} has ended the trip and is marked safe. You no longer need to follow this trip.`;
+    case 'sos_ended':
+      return `${ctx.name} has ended the SOS and is marked safe. You do not need to do anything more.`;
+    default:
+      return `${ctx.name} has arrived safely. You no longer need to follow this trip.`;
+  }
 }
 
 export interface EmailContent {
@@ -30,32 +44,37 @@ export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string
     case 'sos':
       if (ctx.silent) {
         return clampSms(
-          `SafeCircle silent SOS: ${ctx.name} may be in danger. Do not call or text them. ${ctx.link}`,
+          `Cove silent SOS: ${ctx.name} may be in danger. Do not call or text them. ${ctx.link}`,
         );
       }
       return clampSms(
-        `SafeCircle: ${ctx.name} pressed SOS at ${ctx.time}. Live location: ${ctx.link} Please call them now.`,
+        `Cove: ${ctx.name} pressed SOS at ${ctx.time}. Live location: ${ctx.link} Please call them now.`,
       );
     case 'missed_checkin':
       return clampSms(
-        `SafeCircle: ${ctx.name} has not confirmed arrival. Last seen ${ctx.time}. Live: ${ctx.link}`,
+        `Cove: ${ctx.name} has not confirmed arrival. Last seen ${ctx.time}. Live: ${ctx.link}`,
       );
     case 'buddy_nudge':
       return clampSms(
-        `SafeCircle: ${ctx.name} missed a check-in at ${ctx.time}. Please check on them: ${ctx.link}`,
+        `Cove: ${ctx.name} missed a check-in at ${ctx.time}. Please check on them: ${ctx.link}`,
       );
     case 'all_clear':
-      return clampSms(`${ctx.name} has arrived safely. You no longer need to follow this trip.`);
-    case 'trip_started':
-      return clampSms(`SafeCircle: ${ctx.name} started a trip at ${ctx.time}. Follow live: ${ctx.link}`);
+      return clampSms(`Cove: ${allClearLine(ctx)}`);
+    case 'trip_started': {
+      const full = `Cove: ${ctx.name} started a trip. Expected by ${ctx.arrival}. Follow live: ${ctx.link}`;
+      // The link comes last, so a long name must cost the arrival time and never the link.
+      return ctx.arrival && full.length <= 160
+        ? full
+        : clampSms(`Cove: ${ctx.name} started a trip at ${ctx.time}. Follow live: ${ctx.link}`);
+    }
     case 'still_unconfirmed':
       return clampSms(
-        `SafeCircle final alert: ${ctx.name} is still unconfirmed at ${ctx.time}. Please call them. Live: ${ctx.link}`,
+        `Cove final alert: ${ctx.name} is still unconfirmed at ${ctx.time}. Please call them. Live: ${ctx.link}`,
       );
     case 'sos_stopped':
-      return clampSms(`SafeCircle: ${ctx.name} stopped the SOS at ${ctx.time} and is safe. Their trip goes on: ${ctx.link}`);
+      return clampSms(`Cove: ${ctx.name} stopped the SOS at ${ctx.time} and is safe. Their trip goes on: ${ctx.link}`);
     case 'sos_reminder':
-      return clampSms(`SafeCircle: the SOS from ${ctx.name} is still open at ${ctx.time}. Live: ${ctx.link}`);
+      return clampSms(`Cove: the SOS from ${ctx.name} is still open at ${ctx.time}. Live: ${ctx.link}`);
   }
 }
 
@@ -141,7 +160,7 @@ function layout(l: Layout): string {
 ${warning}
 <tr><td style="padding:0 24px 4px 24px;">${paragraphs}${l.extraHtml ?? ''}</td></tr>
 ${buttons}
-<tr><td style="padding:8px 24px 20px 24px;border-top:1px solid ${COLORS.line};font-family:${FONT};font-size:13px;line-height:20px;color:${COLORS.muted};">Sent by SafeCircle because you are in this person's circle.</td></tr>
+<tr><td style="padding:8px 24px 20px 24px;border-top:1px solid ${COLORS.line};font-family:${FONT};font-size:13px;line-height:20px;color:${COLORS.muted};">Sent by Cove because you are in this person's circle.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -177,18 +196,18 @@ function codeEmail(subject: string, code: string, purpose: string, ignore: strin
     {
       heading: subject,
       tone: 'normal',
-      paragraphs: [`Enter this code in SafeCircle to ${purpose}. It expires in 10 minutes.`],
+      paragraphs: [`Enter this code in Cove to ${purpose}. It expires in 10 minutes.`],
       extraHtml:
         box +
         `<p style="margin:0 0 14px 0;font-family:${FONT};font-size:14px;line-height:22px;color:${COLORS.muted};">${ignore}</p>`,
       buttons: [],
     },
     [
-      'Hello from SafeCircle.',
+      'Hello from Cove.',
       '',
       `Your code is ${code}`,
       '',
-      `Enter it in SafeCircle to ${purpose}. It expires in 10 minutes.`,
+      `Enter it in Cove to ${purpose}. It expires in 10 minutes.`,
       '',
       ignore,
     ],
@@ -197,19 +216,28 @@ function codeEmail(subject: string, code: string, purpose: string, ignore: strin
 
 export function renderVerificationEmail(code: string): EmailContent {
   return codeEmail(
-    'Your SafeCircle code',
+    'Your Cove code',
     code,
     'verify your email address',
-    'If you did not sign up for SafeCircle, ignore this email.',
+    'If you did not sign up for Cove, ignore this email.',
   );
 }
 
 export function renderPasswordResetEmail(code: string): EmailContent {
   return codeEmail(
-    'Your SafeCircle password code',
+    'Your Cove password code',
     code,
     'choose a new password',
     'If you did not ask for this, ignore this email. Your password stays the same. Never share this code.',
+  );
+}
+
+export function renderPinResetEmail(code: string): EmailContent {
+  return codeEmail(
+    'Your Cove PIN code',
+    code,
+    'choose a new safe PIN',
+    'If you did not ask for this, someone may be using your account. Your PIN stays the same. Never share this code.',
   );
 }
 
@@ -237,15 +265,15 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
           noLocation,
         ];
         return email(
-          `SafeCircle silent SOS: ${ctx.name} may be in danger`,
+          `Cove silent SOS: ${ctx.name} may be in danger`,
           { heading: `Silent SOS: ${ctx.name} may be in danger`, tone: 'sos', warning, paragraphs: lines.filter(Boolean) as string[], buttons },
-          [`SafeCircle: ${warning}`, ...lines],
+          [`Cove: ${warning}`, ...lines],
         );
       }
       const buttons = [live('Open live trip', 'sos'), ...maps, ...call, call112];
       const lines = [`${ctx.name} pressed SOS at ${ctx.time}.`, summary, 'Please call them now.', noLocation];
       return email(
-        `SafeCircle SOS: ${ctx.name} needs help`,
+        `Cove SOS: ${ctx.name} needs help`,
         { heading: `SOS: ${ctx.name} needs help`, tone: 'sos', paragraphs: lines.filter(Boolean) as string[], buttons },
         lines,
       );
@@ -254,7 +282,7 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
       const buttons = [live('Open live trip', 'primary'), ...maps, ...call];
       const lines = [`${ctx.name} did not answer a check-in as of ${ctx.time}. This is not an SOS.`, summary, 'You may want to call and ask if they are fine.', noLocation];
       return email(
-        `SafeCircle: ${ctx.name} did not answer a check-in`,
+        `Cove: ${ctx.name} did not answer a check-in`,
         { heading: `${ctx.name} did not answer a check-in`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
         lines,
       );
@@ -268,7 +296,7 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
         noLocation,
       ];
       return email(
-        `SafeCircle Final Alert: ${ctx.name} is still unconfirmed`,
+        `Cove Final Alert: ${ctx.name} is still unconfirmed`,
         { heading: `${ctx.name} is still unconfirmed`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
         lines,
       );
@@ -277,7 +305,7 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
       const buttons = [live('Open live trip', 'primary'), ...call];
       const lines = [`${ctx.name} missed a check-in at ${ctx.time}.`, summary];
       return email(
-        `SafeCircle Check-in: Please check on ${ctx.name}`,
+        `Cove Check-in: Please check on ${ctx.name}`,
         { heading: `Please check on ${ctx.name}`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
         lines,
       );
@@ -287,10 +315,11 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
       const lines = [
         `${ctx.name} started a trip at ${ctx.time} and chose you to follow along.`,
         ctx.summary ?? null,
+        ctx.arrival ? `Expected arrival: ${ctx.arrival}.` : 'They did not set an arrival time.',
         'You will get another message if they need help.',
       ];
       return email(
-        `SafeCircle: ${ctx.name} started a trip`,
+        `Cove: ${ctx.name} started a trip`,
         { heading: `${ctx.name} started a trip`, tone: 'normal', paragraphs: lines.filter(Boolean) as string[], buttons },
         lines,
       );
@@ -303,7 +332,7 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
         noLocation,
       ];
       return email(
-        `SafeCircle: SOS from ${ctx.name} is still open`,
+        `Cove: SOS from ${ctx.name} is still open`,
         { heading: `SOS from ${ctx.name} is still open`, tone: 'sos', paragraphs: lines.filter(Boolean) as string[], buttons },
         lines,
       );
@@ -311,18 +340,16 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
     case 'sos_stopped': {
       const line = `${ctx.name} stopped the SOS at ${ctx.time} and is safe. Their trip goes on, and you can still follow it live.`;
       return email(
-        `SafeCircle: ${ctx.name} stopped the SOS`,
+        `Cove: ${ctx.name} stopped the SOS`,
         { heading: `${ctx.name} stopped the SOS`, tone: 'safe', paragraphs: [line], buttons: [live('Open live trip', 'primary')] },
         [line],
       );
     }
     case 'all_clear': {
-      const arrived = ctx.endReason !== 'cancelled';
-      const line = arrived
-        ? `${ctx.name} has arrived safely. You no longer need to follow this trip.`
-        : `${ctx.name} has ended the trip and is marked safe. You no longer need to follow this trip.`;
+      const arrived = (ctx.endReason ?? 'arrived') === 'arrived';
+      const line = allClearLine(ctx);
       return email(
-        arrived ? `SafeCircle All-Clear: ${ctx.name} arrived safely` : `SafeCircle All-Clear: ${ctx.name} is marked safe`,
+        arrived ? `Cove All-Clear: ${ctx.name} arrived safely` : `Cove All-Clear: ${ctx.name} is marked safe`,
         { heading: arrived ? `${ctx.name} arrived safely` : `${ctx.name} is marked safe`, tone: 'safe', paragraphs: [line], buttons: [] },
         [line],
       );

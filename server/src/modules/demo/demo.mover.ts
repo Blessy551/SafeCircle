@@ -56,7 +56,7 @@ export async function startDemoMover(
   }
 
   const trip = await TripModel.findById(tripId);
-  if (!trip || !OPEN_STATUSES.includes(trip.status) || !trip.origin) return false;
+  if (!trip || !OPEN_STATUSES.includes(trip.status) || !trip.origin || !trip.destination) return false;
   const owner = await UserModel.findById(trip.userId).select('email');
   if (!owner || !isDemoEmail(owner.email)) return false;
   if (movers.has(tripId)) return true; // Another call won the race while we were reading.

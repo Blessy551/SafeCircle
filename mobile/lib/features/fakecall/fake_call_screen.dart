@@ -356,7 +356,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
             if (_delay > Duration.zero && !tripRunning) ...[
               const SizedBox(height: 12),
               const Text(
-                'Keep SafeCircle open, or start a trip, so the call can ring.',
+                'Keep Cove open, or start a trip, so the call can ring.',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppTokens.ink),
               ),
             ],

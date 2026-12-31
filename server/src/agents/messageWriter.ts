@@ -4,28 +4,38 @@ import { env } from '../config/env.js';
 export interface SummaryInput {
   name: string;
   reason: AlertReason;
-  destinationLabel: string;
+  /** Null for a trip without a destination. */
+  destinationLabel: string | null;
   minutesAgo?: number;
+  /** An SOS with no trip: there is no destination to name. */
+  emergency?: boolean;
 }
 
 function templateSummary(input: SummaryInput): string {
+  const dest = input.destinationLabel;
+  const onTheWay = dest ? `on the way to ${dest}` : 'during their trip';
+  if (input.emergency) {
+    if (input.reason === 'sos') return `${input.name} triggered an SOS.`;
+    if (input.reason === 'all_clear') return `${input.name} ended the SOS and is marked safe.`;
+    if (input.reason === 'sos_reminder') return `The SOS from ${input.name} is still open.`;
+  }
   switch (input.reason) {
     case 'sos':
-      return `${input.name} triggered an SOS while heading to ${input.destinationLabel}.`;
+      return `${input.name} triggered an SOS ${dest ? `while heading to ${dest}` : 'during their trip'}.`;
     case 'missed_checkin':
-      return `${input.name} has not responded to check-ins on the way to ${input.destinationLabel}.`;
+      return `${input.name} has not responded to check-ins ${onTheWay}.`;
     case 'buddy_nudge':
-      return `${input.name} missed a safety check-in on the way to ${input.destinationLabel}.`;
+      return `${input.name} missed a safety check-in ${onTheWay}.`;
     case 'all_clear':
-      return `${input.name} has arrived safely at ${input.destinationLabel}.`;
+      return `${input.name} ${dest ? `has arrived safely at ${dest}` : 'ended their trip safely'}.`;
     case 'trip_started':
-      return `${input.name} started a trip to ${input.destinationLabel}.`;
+      return `${input.name} started a trip ${dest ? `to ${dest}` : 'without a set destination'}.`;
     case 'still_unconfirmed':
-      return `${input.name} has still not confirmed they are safe on the way to ${input.destinationLabel}.`;
+      return `${input.name} has still not confirmed they are safe ${onTheWay}.`;
     case 'sos_stopped':
-      return `${input.name} stopped the SOS and is safe. The trip to ${input.destinationLabel} goes on.`;
+      return `${input.name} stopped the SOS and is safe. ${dest ? `The trip to ${dest}` : 'Their trip'} goes on.`;
     case 'sos_reminder':
-      return `The SOS from ${input.name} on the way to ${input.destinationLabel} is still open.`;
+      return `The SOS from ${input.name} ${onTheWay} is still open.`;
   }
 }
 

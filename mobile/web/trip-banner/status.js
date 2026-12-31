@@ -15,7 +15,7 @@
         for (const notice of await registration.getNotifications({ tag })) notice.close();
         return;
       }
-      await registration.showNotification('SafeCircle', {
+      await registration.showNotification('Cove', {
         body: status, tag, silent: true, icon: new URL('icons/Icon-192.png', document.baseURI).href,
       });
     }).catch(error => console.warn('Trip banner unavailable', error.name));

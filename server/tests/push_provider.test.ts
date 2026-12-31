@@ -14,7 +14,7 @@ setupTestDb();
 const GARBAGE = 'bm90LWEta2V5-this is not a service account';
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64');
 const message = (token: string): PushMessage => ({
-  token, title: 'SafeCircle', body: 'Riya pressed SOS. Call them now.', data: { kind: 'sos' },
+  token, title: 'Cove', body: 'Riya pressed SOS. Call them now.', data: { kind: 'sos' },
   channelId: 'safecircle_alerts', priority: 'high', tag: 'notice-1', ttlMs: 3_600_000,
 });
 
@@ -56,7 +56,7 @@ describe('sending through FCM', () => {
     expect(await fcm.send([message('t1')])).toEqual(['sent']);
     expect(seen).toEqual([{
       token: 't1',
-      notification: { title: 'SafeCircle', body: 'Riya pressed SOS. Call them now.' },
+      notification: { title: 'Cove', body: 'Riya pressed SOS. Call them now.' },
       data: { kind: 'sos' },
       android: { priority: 'high', ttl: 3_600_000, notification: { channelId: 'safecircle_alerts', tag: 'notice-1' } },
     }]);

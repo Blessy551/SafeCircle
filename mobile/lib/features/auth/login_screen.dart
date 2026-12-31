@@ -126,7 +126,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   HeroCard(
-                    eyebrow: _isRegister ? 'New to Safe Circle' : 'Sign in',
+                    eyebrow: _isRegister ? 'New to Cove' : 'Sign in',
                     title: _isRegister ? 'Create your circle.' : 'Welcome back.',
                     body: _isRegister
                         ? 'One account for your trips and the people who follow them.'

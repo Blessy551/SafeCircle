@@ -1,4 +1,4 @@
-# SafeCircle app (Flutter)
+# Cove app (Flutter)
 
 One codebase for the website (traveller app) and the Android app.
 

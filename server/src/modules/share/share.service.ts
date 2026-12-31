@@ -4,7 +4,6 @@ import { env } from '../../config/env.js';
 import { eventBus } from '../../agents/eventBus.js';
 import { AppError } from '../../lib/errors.js';
 import { sha256 } from '../../lib/ids.js';
-import { decryptToken } from '../../lib/tokenCrypto.js';
 import { disconnectShareLinks, emitToTrip } from '../../realtime/socket.js';
 import { UserModel } from '../auth/auth.model.js';
 import { requirePin } from '../auth/auth.service.js';
@@ -27,9 +26,9 @@ async function legacyContacts(ids: mongoose.Types.ObjectId[]) {
 }
 
 /**
- * The owner's live share links for an open trip, with each recipient's URL.
- * Revoked and expired links are left out, and an ended trip returns none, so tokens
- * are never handed out for a trip that is over.
+ * Who holds a live share link to the owner's open trip. Revoked and expired links are left out,
+ * and an ended trip returns none. The addresses are never given: a link shows what the circle
+ * sees, so under duress it would show the silent SOS to whoever holds the phone.
  */
 export async function listTripShareLinks(userId: string, tripId: string) {
   if (!mongoose.Types.ObjectId.isValid(tripId)) {
@@ -57,23 +56,18 @@ export async function listTripShareLinks(userId: string, tripId: string) {
   }
   const legacy = await legacyContacts(links.filter((l) => !l.recipientName).map((l) => l.contactId).filter((id) => id != null));
 
-  return links.flatMap((l) => {
-    // Links made before tokens were stored encrypted cannot be rebuilt; skip them.
-    const token = l.tokenEnc ? decryptToken(l.tokenEnc) : null;
-    if (!token) return [];
+  return links.map((l) => {
     const contact = legacy.get(String(l.contactId));
-    const lastView = l.views.length > 0 ? l.views[l.views.length - 1].at : null;
-    return [
-      {
-        contactId: recipientIdOf(l),
-        contactName: l.recipientName ?? contact?.name ?? 'Contact',
-        role: contact?.role ?? 'watcher',
-        url: `${env.WEB_BASE_URL}/t/${token}`,
-        status: 'active' as const,
-        lastOpenedAt: lastView,
-        viewCount: l.views.length,
-      },
-    ];
+    return {
+      contactId: recipientIdOf(l),
+      contactName: l.recipientName ?? contact?.name ?? 'Contact',
+      role: contact?.role ?? 'watcher',
+      // Older apps expect text here.
+      url: '',
+      status: 'active' as const,
+      lastOpenedAt: l.views.length > 0 ? l.views[l.views.length - 1].at : null,
+      viewCount: l.views.length,
+    };
   });
 }
 
@@ -233,9 +227,9 @@ export async function getShareView(
       statusLabel: getStatusLabel(trip.status),
       silent: Boolean(trip.duress),
       emergency: Boolean(trip.emergencySosId),
-      destination: trip.destination,
+      destination: trip.destination ?? null,
       travelMode: trip.travelMode ?? null,
-      expectedArrival: trip.expectedArrival.toISOString(),
+      expectedArrival: trip.expectedArrival?.toISOString() ?? null,
       startedAt: trip.startedAt.toISOString(),
       updatedAt: trip.updatedAt.toISOString(),
     },

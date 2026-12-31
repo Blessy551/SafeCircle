@@ -96,7 +96,7 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-/// Phone header: "Safe Circle" with the kolam logo, then the Settings gear and Alerts.
+/// Phone header: "Cove" with the logo, then the Settings gear and Alerts.
 class _PhoneHeader extends StatelessWidget {
   final VoidCallback onSettings;
   final bool settingsOpen;
@@ -113,7 +113,7 @@ class _PhoneHeader extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Safe Circle',
+              'Cove',
               style: AppFonts.display(const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: AppTokens.ink)),
             ),
           ),
@@ -177,7 +177,7 @@ class _TopBar extends StatelessWidget {
           if (showBrandName) ...[
             const SizedBox(width: 10),
             Text(
-              'Safe Circle',
+              'Cove',
               style: AppFonts.display(const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: AppTokens.ink)),
             ),
           ],

@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:safecircle/core/widgets/route_map.dart';
@@ -48,6 +49,34 @@ void main() {
   test('small steps from precise fixes still draw', () {
     final lines = routeSegments([fix(12, 0), fix(12.00012, 5), fix(12.00024, 10)]);
     expect(lines.single, hasLength(3));
+  });
+
+  test('travel bearing follows the route, and the phone heading only while moving', () {
+    final north = routeSegments([fix(12, 0), fix(12.001, 5)]);
+    const me = LatLng(12.001, 77);
+    expect(travelBearing(north, me), closeTo(0, 0.5));
+    expect(travelBearing(routeSegments([fix(12.001, 0), fix(12, 5)]), const LatLng(12, 77)), closeTo(180, 0.5));
+    expect(travelBearing(north, me, heading: 90, speed: 3), 90);
+    expect(travelBearing(north, me, heading: 90, speed: 0), closeTo(0, 0.5));
+    expect(travelBearing(north, me, heading: 0, speed: 3), closeTo(0, 0.5));
+    expect(travelBearing([], me, heading: -1, speed: 3), isNull);
+    // After a GPS jump the old line says nothing about where they are heading now.
+    expect(travelBearing(north, const LatLng(13, 77)), isNull);
+  });
+
+  testWidgets('the pointer turns to the bearing and hides without one', (tester) async {
+    Future<void> show(double? bearing) => tester.pumpWidget(Directionality(
+          textDirection: TextDirection.ltr,
+          child: Center(child: SizedBox.square(dimension: MapBadge.personSize, child: MapBadge(bearing: bearing))),
+        ));
+    await show(90);
+    final pointer = find.byKey(const Key('travel-pointer'));
+    // Pointing east: the top of the pointer is now on the right.
+    final turn = tester.widget<Transform>(pointer).transform;
+    expect(turn.entry(0, 1), closeTo(-1, 0.001));
+    expect(turn.entry(1, 0), closeTo(1, 0.001));
+    await show(null);
+    expect(pointer, findsNothing);
   });
 
   test('notification reflects the visible trip state', () {

@@ -6,7 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
-import '../../core/widgets/safe_circle_logo.dart';
+import '../../core/widgets/cove_logo.dart';
 import 'onboarding_state.dart';
 
 class _Page {
@@ -18,7 +18,7 @@ class _Page {
   const _Page({required this.eyebrow, required this.title, required this.body, required this.art});
 }
 
-/// Three soft pages that say what Safe Circle is before someone signs in for the first
+/// Three soft pages that say what Cove is before someone signs in for the first
 /// time. Skippable at every step; Settings can open them again.
 class WelcomeScreen extends ConsumerStatefulWidget {
   const WelcomeScreen({super.key});
@@ -35,7 +35,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   static const _pages = [
     _Page(
       eyebrow: 'Welcome',
-      title: 'Hi, this is Safe Circle',
+      title: 'Hi, this is Cove',
       body: 'A calm companion for the journeys you make alone. The people you trust stay close, '
           'even when they are far away.',
       art: _LogoArt(),
@@ -118,7 +118,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Safe Circle',
+                              'Cove',
                               style: AppFonts.display(
                                 const TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: AppTokens.ink),
                               ),
@@ -305,7 +305,7 @@ class _LogoArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, c) => _Frost(child: SafeCircleLogo(size: c.maxWidth * 0.52)),
+      builder: (context, c) => _Frost(child: CoveLogo(size: c.maxWidth * 0.52)),
     );
   }
 }

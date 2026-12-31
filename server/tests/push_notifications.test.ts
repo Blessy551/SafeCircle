@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { triggerCheckin } from '../src/agents/checkinAgent.js';
 import { registerAgents } from '../src/agents/index.js';
 import { AlertModel } from '../src/alerts/alerts.model.js';
 import type { PushMessage, PushOutcome, PushProvider } from '../src/alerts/push.provider.js';
@@ -10,9 +11,11 @@ import { NotificationModel } from '../src/modules/family/family.model.js';
 import { notifyFollowers, notifyMissedOwnCheckin, notifySosStillOpen } from '../src/modules/family/family.service.js';
 import { setPushProvider } from '../src/modules/family/noticePush.service.js';
 import { TripModel } from '../src/modules/trips/trips.model.js';
+import { TimerModel } from '../src/timers/timers.model.js';
+import { processDueTimers } from '../src/timers/worker.js';
 import { registerUser, setupTestDb } from './setup.js';
 
-const OWN_TRIP_TEXT = 'Open SafeCircle to check your trip.';
+const OWN_TRIP_TEXT = 'Open Cove to check your trip.';
 
 class FakePush implements PushProvider {
   readonly enabled = true;
@@ -97,7 +100,7 @@ describe('who gets a push', () => {
     ]);
     expect(started.map((m) => m.token).sort()).toEqual([bhai.phone, mom.phone]);
     expect(started[0]).toMatchObject({
-      title: 'SafeCircle', body: 'Riya started a trip to Library.', priority: 'normal', channelId: 'safecircle_updates', ttlMs: 86_400_000,
+      title: 'Cove', body: 'Riya started a trip to Library.', priority: 'normal', channelId: 'safecircle_updates', ttlMs: 86_400_000,
     });
 
     const dad = await person('Dad');
@@ -118,7 +121,7 @@ describe('who gets a push', () => {
     const notice = await NotificationModel.findOne({ userId: mom.id, kind: 'sos' });
     expect(push.to(mom)[0]).toEqual({
       token: mom.phone,
-      title: 'SafeCircle',
+      title: 'Cove',
       body: 'Riya pressed SOS. Call them now.',
       data: { kind: 'sos', fromUserId: riya.id, tripId, noticeId: String(notice!._id) },
       channelId: 'safecircle_alerts',
@@ -179,7 +182,7 @@ describe("the traveller's own phone", () => {
     expect(saved.map((n) => n.kind).sort()).toEqual(['contact_checking', 'contact_reached', 'missed_checkin', 'on_the_way', 'sos_still_open']);
     for (const m of own) {
       expect(m).toMatchObject({
-        title: 'SafeCircle', body: OWN_TRIP_TEXT, priority: 'high', channelId: 'safecircle_updates', tag: `own-trip-${tripId}`, ttlMs: 86_400_000,
+        title: 'Cove', body: OWN_TRIP_TEXT, priority: 'high', channelId: 'safecircle_updates', tag: `own-trip-${tripId}`, ttlMs: 86_400_000,
       });
       expect(m.data).toMatchObject({ kind: 'own_trip', fromUserId: riya.id, tripId });
       const whole = JSON.stringify(m);
@@ -190,6 +193,24 @@ describe("the traveller's own phone", () => {
     }
     // In the app the full text is still there.
     expect(saved.find((n) => n.kind === 'on_the_way')?.text).toBe('Mom is on the way.');
+  });
+
+  it('asks a due check-in out loud, and again on the second prompt', async () => {
+    const { riya, mom, tripId } = await world();
+    await triggerCheckin(tripId, 'eta_passed');
+    await until(() => push.to(riya).length === 1);
+    expect(push.to(riya)[0]).toMatchObject({
+      body: 'Did you reach safely? Open Cove to answer.', priority: 'high', channelId: 'safecircle_alerts', ttlMs: 300_000,
+    });
+    await TimerModel.updateOne({ tripId, type: 'checkin_reprompt' }, { $set: { dueAt: new Date() } });
+    await processDueTimers();
+    await until(() => push.to(riya).length === 2);
+    expect(push.to(mom)).toHaveLength(0);
+
+    // Answered or escalated: the question is no longer asked.
+    await TripModel.updateOne({ _id: tripId }, { $set: { status: 'active' } });
+    const list = await request(app).get('/notifications').set(auth(riya.token));
+    expect(list.body.notifications.map((n: { kind: string }) => n.kind)).not.toContain('checkin_due');
   });
 
   it('followers get the full text for the same events', async () => {

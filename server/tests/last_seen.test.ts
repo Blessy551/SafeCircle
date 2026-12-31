@@ -133,6 +133,18 @@ describe('last seen position', () => {
   });
 });
 
+describe('a phone clock that runs ahead', () => {
+  it('keeps moving the position instead of freezing on a point from the future', async () => {
+    const ahead = (ms: number, lat: number) => ({ ...point(1), pointId: `p-${lat}`, lat, ts: new Date(Date.now() + 3_600_000 + ms).toISOString() });
+    await send(ahead(0, 12.1), ahead(1000, 12.2));
+    await new Promise((r) => setTimeout(r, 5));
+    await send({ ...point(1), pointId: 'right-clock', lat: 12.3, ts: new Date().toISOString() });
+    const { lastLocation, route } = await view();
+    expect(lastLocation.lat).toBe(12.3);
+    expect(route.map((p: Point) => p.lat)).toEqual([12.1, 12.2, 12.3]);
+  });
+});
+
 describe('rough fixes', () => {
   it('leaves out fixes rougher than 100 m', async () => {
     await send(point(10, 100));

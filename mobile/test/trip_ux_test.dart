@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:safecircle/core/theme/app_theme.dart';
 import 'package:safecircle/core/providers/app_providers.dart';
+import 'package:safecircle/core/providers/family_providers.dart';
 import 'package:safecircle/services/api/api_client.dart';
 import 'package:safecircle/services/outbox/outbox_service.dart';
 import 'package:safecircle/core/widgets/circle_widgets.dart';
@@ -98,6 +99,31 @@ void main() {
     await _teardown(tester);
   });
 
+  testWidgets('status card copes with no destination and no arrival time', (tester) async {
+    await _host(
+      tester,
+      TripStatusCard(
+        trip: {'_id': 't1', 'status': 'active', 'destination': null, 'expectedArrival': null},
+        arrivedLabel: "I'm safe, end trip",
+        onArrived: () async {},
+      ),
+    );
+    expect(find.text('No destination set'), findsOneWidget);
+    expect(find.text('No arrival time'), findsOneWidget);
+    expect(find.textContaining('left'), findsNothing);
+    await _teardown(tester);
+  });
+
+  test('followers read only the status of a trip without a destination', () {
+    final trip = {
+      'statusLabel': 'On trip', 'open': true, 'hasDestination': false,
+      'destination': {'lat': 0, 'lng': 0, 'label': 'No destination set'},
+    };
+    expect(tripStatusLine(trip), 'On trip');
+    // A server from before this option does not send the flag.
+    expect(tripStatusLine({...trip..remove('hasDestination'), 'destination': {'label': 'Library'}}), 'On trip to Library');
+  });
+
   testWidgets('status card keeps the trip open and explains when ending fails', (tester) async {
     await _host(
       tester,
@@ -125,6 +151,17 @@ void main() {
     await tester.tap(find.text('Need more time'));
     await tester.pump();
     expect(answer, 'not_yet');
+    await _teardown(tester);
+  });
+
+  testWidgets('check-in countdown uses the time this trip allows', (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [activeTripProvider.overrideWith((ref) => {..._trip(status: 'checkin_due'), 'checkinWindowMs': 60000})],
+      child: MaterialApp(home: Scaffold(body: SingleChildScrollView(
+        child: CheckinPanel(onHelp: (_) {}, onAnswered: (_) {}, onSafe: () async => true),
+      ))),
+    ));
+    expect(find.text('1:00'), findsOneWidget);
     await _teardown(tester);
   });
 

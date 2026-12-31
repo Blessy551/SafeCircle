@@ -47,7 +47,7 @@ async function isOnCooldown(tripId: string, type: 'deviation' | 'long_stop', now
   return Boolean(recent);
 }
 
-async function emitRisk(
+export async function emitRisk(
   tripId: string,
   type: 'deviation' | 'long_stop',
   details: Record<string, unknown>,
@@ -82,6 +82,8 @@ export async function evaluateLocations(payload: {
 }): Promise<void> {
   const trip = await TripModel.findById(payload.tripId);
   if (!trip || trip.status !== 'active') return;
+  // Without a destination there is no way to be off. A stop is found by the stall timer.
+  if (!trip.destination) return;
 
   const validPoints = payload.points.filter((p) => p.accuracy <= RISK_CONFIG.maxAccuracyMeters);
   if (validPoints.length === 0) return;

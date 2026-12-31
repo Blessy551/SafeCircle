@@ -47,7 +47,13 @@ class StartTripScreen extends ConsumerStatefulWidget {
   /// A place picked on Home: label, lat and lng.
   final Map<String, dynamic>? destination;
 
-  const StartTripScreen({super.key, this.destination});
+  /// Opens the form with "Start without a destination" already chosen.
+  final bool noDestination;
+
+  /// The route extra for [noDestination].
+  static const withoutDestination = 'without-destination';
+
+  const StartTripScreen({super.key, this.destination, this.noDestination = false});
 
   @override
   ConsumerState<StartTripScreen> createState() => _StartTripScreenState();
@@ -60,6 +66,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   /// Map centre until we know where the person is.
   static const _fallbackCentre = LatLng(12.9716, 77.5946);
   LatLng? _dest;
+  /// The person chose to start without a destination. The arrival time is then optional.
+  late bool _noDestination = widget.noDestination;
   LatLng? _origin;
   List<Map<String, dynamic>> _suggestions = [];
   bool _searching = false;
@@ -240,6 +248,26 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     unawaited(_updateRoute());
   }
 
+  void _startWithoutDestination() {
+    // Anything still being typed or searched belongs to the choice just dropped.
+    _searchDebounce?.cancel();
+    _searchSeq++;
+    FocusScope.of(context).unfocus();
+    _labelCtrl.clear();
+    _labelFromMap = false;
+    setState(() {
+      _noDestination = true;
+      _dest = null;
+      _routes.clear();
+      _routeFailed = false;
+      _suggestions = [];
+      _searchNote = null;
+      _searching = false;
+      _submitted = false;
+    });
+    if (_origin != null) _mapController.move(_origin!, 15);
+  }
+
   void _pickMode(TravelMode mode) {
     setState(() => _mode = _pickedMode = mode);
     final userId = _userId;
@@ -304,7 +332,9 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     return route;
   }
 
-  DateTime get _arrival {
+  /// Null only on a trip without a destination, when the person set no time.
+  DateTime? get _arrival {
+    if (_noDestination && _customTime == null && _etaMinutes == null) return null;
     final now = DateTime.now();
     if (_customTime != null) return arrivalFor(_customTime!, now);
     final route = _route;
@@ -313,7 +343,9 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   }
 
   String? get _etaError {
-    final left = _arrival.difference(DateTime.now());
+    final arrival = _arrival;
+    if (arrival == null) return null;
+    final left = arrival.difference(DateTime.now());
     if (left.inMinutes < 5) return 'Pick a time at least 5 minutes from now.';
     if (left > const Duration(hours: 24)) return 'Pick a time within the next 24 hours.';
     return null;
@@ -358,7 +390,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     // Open whatever needs fixing, so its message is on screen.
     final fix = _etaError != null ? _Detail.arrival : (_circleError != null ? _Detail.sharing : null);
     if (fix != null) setState(() => _openDetail = fix);
-    if (!fieldsOk || _dest == null || _etaError != null || _circleError != null) return;
+    if (!fieldsOk || (_dest == null && !_noDestination) || _etaError != null || _circleError != null) return;
 
     // A trip needs a safe PIN first.
     final hasPin = (ref.read(authProvider).user?['hasSafePin'] as bool?) ?? false;
@@ -410,13 +442,16 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   Future<void> _postTrip() async {
     final label = _labelCtrl.text.trim();
     final note = _noteCtrl.text.trim();
+    final dest = _dest;
+    final arrival = _arrival;
     final res = await ref.read(apiClientProvider).request('POST', '/trips', body: {
       'circleIds': _selectedCircles.toList(),
       if (_buddyId != null) 'buddyUserId': _buddyId,
       if (_origin != null) 'origin': {'lat': _origin!.latitude, 'lng': _origin!.longitude},
-      'destination': {'lat': _dest!.latitude, 'lng': _dest!.longitude, 'label': label},
-      'expectedArrival': _arrival.toUtc().toIso8601String(),
-      if (_mode != null) 'travelMode': _mode!.id,
+      if (dest != null) 'destination': {'lat': dest.latitude, 'lng': dest.longitude, 'label': label},
+      if (arrival != null) 'expectedArrival': arrival.toUtc().toIso8601String(),
+      // Without a destination the mode is not asked, so a remembered one would be a guess.
+      if (dest != null && _mode != null) 'travelMode': _mode!.id,
       if (note.isNotEmpty) 'note': note,
     });
 
@@ -473,7 +508,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
     const intro = IntroCard(
       eyebrow: 'Trip planner',
       title: 'Plan a trip',
-      body: 'Choose where you’re going, when you’ll arrive, and who should follow.',
+      body: 'Choose where you’re going, or start without a destination, and pick who should follow.',
     );
     final error = _error == null
         ? null
@@ -560,7 +595,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   Widget _destinationMap({required bool framed}) {
     final dest = _dest;
     return Semantics(
-      label: 'Map. Tap to place the destination pin.',
+      label: _noDestination ? 'Map of where you are.' : 'Map. Tap to place the destination pin.',
       child: Container(
         decoration: framed
             ? BoxDecoration(
@@ -574,7 +609,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
           options: MapOptions(
             initialCenter: dest ?? _origin ?? _fallbackCentre,
             initialZoom: 15,
-            onTap: (_, point) => _onMapTap(point),
+            onTap: _noDestination ? null : (_, point) => _onMapTap(point),
           ),
           children: [
             const StreetTiles(),
@@ -587,8 +622,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                 if (_origin != null)
                   Marker(
                     point: _origin!,
-                    width: 34,
-                    height: 34,
+                    width: MapBadge.personSize,
+                    height: MapBadge.personSize,
                     child: const MapBadge(),
                   ),
                 if (dest != null)
@@ -648,6 +683,30 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
   Widget _destinationCard({required bool withMap}) {
     // Phones get tighter controls, so the arrival time and sharing show under the map.
     final phone = !withMap;
+    if (_noDestination) {
+      return _FormCard(
+        padding: phone ? 14 : 20,
+        title: 'No destination',
+        children: [
+          Text(
+            'Your circle gets a message and can follow you live until you end the trip. '
+            'If you stay in one place for 20 minutes, we ask if you are safe. '
+            'Add an arrival time below if you also want us to check that you arrived.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 15),
+          ),
+          if (withMap) ...[
+            const SizedBox(height: 14),
+            SizedBox(height: 360, child: _destinationMap(framed: true)),
+          ],
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => setState(() => _noDestination = false),
+            icon: const Icon(LucideIcons.mapPin, size: 18),
+            label: const Text('Choose a destination instead'),
+          ),
+        ],
+      );
+    }
     return _FormCard(
       padding: phone ? 14 : 20,
       title: 'Where are you going?',
@@ -737,6 +796,12 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
                     : 'Tap the map above to move the pin.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 14),
           ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _startWithoutDestination,
+          icon: const Icon(LucideIcons.footprints, size: 18),
+          label: const Text('Start without a destination'),
+        ),
       ],
     );
   }
@@ -751,6 +816,7 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
 
   Widget _detailsCard() {
     final note = _noteCtrl.text.trim();
+    final arrival = _arrival;
     void toggle(_Detail d) => setState(() => _openDetail = _openDetail == d ? null : d);
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -759,8 +825,8 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
         children: [
           _DetailRow(
             icon: LucideIcons.clock,
-            title: 'Arrive by',
-            value: formatIst(_arrival),
+            title: _noDestination ? 'Arrive by (optional)' : 'Arrive by',
+            value: arrival == null ? 'No arrival time' : formatIst(arrival),
             open: _openDetail == _Detail.arrival,
             onTap: () => toggle(_Detail.arrival),
             children: _arrivalFields(),
@@ -792,7 +858,19 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
 
   List<Widget> _arrivalFields() {
     final error = _submitted ? _etaError : null;
+    final noTime = _arrival == null;
+    // What the form uses when the person has not picked a time.
+    final preset = _noDestination || _route != null ? null : _fallbackEta;
     return [
+        if (_noDestination) ...[
+          Text(
+            noTime
+                ? 'Optional. Without a time, we cannot check that you arrived or tell your circle if you are late.'
+                : 'If you have not ended the trip by then, we ask if you are safe. If you do not answer, your circle is told.',
+            style: const TextStyle(fontSize: 14, color: AppTokens.navy),
+          ),
+          const SizedBox(height: 10),
+        ],
         if (_customTime == null && _etaMinutes == null && _route != null) ...[
           const Text('Travel time plus 10 minutes to spare', style: TextStyle(fontSize: 14, color: AppTokens.navy)),
           const SizedBox(height: 10),
@@ -801,10 +879,19 @@ class _StartTripScreenState extends ConsumerState<StartTripScreen> {
           spacing: 8,
           runSpacing: 8,
           children: [
+            if (_noDestination)
+              _EtaChip(
+                label: 'No time',
+                selected: noTime,
+                onTap: () => setState(() {
+                  _etaMinutes = null;
+                  _customTime = null;
+                }),
+              ),
             for (final m in _etaPresets)
               _EtaChip(
                 label: m == 60 ? '1 hour' : '$m min',
-                selected: _customTime == null && (_etaMinutes ?? (_route == null ? _fallbackEta : null)) == m,
+                selected: _customTime == null && (_etaMinutes ?? preset) == m,
                 onTap: () => setState(() {
                   _etaMinutes = m;
                   _customTime = null;

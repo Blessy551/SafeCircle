@@ -11,7 +11,7 @@ export function App() {
           element={
             <main className="sc-main">
               <section className="sc-card">
-                <h1>SafeCircle</h1>
+                <h1>Cove</h1>
                 <p>Open your personal trip link to follow along.</p>
               </section>
             </main>

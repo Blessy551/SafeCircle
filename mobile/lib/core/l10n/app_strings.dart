@@ -5,9 +5,9 @@ class AppStrings {
 
   const AppStrings(this.language);
 
-  String get appName => 'SafeCircle';
+  String get appName => 'Cove';
   String get homeSubtitle => 'Ready when you are. Choose who follows your trip.';
-  String get sosSent => 'SOS sent to SafeCircle. Stay where you are if it is safe.';
+  String get sosSent => 'SOS sent to Cove. Stay where you are if it is safe.';
   String get checkinPrompt => 'Did you reach safely?';
   String get offlineSos =>
       'No internet. Your alert will send as soon as you are back online. A message to your circle is ready to send.';
@@ -23,7 +23,7 @@ class AppStrings {
   String get myCircle => 'My circles';
   String get sosLabel => 'SOS';
   String get markArrivedSafe => "I've arrived";
-  String get shareLinks => 'Share links';
+  String get followers => 'Who can follow';
   String get navigate => 'Navigate';
 
   String get checkinYes => "I'm safe";

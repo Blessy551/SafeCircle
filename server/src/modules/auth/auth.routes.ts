@@ -9,11 +9,14 @@ import {
   registerSchema,
   resetPasswordSchema,
   signOutSchema,
+  forgotPinSchema,
+  resetPinSchema,
   updateMeSchema,
   verifyEmailSchema,
   verifyPinSchema,
 } from './auth.schema.js';
 import * as authService from './auth.service.js';
+import { forgotPin, resetPin } from './pinReset.service.js';
 import { signOut } from './signOut.service.js';
 
 export const authRouter = Router();
@@ -133,6 +136,27 @@ meRouter.post('/sign-out', requireAuth, async (req: AuthRequest, res, next) => {
   try {
     await signOut(req.userId!, signOutSchema.parse(req.body));
     res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** The safe PIN is forgotten: the password first, then a code by email. Not while a trip is open. */
+meRouter.post('/pin/forgot', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const { password } = forgotPinSchema.parse(req.body);
+    const result = await forgotPin(req.userId!, password);
+    if (result.devCode) res.json(result);
+    else res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+meRouter.post('/pin/reset', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    await resetPin(req.userId!, resetPinSchema.parse(req.body));
+    res.json({ user: await authService.getMe(req.userId!) });
   } catch (err) {
     next(err);
   }

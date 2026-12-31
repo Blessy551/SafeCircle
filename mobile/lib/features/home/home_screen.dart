@@ -20,6 +20,7 @@ import '../../services/location/position_within.dart';
 import '../../services/permissions/trip_permissions.dart';
 import '../fakecall/fake_call_scheduler.dart';
 import '../onboarding/onboarding_state.dart';
+import '../trip/start_trip_screen.dart';
 import '../trip/trip_actions.dart';
 import '../trip/trip_permission_flow.dart';
 import '../trip/trip_status_card.dart';
@@ -173,6 +174,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ? _WhereToCard(
               recent: ref.watch(recentDestinationsProvider).valueOrNull ?? const [],
               onPick: (place) => context.go('/start-trip', extra: place),
+              onNoDestination: () => context.go('/start-trip', extra: StartTripScreen.withoutDestination),
             )
           : TripStatusCard(
               trip: activeTrip,
@@ -234,7 +236,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onTap: () => context.push('/family/person/${p['userId']}'),
             ),
           ),
-      if (_me != null) Marker(point: _me!, width: 34, height: 34, child: const _YouAreHere()),
+      if (_me != null) Marker(point: _me!, width: MapBadge.personSize, height: MapBadge.personSize, child: const _YouAreHere()),
     ];
     final firstOther = markers.isEmpty ? null : markers.first.point;
     if (firstOther == null) {
@@ -345,6 +347,7 @@ class _CircleStatusCard extends StatelessWidget {
     final help = list.where((p) => status(p) == 'sos' || status(p) == 'alert').toList();
     final travelling = list.where(open).toList();
     final disconnected = travelling.where((p) => (p['trip'] as Map)['connectionLost'] == true);
+    final locationOff = travelling.where((p) => (p['trip'] as Map)['locationOff'] == true);
 
     late final String title;
     late final String body;
@@ -372,6 +375,11 @@ class _CircleStatusCard extends StatelessWidget {
       final p = disconnected.first;
       title = 'No updates from ${first(p)}';
       body = 'Their connection may be offline. Last contact was at least 2 minutes ago.';
+      onTap = () => context.push('/family/person/${p['userId']}');
+    } else if (locationOff.isNotEmpty) {
+      final p = locationOff.first;
+      title = "Location is off on ${first(p)}'s phone";
+      body = 'The map is not updating. They may have switched it off.';
       onTap = () => context.push('/family/person/${p['userId']}');
     } else if (travelling.isNotEmpty) {
       title = travelling.length == 1 ? '${first(travelling.first)} is on a trip' : '${travelling.length} people on a trip';
@@ -741,7 +749,9 @@ class _WhereToCard extends StatelessWidget {
   final List<Map<String, dynamic>> recent;
   final void Function(Map<String, dynamic>? place) onPick;
 
-  const _WhereToCard({required this.recent, required this.onPick});
+  final VoidCallback onNoDestination;
+
+  const _WhereToCard({required this.recent, required this.onPick, required this.onNoDestination});
 
   @override
   Widget build(BuildContext context) {
@@ -801,6 +811,18 @@ class _WhereToCard extends StatelessWidget {
               ],
             ),
           ],
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: Colors.transparent,
+              side: BorderSide(color: Colors.white.withValues(alpha: 0.6)),
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: onNoDestination,
+            icon: const Icon(LucideIcons.footprints, size: 18),
+            label: const Text('Start without a destination'),
+          ),
         ],
       ),
     );

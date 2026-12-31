@@ -1,4 +1,4 @@
-# SafeCircle
+# Cove
 
 ## Heads up after this merge
 
@@ -7,9 +7,9 @@
   `node --env-file=.env scripts/migrate-circles.mjs`, then `node --env-file=.env scripts/migrate-trips-circles.mjs` (add `--dry-run` first to preview). Or start with a fresh, empty database.
 - **App changes:** the family screens are gone. Circles and Contacts are now tabs, and each circle has its own page (members, join code, invites, email-only people).
 
-A safety companion for students. Start a trip, share it live with the people you trust, and if something goes wrong, SafeCircle tells them for you.
+A safety companion for students. Start a trip, share it live with the people you trust, and if something goes wrong, Cove tells them for you.
 
-SafeCircle runs as a **website** (Flutter web) with a lightweight **circle view** that your trusted people open from an alert link. No install and no account are needed on their side.
+Cove runs as a **website** (Flutter web) with a lightweight **circle view** that your trusted people open from an alert link. No install and no account are needed on their side.
 
 **Live app: https://safecircle-app.duckdns.org/**
 
@@ -19,7 +19,7 @@ SafeCircle runs as a **website** (Flutter web) with a lightweight **circle view*
 - **One-tap SOS** and **shake-to-SOS**, with a short countdown so accidental triggers can be cancelled. SOS works with or without a trip: without one, the server opens an emergency trip so your circle can follow you. It never waits more than 3 seconds for GPS, and it tells you who was alerted. If you are offline, it says so and opens a text message to your contacts as a backup.
 - **Fake call** that looks and sounds real: a looping ringtone, vibration, a caller voice with natural pauses, a call timer, and a Quiet SOS that sends silently.
 - **Family.** Link family members by circle email or a family group with an invite code. See everyone's trip status on the home screen. When a family member starts a trip, sends an SOS, misses a check-in or arrives, everyone gets an in-app notice plus email or SMS.
-- **Check-ins.** If you haven't arrived by your ETA, SafeCircle asks if you're safe. Answer "safe", "not yet" or "help".
+- **Check-ins.** If you haven't arrived by your ETA, Cove asks if you're safe. Answer "safe", "not yet" or "help".
 - **Escalation ladder.** No answer means a re-prompt, then an in-app notice to your circle (and one email to contacts with no account).
 - **Trusted circle.** Watchers get a link to follow your trip. Responders can acknowledge an SOS.
 - **Share links** with hashed tokens, an optional PIN, and lockout after repeated wrong PINs.
@@ -29,7 +29,7 @@ SafeCircle runs as a **website** (Flutter web) with a lightweight **circle view*
 - **Safe places nearby** (police, hospitals, pharmacies) from several OpenStreetMap servers at once, with the last saved list shown if they are all down.
 - **Learned routes** to flag deviations.
 
-SafeCircle is for personal safety between a student and the people they choose. It has no admin, warden or hostel features, by design.
+Cove is for personal safety between a student and the people they choose. It has no admin, warden or hostel features, by design.
 
 ## Try it live
 
@@ -88,7 +88,7 @@ The setup and redeploy steps are in [`infra/DEPLOY.md`](infra/DEPLOY.md).
 
 ## Local development
 
-You only need this to work on the code. To use SafeCircle, open the [live app](https://safecircle-app.duckdns.org/).
+You only need this to work on the code. To use Cove, open the [live app](https://safecircle-app.duckdns.org/).
 
 ### Prerequisites
 

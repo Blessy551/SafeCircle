@@ -95,7 +95,7 @@ void main() {
 
     testWidgets('three pages, then Get started opens sign-in and is remembered', (tester) async {
       final container = await pump(tester);
-      expect(find.text('Hi, this is Safe Circle'), findsOneWidget);
+      expect(find.text('Hi, this is Cove'), findsOneWidget);
       expect(find.bySemanticsLabel('Page 1 of 3'), findsOneWidget);
 
       await tester.tap(find.text('Next'));

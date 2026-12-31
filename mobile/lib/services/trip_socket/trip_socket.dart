@@ -5,18 +5,36 @@ import 'package:latlong2/latlong.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../core/config/app_config.dart';
 import '../../core/providers/app_providers.dart';
+import '../location/location_service.dart';
 
 /// Socket.IO lives at `origin/socket.io` (Caddy proxies it there), not under the /api prefix.
 /// Passing the API URL itself would make the client treat "/api" as a namespace.
 @visibleForTesting
 String socketOrigin(String apiBaseUrl) => Uri.parse(apiBaseUrl).origin;
 
-/// Someone in the circle tapped "I am on my way".
+/// How someone in the circle answered: on the way, checking, or reached.
 class TripAck {
+  final String contactId;
   final String contactName;
-  final String at;
+  final String kind;
 
-  const TripAck(this.contactName, this.at);
+  const TripAck({required this.contactId, required this.contactName, this.kind = 'on_my_way'});
+
+  factory TripAck.fromMap(Map<dynamic, dynamic> map) {
+    final name = map['contactName'] as String? ?? 'Someone in your circle';
+    return TripAck(
+      contactId: map['contactId'] as String? ?? name,
+      contactName: name,
+      kind: map['kind'] as String? ?? 'on_my_way',
+    );
+  }
+
+  /// The same words as the server's notice, so the two are not shown one after the other.
+  String get text => switch (kind) {
+        'checking' => '$contactName is checking on you.',
+        'reached' => '$contactName has reached you.',
+        _ => '$contactName is on the way.',
+      };
 }
 
 /// What the server has pushed for the active trip.
@@ -31,15 +49,19 @@ class TripSocketState {
   /// The ack that just arrived; changes on every 'ack' event, even a repeat.
   final TripAck? latestAck;
 
-  const TripSocketState({this.tripId, this.status, this.position, this.acks = const [], this.latestAck});
+  /// When the server stops waiting for the check-in answer, by this phone's clock.
+  final DateTime? checkinEndsAt;
 
-  TripSocketState copyWith({String? status, LatLng? position, List<TripAck>? acks, TripAck? latestAck}) {
+  const TripSocketState({this.tripId, this.status, this.position, this.acks = const [], this.latestAck, this.checkinEndsAt});
+
+  TripSocketState copyWith({String? status, LatLng? position, List<TripAck>? acks, TripAck? latestAck, DateTime? checkinEndsAt}) {
     return TripSocketState(
       tripId: tripId,
       status: status ?? this.status,
       position: position ?? this.position,
       acks: acks ?? this.acks,
       latestAck: latestAck ?? this.latestAck,
+      checkinEndsAt: checkinEndsAt ?? this.checkinEndsAt,
     );
   }
 }
@@ -75,16 +97,15 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     socket.on('status', (data) {
       if (!_isCurrent(socket)) return;
       final next = (data as Map<dynamic, dynamic>)['state'] as String?;
-      if (next != null) _applyStatus(next);
+      if (next == null) return;
+      _applyStatus(next);
+      // Fetches how long there is to answer.
+      if (next == 'checkin_due') unawaited(_pulse(socket, tripId));
     });
     socket.on('ack', (data) {
       if (!_isCurrent(socket)) return;
-      final map = data as Map<dynamic, dynamic>;
-      final ack = TripAck(
-        (map['contactName'] as String?) ?? 'Someone in your circle',
-        (map['at'] as String?) ?? DateTime.now().toUtc().toIso8601String(),
-      );
-      final others = state.acks.where((a) => a.contactName != ack.contactName);
+      final ack = TripAck.fromMap(data as Map<dynamic, dynamic>);
+      final others = state.acks.where((a) => a.contactId != ack.contactId);
       state = state.copyWith(acks: [ack, ...others], latestAck: ack);
     });
     socket.on('location', (data) {
@@ -100,16 +121,32 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
     socket.connect();
   }
 
+  /// Tells the server now that location was switched off or on, without waiting for the next beat.
+  void reportLocation() {
+    final socket = _socket;
+    final tripId = state.tripId;
+    if (socket != null && tripId != null) unawaited(_pulse(socket, tripId));
+  }
+
+  Map<String, dynamic> _locationReport() => switch (_ref.read(locationBatchServiceProvider).state.status) {
+        GpsStatus.denied || GpsStatus.serviceDisabled => {'locationOff': true},
+        GpsStatus.on => {'locationOff': false},
+        GpsStatus.off || GpsStatus.starting => const {},
+      };
+
   Future<void> _pulse(io.Socket socket, String tripId) async {
     if (!_isCurrent(socket)) return;
     final revision = ++_statusRevision;
     try {
       final result = await _ref.read(apiClientProvider).request(
-        'POST', '/trips/$tripId/heartbeat', timeout: const Duration(seconds: 10),
+        'POST', '/trips/$tripId/heartbeat', body: _locationReport(), timeout: const Duration(seconds: 10),
       );
       if (!_isCurrent(socket) || revision != _statusRevision) return;
       final next = result['status'];
       if (next is String && next != state.status) _applyStatus(next);
+      if (result['checkinEndsInMs'] case final num ms) {
+        state = state.copyWith(checkinEndsAt: DateTime.now().add(Duration(milliseconds: ms.round())));
+      }
     } catch (error) {
       debugPrint('Trip heartbeat unavailable: ${error.runtimeType}');
     }
@@ -123,7 +160,9 @@ class TripSocketNotifier extends StateNotifier<TripSocketState> {
   void _applyStatus(String next) {
     _statusRevision++;
     _ref.read(checkinDueProvider.notifier).state = next == 'checkin_due';
-    state = state.copyWith(status: next);
+    // The answers were to an SOS that is now stopped.
+    final stopped = state.status == 'sos' && next != 'sos';
+    state = state.copyWith(status: next, acks: stopped ? const [] : null);
   }
 
   /// Joins with the access token as it is right now. An expired token gets one refresh and a retry.

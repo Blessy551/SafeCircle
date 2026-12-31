@@ -11,6 +11,8 @@ import 'package:safecircle/services/trip_socket/trip_socket.dart';
 
 /// A server where trip t1 has already ended, so an SOS on it opens emergency trip t2.
 class _FakeApi extends ApiClient {
+  final sosBodies = <Map<String, dynamic>?>[];
+
   @override
   String? get accessToken => 'test';
 
@@ -20,6 +22,7 @@ class _FakeApi extends ApiClient {
   @override
   Future<Map<String, dynamic>> request(String method, String path,
       {Map<String, dynamic>? body, bool auth = true, Duration? timeout}) async {
+    if (path.endsWith('/sos')) sosBodies.add(body);
     return switch (path) {
       '/trips/t1/sos' => {'trip': _trip('t2', 'sos')},
       '/trips' => {'trips': [_trip('t2', 'sos')]},
@@ -116,6 +119,7 @@ void main() {
     await _settle(tester);
 
     expect(container.read(activeTripProvider)?['_id'], 't2');
+    expect((container.read(apiClientProvider) as _FakeApi).sosBodies.single?['triggeredBy'], 'shake');
     await _close(tester);
   });
 

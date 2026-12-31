@@ -13,6 +13,7 @@ import '../trip/trip_actions.dart';
 import 'change_pin_screen.dart';
 import 'check_pins_screen.dart';
 import 'edit_profile_dialog.dart';
+import 'forgot_pin_screen.dart';
 import 'nav_side_picker.dart';
 import 'pin_setup_screen.dart';
 import '../../core/widgets/nav_pill_room.dart';
@@ -271,6 +272,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       label: const Text('Check my PINs'),
                     ),
                     const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(builder: (_) => const ForgotPinScreen()),
+                      ),
+                      child: const Text('Forgot your safe PIN?'),
+                    ),
+                    const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: () async {
                         if (await confirmSafety(context, ref)) _showMessage('Safety confirmed.');
@@ -324,7 +332,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: [
                   Text('Getting started', style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 4),
-                  const Text('See again what Safe Circle does and where everything is.'),
+                  const Text('See again what Cove does and where everything is.'),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: _replayTour,
@@ -423,7 +431,7 @@ class _ProfileCard extends StatelessWidget {
   }
 }
 
-/// Whether the phone lets SafeCircle show notifications. Only the system settings can change that.
+/// Whether the phone lets Cove show notifications. Only the system settings can change that.
 class _NotificationsRow extends StatefulWidget {
   final PermissionGateway gateway;
 

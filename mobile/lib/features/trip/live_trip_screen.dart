@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -109,30 +108,35 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
     if (ended && mounted) context.go('/home');
   }
 
-  void _showShareLinks(List<Map<String, dynamic>> links) {
+  /// Names only. The addresses would show whoever holds the phone what the circle sees, a silent
+  /// SOS included.
+  void _showFollowers(List<Map<String, dynamic>> links) {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppTokens.background,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Share links', style: Theme.of(ctx).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            ...links.map((link) => ListTile(
-                  title: Text(link['contactName'] as String),
-                  subtitle: Text(link['url'] as String),
-                  trailing: ElevatedButton(
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: link['url'] as String));
-                      Navigator.pop(ctx);
-                    },
-                    child: const Text('Copy'),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(ref.read(stringsProvider).followers, style: Theme.of(ctx).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              Text(links.isEmpty
+                  ? 'The names could not be loaded. Your circle still gets its own link to this trip.'
+                  : 'Each person got their own link to this trip by email or SMS.'),
+              const SizedBox(height: 12),
+              for (final link in links)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    link['contactName'] as String? ?? 'Circle member',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
-                )),
-          ],
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -153,7 +157,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       case GpsStatus.denied:
         return 'Location is blocked, so your circle cannot follow you. Allow location for this app, then tap Retry.';
       case GpsStatus.serviceDisabled:
-        return 'Location is turned off on this device. Turn it on, then tap Retry.';
+        return 'Location is turned off on this device, so your circle cannot follow you. Turn it on to carry on sharing.';
       case GpsStatus.off:
         return 'GPS is off for this trip.';
     }
@@ -198,8 +202,9 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       );
     }
 
-    final dest = trip['destination'] as Map<String, dynamic>;
-    final destLatLng = LatLng((dest['lat'] as num).toDouble(), (dest['lng'] as num).toDouble());
+    // Null on a trip started without a destination.
+    final dest = trip['destination'] as Map<String, dynamic>?;
+    final destLatLng = dest == null ? null : LatLng((dest['lat'] as num).toDouble(), (dest['lng'] as num).toDouble());
     final links = List<Map<String, dynamic>>.from((trip['shareLinks'] as List?) ?? []);
     final sharedWith = sharedWithText(
       circleIds: [for (final id in (trip['circleIds'] as List?) ?? const []) '$id'],
@@ -217,15 +222,21 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       controller: _mapController,
       destination: destLatLng,
       emergency: trip['emergencySosId'] != null,
-      destinationLabel: dest['label'] as String? ?? 'your destination',
+      destinationLabel: dest?['label'] as String? ?? 'your destination',
       me: myPos,
+      bearing: myPos == null
+          ? null
+          : travelBearing(path, myPos, heading: gps.position?.heading, speed: gps.position?.speed),
       path: path,
       onReady: () => _mapReady = true,
       following: _following,
       onUserMoved: _onUserMovedMap,
       onZoomIn: () => _zoomBy(1),
       onZoomOut: () => _zoomBy(-1),
-      onRecenter: () => _recenter(myPos ?? destLatLng),
+      onRecenter: () {
+        final target = myPos ?? destLatLng;
+        if (target != null) _recenter(target);
+      },
     );
 
     final primary = <Widget>[
@@ -245,7 +256,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       TripStatusCard(
         trip: trip,
         status: live.status ?? trip['status'] as String?,
-        arrivedLabel: s.markArrivedSafe,
+        arrivedLabel: dest == null ? "I'm safe, end trip" : s.markArrivedSafe,
         onArrived: _markArrivedSafe,
         compact: context.screenSize == ScreenSize.mobile,
       ),
@@ -271,7 +282,7 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final ack in live.acks)
-                  Text('${ack.contactName} is on the way', style: const TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w700, fontSize: 18)),
+                  Text(ack.text, style: const TextStyle(color: AppTokens.navy, fontWeight: FontWeight.w700, fontSize: 18)),
               ],
             ),
           ),
@@ -280,9 +291,9 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
       const SizedBox(height: 12),
       _ButtonPair(
         first: OutlinedButton.icon(
-          onPressed: () => _showShareLinks(links),
-          icon: const Icon(LucideIcons.share2),
-          label: Text(s.shareLinks),
+          onPressed: () => _showFollowers(links),
+          icon: const Icon(LucideIcons.users),
+          label: Text(s.followers),
         ),
         second: OutlinedButton.icon(
           onPressed: () => context.push('/fake-call'),
@@ -339,9 +350,11 @@ class _LiveTripScreenState extends ConsumerState<LiveTripScreen> {
 
 class _TripMap extends StatelessWidget {
   final MapController controller;
-  final LatLng destination;
+  /// Null on a trip started without a destination.
+  final LatLng? destination;
   final String destinationLabel;
   final LatLng? me;
+  final double? bearing;
   final List<List<LatLng>> path;
   final bool emergency;
   final VoidCallback onReady;
@@ -356,6 +369,7 @@ class _TripMap extends StatelessWidget {
     required this.destination,
     required this.destinationLabel,
     required this.me,
+    required this.bearing,
     required this.path,
     required this.emergency,
     required this.onReady,
@@ -368,11 +382,15 @@ class _TripMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (emergency && me == null) {
+    final destination = emergency ? null : this.destination;
+    final centre = me ?? destination;
+    if (centre == null) {
       return const Center(child: Text('Waiting for GPS location.'));
     }
     return Semantics(
-      label: emergency ? 'Live SOS map' : 'Live trip map heading to $destinationLabel',
+      label: emergency
+          ? 'Live SOS map'
+          : destination == null ? 'Live trip map' : 'Live trip map heading to $destinationLabel',
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppTokens.cardRadius),
@@ -385,7 +403,7 @@ class _TripMap extends StatelessWidget {
               child: FlutterMap(
                 mapController: controller,
                 options: MapOptions(
-                  initialCenter: me ?? destination,
+                  initialCenter: centre,
                   initialZoom: 15,
                   minZoom: _minZoom,
                   maxZoom: _maxZoom,
@@ -401,10 +419,15 @@ class _TripMap extends StatelessWidget {
                     PolylineLayer(polylines: [for (final line in path) Polyline(points: line, strokeWidth: 5, color: AppTokens.navy)]),
                   MarkerLayer(
                     markers: [
-                      if (!emergency)
+                      if (destination != null)
                         Marker(point: destination, width: 36, height: 36, child: const MapBadge(destination: true)),
                       if (me != null)
-                        Marker(point: me!, width: 34, height: 34, child: MapBadge(sos: emergency)),
+                        Marker(
+                          point: me!,
+                          width: MapBadge.personSize,
+                          height: MapBadge.personSize,
+                          child: MapBadge(sos: emergency, bearing: bearing),
+                        ),
                     ],
                   ),
                   const MapCredit(),

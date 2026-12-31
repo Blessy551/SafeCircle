@@ -41,19 +41,37 @@ describe('refresh token grace window', () => {
     expect((await refresh(b.body.refreshToken)).status).toBe(200);
   });
 
-  it('treats a token reused 31 s after rotation as stolen and revokes every session', async () => {
+  const later = (ms: number) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + ms);
+  };
+
+  it('keeps the session when the answer to a refresh was lost, however long the retry takes', async () => {
+    const { refreshToken } = await signIn();
+    const lost = await refresh(refreshToken);
+    expect(lost.status).toBe(200);
+
+    later(10 * 60_000);
+    const retry = await refresh(refreshToken);
+    expect(retry.status).toBe(200);
+    expect((await refresh(retry.body.refreshToken)).status).toBe(200);
+    // Nobody should hold the lost one, so using it ends every session.
+    expect((await refresh(lost.body.refreshToken)).status).toBe(401);
+    expect((await refresh(retry.body.refreshToken)).status).toBe(401);
+  });
+
+  it('treats a token as stolen once its replacement is in use, and revokes every session', async () => {
     const { refreshToken } = await signIn();
     const rotated = await refresh(refreshToken);
-    expect(rotated.status).toBe(200);
+    const current = await refresh(rotated.body.refreshToken);
+    expect(current.status).toBe(200);
 
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.now() + 31_000);
-
+    later(31_000);
     const reuse = await refresh(refreshToken);
     expect(reuse.status).toBe(401);
     expect(reuse.body.error.code).toBe('INVALID_REFRESH_TOKEN');
     // The legitimate newer token is gone too.
-    expect((await refresh(rotated.body.refreshToken)).status).toBe(401);
+    expect((await refresh(current.body.refreshToken)).status).toBe(401);
   });
 
   it('still logs out', async () => {

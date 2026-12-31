@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// The Safe Circle palette: calm when nothing is wrong, loud when it is.
+/// The Cove palette: calm when nothing is wrong, loud when it is.
 /// Four quiet colours carry the whole app (Space Cadet, Slate Gray, Tan, Coffee) on a
 /// warm cream page; Caput Mortuum is held back for SOS alone. Old token names stay so
 /// every screen keeps working.

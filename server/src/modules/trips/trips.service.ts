@@ -4,7 +4,7 @@ import { env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import { isDemoEmail } from '../../lib/demo.js';
 import { emitToOwner, emitToTrip, emitToWatchers } from '../../realtime/socket.js';
-import { scheduleTimer } from '../../timers/timerService.js';
+import { cancelTimersForTrip, scheduleTimer } from '../../timers/timerService.js';
 import { TimerModel } from '../../timers/timers.model.js';
 import { AlertModel } from '../../alerts/alerts.model.js';
 import { UserModel } from '../auth/auth.model.js';
@@ -60,6 +60,29 @@ function assertObjectId(id: string, label: string): void {
   }
 }
 
+/** On a trip without a destination, staying in one place this long asks "Are you safe?". */
+export const STALL_AFTER_MS = 20 * 60 * 1000;
+
+/** Sets the one pending stall check of a trip. */
+export async function scheduleStallCheck(tripId: string, dueAt: Date): Promise<void> {
+  await cancelTimersForTrip(tripId, ['stall_check']);
+  await scheduleTimer('stall_check', tripId, dueAt);
+}
+
+/**
+ * Runs whenever a trip becomes active. Arms the check-in at the arrival time, or at once if that
+ * has passed. A trip without one is asked once a day instead, so a forgotten trip never shares a
+ * location without end. A trip without a destination is also watched for a stall.
+ */
+export async function scheduleSafetyChecks(
+  trip: Pick<ITrip, '_id' | 'expectedArrival' | 'destination'>,
+): Promise<void> {
+  if (!trip.destination) await scheduleStallCheck(String(trip._id), new Date(Date.now() + STALL_AFTER_MS));
+  const eta = trip.expectedArrival?.getTime() ?? null;
+  const dueAt = eta === null ? Date.now() + HOURS_24_MS : Math.max(eta, Date.now());
+  await scheduleTimer('eta_due', String(trip._id), new Date(dueAt), { eta });
+}
+
 export async function startTrip(
   userId: string,
   input: {
@@ -69,8 +92,8 @@ export async function startTrip(
     buddyContactId?: string | null;
     buddyUserId?: string | null;
     origin?: { lat: number; lng: number };
-    destination: { lat: number; lng: number; label: string };
-    expectedArrival: string;
+    destination?: { lat: number; lng: number; label: string } | null;
+    expectedArrival?: string | null;
     note?: string;
     travelMode?: TravelMode;
     pin?: string;
@@ -118,10 +141,10 @@ export async function startTrip(
     }
   }
 
-  const expectedArrival = new Date(input.expectedArrival);
+  const expectedArrival = input.expectedArrival ? new Date(input.expectedArrival) : null;
   const now = new Date();
   let checkinWindowMs: number | null = null;
-  if (input.origin) {
+  if (input.origin && input.destination) {
     const unusual = await isUnusualHourForRoute(
       userId,
       input.origin,
@@ -142,7 +165,7 @@ export async function startTrip(
     circleIds,
     buddyUserId: input.buddyUserId || null,
     origin: input.origin ?? null,
-    destination: input.destination,
+    destination: input.destination ?? null,
     expectedArrival,
     note: input.note || null,
     travelMode: input.travelMode ?? null,
@@ -161,8 +184,11 @@ export async function startTrip(
 
   const shareLinks = await ensureShareLinks(trip, { pin: input.pin });
   await Promise.all([
-    scheduleTimer('eta_due', String(trip._id), expectedArrival, { eta: expectedArrival.getTime() }),
-    scheduleTimer('trip_expire', String(trip._id), new Date(expectedArrival.getTime() + HOURS_12_MS)),
+    scheduleSafetyChecks(trip),
+    // Without an arrival time the daily check-in decides, so a long trip is not cut off.
+    ...(expectedArrival
+      ? [scheduleTimer('trip_expire', String(trip._id), new Date(expectedArrival.getTime() + HOURS_12_MS))]
+      : []),
     scheduleTimer('trip_stale', String(trip._id), new Date(now.getTime() + STALE_AFTER_MS)),
   ]);
 
@@ -182,15 +208,29 @@ export async function listTrips(userId: string): Promise<Array<ReturnType<ITrip[
   return trips.map((t) => ({ ...t.toJSON(), isDemo }));
 }
 
-export async function recordContact(userId: string, tripId: string) {
+export async function recordContact(userId: string, tripId: string, locationOff?: boolean) {
   assertObjectId(tripId, 'trip');
   // Heartbeats never extend the ETA, reset stale-trip timers or reveal duress.
   const trip = await TripModel.findOneAndUpdate(
     { _id: tripId, userId, status: { $in: OPEN_STATUSES }, 'duress.shownStatus': { $ne: 'hidden' } },
     { $max: { lastContactAt: new Date() } },
     { returnDocument: 'after', timestamps: false },
-  ).select('status duress');
-  return { status: shownStatus(trip ?? await getTrip(userId, tripId)) };
+  ).select('status duress locationOffAt');
+  const status = shownStatus(trip ?? await getTrip(userId, tripId));
+  // Keeps the time it started. App versions that do not say change nothing.
+  if (trip && locationOff && !trip.locationOffAt) {
+    await TripModel.updateOne(
+      { _id: trip._id, locationOffAt: null }, { $set: { locationOffAt: new Date() } }, { timestamps: false },
+    );
+  } else if (trip?.locationOffAt && locationOff === false) {
+    await TripModel.updateOne({ _id: trip._id }, { $unset: { locationOffAt: 1 } }, { timestamps: false });
+  }
+  if (status !== 'checkin_due') return { status };
+  // The step under way now, so the countdown on the phone matches the server. None under duress.
+  const step = await TimerModel.findOne({
+    tripId, type: { $in: ['checkin_reprompt', 'checkin_buddy', 'checkin_alert'] }, status: 'pending',
+  }).sort({ dueAt: 1 });
+  return { status, ...(step ? { checkinEndsInMs: Math.max(0, step.dueAt.getTime() - Date.now()) } : {}) };
 }
 
 export async function getTrip(userId: string, tripId: string): Promise<ITrip> {

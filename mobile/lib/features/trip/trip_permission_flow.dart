@@ -82,8 +82,8 @@ class _Disclosure {
 
 const _locationDisclosure = _Disclosure(
   icon: LucideIcons.mapPin,
-  title: 'SafeCircle uses your location during a trip',
-  body: 'While a trip is running, SafeCircle collects your precise location and shares it with the '
+  title: 'Cove uses your location during a trip',
+  body: 'While a trip is running, Cove collects your precise location and shares it with the '
       'circles you picked, so they can follow you until you arrive. It keeps doing this while the '
       'screen is off or you use other apps, with a notification showing, and stops when the trip '
       'ends. If you press SOS, your location goes to everyone in your circles.\n\n'
@@ -94,8 +94,8 @@ const _locationDisclosure = _Disclosure(
 
 const _locationBlocked = _Disclosure(
   icon: LucideIcons.mapPinOff,
-  title: 'Location is off for SafeCircle',
-  body: 'A trip needs your location so your circle can follow you. Allow location for SafeCircle in '
+  title: 'Location is off for Cove',
+  body: 'A trip needs your location so your circle can follow you. Allow location for Cove in '
       'app settings, then start the trip again.\n\nSOS still works without location.',
   primary: 'Open app settings',
   secondary: 'Close',
@@ -112,7 +112,7 @@ const _locationOff = _Disclosure(
 const _notifications = _Disclosure(
   icon: LucideIcons.bell,
   title: 'Allow trip notifications',
-  body: 'SafeCircle shows a notification while a trip is running, so you always know your location is '
+  body: 'Cove shows a notification while a trip is running, so you always know your location is '
       'being shared. It also uses notifications for check-ins. Without them you may miss a check-in.',
   primary: 'Continue',
   secondary: 'Skip',
@@ -121,7 +121,7 @@ const _notifications = _Disclosure(
 const _circleNotifications = _Disclosure(
   icon: LucideIcons.bell,
   title: 'Allow notifications',
-  body: 'SafeCircle tells you when someone in your circle needs help, even when the app is closed.',
+  body: 'Cove tells you when someone in your circle needs help, even when the app is closed.',
   primary: 'Continue',
   secondary: 'Skip',
 );
@@ -130,7 +130,7 @@ const _battery = _Disclosure(
   icon: LucideIcons.batteryCharging,
   title: 'Keep your trip running',
   body: 'Some phones stop apps to save battery, which can stop your trip halfway. On the next screen, '
-      'find SafeCircle and choose "Don\'t optimise" or "Unrestricted". You can skip this.',
+      'find Cove and choose "Don\'t optimise" or "Unrestricted". You can skip this.',
   primary: 'Open battery settings',
   secondary: 'Skip',
   makerSteps: true,
@@ -138,13 +138,13 @@ const _battery = _Disclosure(
 
 /// Settings paths differ by maker and change between versions; these are the usual ones.
 const makerBatterySteps = <(String, String)>[
-  ('Samsung', 'Settings > Apps > SafeCircle > Battery > Unrestricted. Then Settings > Battery > '
-      'Background usage limits: make sure SafeCircle is not under Sleeping or Deep sleeping apps.'),
-  ('OnePlus', 'Settings > Apps > SafeCircle > Battery usage: turn on Allow background activity. '
-      'In Recents, lock the SafeCircle card.'),
-  ('Poco / Xiaomi', 'Settings > Apps > Manage apps > SafeCircle: turn on Autostart, and set Battery '
-      'saver to No restrictions. In Recents, lock the SafeCircle card.'),
-  ('Nothing', 'Settings > Apps > SafeCircle > Battery > Unrestricted.'),
+  ('Samsung', 'Settings > Apps > Cove > Battery > Unrestricted. Then Settings > Battery > '
+      'Background usage limits: make sure Cove is not under Sleeping or Deep sleeping apps.'),
+  ('OnePlus', 'Settings > Apps > Cove > Battery usage: turn on Allow background activity. '
+      'In Recents, lock the Cove card.'),
+  ('Poco / Xiaomi', 'Settings > Apps > Manage apps > Cove: turn on Autostart, and set Battery '
+      'saver to No restrictions. In Recents, lock the Cove card.'),
+  ('Nothing', 'Settings > Apps > Cove > Battery > Unrestricted.'),
 ];
 
 class _DisclosurePage extends StatelessWidget {

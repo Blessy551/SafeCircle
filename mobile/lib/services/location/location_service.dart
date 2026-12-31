@@ -88,6 +88,10 @@ class LocationBatchService {
       if (session == _session && id == tripId) _emit(_state.copyWith(lastSentAt: DateTime.now()));
     });
     _emit(const GpsState(status: GpsStatus.starting));
+    _flushTimer = Timer.periodic(interval, (_) {
+      unawaited(_checkAccess());
+      unawaited(flushBatch());
+    });
 
     final enabled = await Geolocator.isLocationServiceEnabled();
     if (session != _session) return GpsStatus.off;
@@ -124,13 +128,51 @@ class LocationBatchService {
     }
 
     if (session != _session) return GpsStatus.off;
-    _posSub = Geolocator.getPositionStream(locationSettings: tripLocationSettings())
-        .listen((pos) { if (session == _session) _record(pos); }, onError: (Object e) => debugPrint('Location stream error: $e'));
+    if (_state.status == GpsStatus.on) _listen(session);
+    return _state.status;
+  }
 
-    _flushTimer = Timer.periodic(interval, (_) {
-      unawaited(flushBatch());
-    });
-    return GpsStatus.on;
+  void _listen(int session) {
+    _posSub?.cancel();
+    _posSub = Geolocator.getPositionStream(locationSettings: tripLocationSettings()).listen(
+      (pos) { if (session == _session) _record(pos); },
+      onError: (Object e) {
+        debugPrint('Location stream error: $e');
+        if (session == _session) unawaited(_checkAccess());
+      },
+    );
+  }
+
+  /// Location can be switched off, or on again, in the middle of a trip. Nothing tells the app
+  /// reliably on every phone, so this looks with every upload and picks up where it stopped.
+  Future<void> _checkAccess() async {
+    final session = _session;
+    final before = _state.status;
+    if (before == GpsStatus.off || before == GpsStatus.starting) return;
+    final GpsStatus now;
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        now = GpsStatus.serviceDisabled;
+      } else {
+        now = switch (await Geolocator.checkPermission()) {
+          LocationPermission.always || LocationPermission.whileInUse => GpsStatus.on,
+          LocationPermission.deniedForever => GpsStatus.denied,
+          // Some browsers answer this while they do share the location.
+          _ => before == GpsStatus.on ? GpsStatus.on : GpsStatus.denied,
+        };
+      }
+    } catch (e) {
+      debugPrint('Could not check location access: $e');
+      return;
+    }
+    if (session != _session || _state.status != before || now == before) return;
+    _emit(_state.copyWith(status: now));
+    if (now == GpsStatus.on) {
+      _listen(session);
+    } else {
+      unawaited(_posSub?.cancel());
+      _posSub = null;
+    }
   }
 
   void _record(Position pos) {

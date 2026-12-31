@@ -1,8 +1,8 @@
-# SafeCircle privacy policy
+# Cove privacy policy
 
 Last updated: 31 December 2026. Contact: slipstream.dev.40839@gmail.com.
 
-SafeCircle lets you share a trip with the people in your circles and send an SOS to them. This policy says what the app collects, why, where it goes and how long it is kept. It describes the website (traveller app and live trip page) and the Android app.
+Cove lets you share a trip with the people in your circles and send an SOS to them. This policy says what the app collects, why, where it goes and how long it is kept. It describes the website (traveller app and live trip page) and the Android app.
 
 ## What we collect
 
@@ -36,7 +36,7 @@ The Android app asks for location only while you use it, and keeps sharing durin
 
 - People in your circles: trips you share with their circle, your live location during those trips, and every SOS. An SOS goes to everyone in all your circles.
 - Email-only people: alerts about your own trips only.
-- Service providers that run SafeCircle:
+- Service providers that run Cove:
   - Amazon Web Services (AWS), Mumbai region (ap-south-1): hosts the server and database. If AWS email and text messages are turned on, alerts are sent through Amazon SES and SNS.
   - Brevo (SMTP): sends alert and verification emails. TODO: confirm which provider is live in production (Brevo SMTP or Amazon SES).
   - Google Firebase Cloud Messaging (Android app only): delivers notifications to your phone. Google receives a device token that identifies the app on your phone, and the text of each notification. We delete the token when you sign out or delete your account.
@@ -68,7 +68,7 @@ All traffic uses HTTPS. Passwords and PINs are hashed. Live trip links are long 
 
 ## Children
 
-SafeCircle can be used by people aged 13 and over, including people under 18. We collect the same information from every user, as described above. We do not sell personal information or show ads. If you are under 18, we encourage you to use SafeCircle with a parent or guardian's knowledge.
+Cove can be used by people aged 13 and over, including people under 18. We collect the same information from every user, as described above. We do not sell personal information or show ads. If you are under 18, we encourage you to use Cove with a parent or guardian's knowledge.
 
 ## Changes
 

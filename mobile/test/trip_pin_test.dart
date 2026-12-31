@@ -45,7 +45,7 @@ class _FakeApi extends ApiClient {
     if (path == '/me/sos') {
       return {'trip': {..._trip, 'status': 'sos', 'emergencySosId': 'e1'}};
     }
-    if (method == 'PUT' && path == '/me') {
+    if ((method == 'PUT' && path == '/me') || path == '/me/pin/reset') {
       return {
         'user': {'name': 'Ananya', 'hasSafePin': true, 'hasDuressPin': true},
       };
@@ -391,6 +391,23 @@ void main() {
     await tester.enterText(_field('Current safe PIN'), '1357');
     await _tap(tester, 'Save duress PIN');
     expect(api.sent('PUT /me').single, {'duressPin': '9753', 'currentPin': '1357'});
+    await _close(tester);
+  });
+
+  testWidgets('a forgotten safe PIN is replaced with the password and an emailed code', (tester) async {
+    final api = _FakeApi();
+    await _open(tester, api);
+    await _visit(tester, '/settings');
+    await _tap(tester, 'Forgot your safe PIN?');
+    await tester.enterText(_field('Account password'), 'password123');
+    await _tap(tester, 'Email me a code');
+    expect(api.sent('POST /me/pin/forgot').single, {'password': 'password123'});
+
+    await tester.enterText(_field('6-digit code'), '123456');
+    await tester.enterText(_field('New safe PIN (4 to 6 digits)'), '9753');
+    await tester.enterText(_field('Type it again'), '9753');
+    await _tap(tester, 'Save safe PIN');
+    expect(api.sent('POST /me/pin/reset').single, {'password': 'password123', 'code': '123456', 'safePin': '9753'});
     await _close(tester);
   });
 }

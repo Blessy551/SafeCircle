@@ -5,6 +5,8 @@ export interface IRefreshTokenEntry {
   expiresAt: Date;
   /** Set when the token was rotated. It stays usable for a short grace window. */
   replacedAt?: Date | null;
+  /** The token this one replaced. Until this one is used, that one still works. */
+  replacesHash?: string | null;
 }
 
 /** An emailed code: to prove the address, or to choose a new password. Removed once used. */
@@ -27,6 +29,7 @@ export interface IUser extends Document {
   emailVerified: boolean;
   emailCode?: IEmailCode;
   passwordReset?: IEmailCode;
+  pinReset?: IEmailCode;
   duressPinHash?: string | null;
   safePinHash?: string | null;
   pinFailedAttempts: number;
@@ -42,6 +45,7 @@ const refreshTokenSchema = new Schema<IRefreshTokenEntry>(
     tokenHash: { type: String, required: true },
     expiresAt: { type: Date, required: true },
     replacedAt: { type: Date, default: null },
+    replacesHash: { type: String, default: null },
   },
   { _id: false },
 );
@@ -67,6 +71,7 @@ const userSchema = new Schema<IUser>(
     emailVerified: { type: Boolean, default: false, required: true },
     emailCode: { type: emailCodeSchema, default: undefined },
     passwordReset: { type: emailCodeSchema, default: undefined },
+    pinReset: { type: emailCodeSchema, default: undefined },
     duressPinHash: { type: String, default: null },
     safePinHash: { type: String, default: null },
     pinFailedAttempts: { type: Number, default: 0 },

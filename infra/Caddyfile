@@ -1,4 +1,4 @@
-# SafeCircle — single DuckDNS subdomain, path-based routing
+# Cove — single DuckDNS subdomain, path-based routing
 # Automatic HTTPS via Let's Encrypt (HTTP-01 challenge)
 
 {$DOMAIN} {

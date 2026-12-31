@@ -39,12 +39,10 @@ export interface ITrip extends Document {
   /** A member of one of the trip's circles, nudged first when a check-in is missed. */
   buddyUserId?: Types.ObjectId | null;
   origin?: { lat: number; lng: number } | null;
-  destination: {
-    lat: number;
-    lng: number;
-    label: string;
-  };
-  expectedArrival: Date;
+  /** Null when the trip was started without a destination. */
+  destination?: { lat: number; lng: number; label: string } | null;
+  /** Null when the traveller set no arrival time, which only a trip without a destination allows. */
+  expectedArrival?: Date | null;
   /** Optional free-text note from the user, such as the bus they are taking. */
   note?: string | null;
   /** Null for an SOS without a trip, and when the app could not tell. */
@@ -63,6 +61,8 @@ export interface ITrip extends Document {
   duress?: TripDuress | null;
   /** Newest location, check-in or status change: a trip quiet for 24 h is stale. */
   lastContactAt?: Date;
+  /** Since when the phone reports that its location is switched off or blocked. */
+  locationOffAt?: Date;
   lastActivityAt: Date;
   /** When the one "SOS still open" reminder went out. */
   sosReminderAt?: Date | null;
@@ -99,8 +99,8 @@ const tripSchema = new Schema<ITrip>(
     buddyUserId: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     pickedCircleIds: { type: [{ type: Schema.Types.ObjectId, ref: 'Circle' }], default: undefined },
     origin: { ...privateField<ITrip['origin']>('origin'), default: null },
-    destination: privateField<ITrip['destination']>('destination', true),
-    expectedArrival: { type: Date, required: true },
+    destination: { ...privateField<ITrip['destination']>('destination'), default: null },
+    expectedArrival: { type: Date, default: null },
     note: { type: String, trim: true, maxlength: 280, default: null },
     travelMode: { type: String, enum: [...TRAVEL_MODES, null], default: null },
     extensions: { type: Number, default: 0 },
@@ -119,6 +119,7 @@ const tripSchema = new Schema<ITrip>(
     enforceSingleTrip: { type: Boolean, select: false },
     emergencySosId: { type: String, default: undefined },
     lastContactAt: Date,
+    locationOffAt: Date,
     lastActivityAt: { type: Date, default: () => new Date() },
     sosReminderAt: { type: Date, default: null },
     sosStopId: { type: String, default: null },
@@ -144,6 +145,7 @@ const tripSchema = new Schema<ITrip>(
         delete ret.extensionIds;
         delete ret.activeCheckinId;
         delete ret.lastContactAt;
+        delete ret.locationOffAt;
         delete ret.duress;
         // Server bookkeeping; under duress even its name would hint at an SOS.
         delete ret.sosReminderAt;

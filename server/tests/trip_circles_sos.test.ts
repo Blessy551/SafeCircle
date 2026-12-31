@@ -205,8 +205,8 @@ describe('losing access', () => {
   it('leaving a circle revokes the link, unless another circle of the trip still has them', async () => {
     const { riya, dad, mom, a, b } = await world();
     const { links } = await startTrip(riya, [a, b]);
-    await request(app).post(`/circles/${a}/leave`).set(auth(dad.token));
-    await request(app).post(`/circles/${a}/leave`).set(auth(mom.token));
+    await request(app).post(`/circles/${a}/leave`).set(auth(dad.token)).send({ pin: '1357' });
+    await request(app).post(`/circles/${a}/leave`).set(auth(mom.token)).send({ pin: '1357' });
     await until(async () => (await request(app).get(`/share/${links.find((l) => l.contactId === mom.id)!.token}`)).status === 410);
     // Dad is still in B, which the trip is shared with.
     expect((await request(app).get(`/share/${links.find((l) => l.contactId === dad.id)!.token}`)).status).toBe(200);

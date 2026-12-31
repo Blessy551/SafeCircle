@@ -42,9 +42,10 @@ interface ShareViewData {
     /** The duress PIN was used: nobody should call the traveller. */
     silent?: boolean;
     emergency?: boolean;
-    destination: { lat: number; lng: number; label: string };
+    /** Null when the trip was started without a destination. */
+    destination: { lat: number; lng: number; label: string } | null;
     travelMode?: keyof typeof TRAVEL_TEXT | null;
-    expectedArrival: string;
+    expectedArrival: string | null;
     startedAt: string;
     updatedAt: string;
   };
@@ -230,7 +231,7 @@ export function CircleView() {
         }
       } catch {
         if (revision !== viewRevision.current) return;
-        showTransientError('Unable to reach SafeCircle. Check your internet connection and try again.');
+        showTransientError('Unable to reach Cove. Check your internet connection and try again.');
       }
     },
     [token],
@@ -310,6 +311,8 @@ export function CircleView() {
             kind: 'ready',
             data: {
               ...prev.data,
+              // The answers were to an SOS that is now stopped.
+              acks: prev.data.trip.status === 'sos' && st.state !== 'sos' ? [] : prev.data.acks,
               trip: {
                 ...prev.data.trip,
                 status: st.state,
@@ -399,7 +402,7 @@ export function CircleView() {
         body?.error?.message ?? 'Could not send your update. Please try again.',
       );
     } catch {
-      setAckError('Could not reach SafeCircle. Check your internet connection and try again.');
+      setAckError('Could not reach Cove. Check your internet connection and try again.');
     } finally {
       setAckSending(false);
     }
@@ -418,7 +421,7 @@ export function CircleView() {
       <header className="sc-appbar">
         <div className="sc-brand">
           <img src={`${import.meta.env.BASE_URL}safecircle.svg`} alt="" width={32} height={32} />
-          <span>SafeCircle</span>
+          <span>Cove</span>
         </div>
         {screen.kind === 'ready' && (
           <span
@@ -560,7 +563,7 @@ export function CircleView() {
               </h1>
               <p style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
                 <MapPin size={18} aria-hidden="true" />
-                {!screen.data.trip.emergency && <span>Destination: {screen.data.trip.destination.label}</span>}
+                {!screen.data.trip.emergency && <span>{screen.data.trip.destination ? `Destination: ${screen.data.trip.destination.label}` : 'No destination set'}</span>}
               </p>
               {screen.data.trip.travelMode && (
                 <p style={{ margin: '4px 0', display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -585,11 +588,11 @@ export function CircleView() {
             <section aria-label="Live trip map">
               <div className="sc-map-wrap">
                 {(() => {
-                  if (screen.data.trip.emergency && !screen.data.lastLocation) return <p>Waiting for GPS location.</p>;
-                  const centerLat =
-                    screen.data.lastLocation?.lat ?? screen.data.trip.destination.lat;
-                  const centerLng =
-                    screen.data.lastLocation?.lng ?? screen.data.trip.destination.lng;
+                  const destination = screen.data.trip.emergency ? null : screen.data.trip.destination;
+                  const center = screen.data.lastLocation ?? destination;
+                  if (!center) return <p>Waiting for GPS location.</p>;
+                  const centerLat = center.lat;
+                  const centerLng = center.lng;
                   const polylinePositions = routeSegments(screen.data.route);
                   return (
                     <MapContainer
@@ -614,11 +617,8 @@ export function CircleView() {
                           pathOptions={{ color: '#25344F', weight: 4 }}
                         />
                       )}
-                      {!screen.data.trip.emergency && <CircleMarker
-                        center={[
-                          screen.data.trip.destination.lat,
-                          screen.data.trip.destination.lng,
-                        ]}
+                      {destination && <CircleMarker
+                        center={[destination.lat, destination.lng]}
                         radius={10}
                         pathOptions={{
                           color: '#25344F',
@@ -628,7 +628,7 @@ export function CircleView() {
                         }}
                       >
                         <Tooltip permanent direction="top">
-                          Destination: {screen.data.trip.destination.label}
+                          Destination: {destination.label}
                         </Tooltip>
                       </CircleMarker>}
                       {screen.data.lastLocation && (
@@ -699,7 +699,7 @@ export function CircleView() {
                     onClick={() => {
                       const loc = screen.data.lastLocation ?? screen.data.trip.destination;
                       setFollowing(true);
-                      map?.setView([loc.lat, loc.lng], map.getZoom());
+                      if (loc) map?.setView([loc.lat, loc.lng], map.getZoom());
                     }}
                     disabled={!map}
                     aria-pressed={following}
@@ -711,8 +711,8 @@ export function CircleView() {
               </div>
               <p className="sc-muted" style={{ fontSize: 14, marginTop: 8 }}>
                 {screen.data.lastLocation
-                  ? `Map text summary: ${screen.data.trip.userName} is at coordinates ${screen.data.lastLocation.lat.toFixed(4)}, ${screen.data.lastLocation.lng.toFixed(4)}${screen.data.trip.emergency ? "" : `, heading to ${screen.data.trip.destination.label}`}.`
-                  : screen.data.trip.emergency ? 'Waiting for GPS location.' : `Map text summary: Destination is ${screen.data.trip.destination.label}. Waiting for GPS location.`}
+                  ? `Map text summary: ${screen.data.trip.userName} is at coordinates ${screen.data.lastLocation.lat.toFixed(4)}, ${screen.data.lastLocation.lng.toFixed(4)}${screen.data.trip.emergency || !screen.data.trip.destination ? "" : `, heading to ${screen.data.trip.destination.label}`}.`
+                  : screen.data.trip.emergency || !screen.data.trip.destination ? 'Waiting for GPS location.' : `Map text summary: Destination is ${screen.data.trip.destination.label}. Waiting for GPS location.`}
               </p>
             </section>
 

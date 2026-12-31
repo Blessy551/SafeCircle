@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Start screen before Android 12: the SafeCircle mark on navy, no animation. -->
+<!-- Start screen before Android 12: the Cove mark on navy, no animation. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/splash_background" />
     <item>

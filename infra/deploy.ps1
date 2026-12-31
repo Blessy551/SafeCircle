@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────
-# SafeCircle — build locally, deploy to EC2 (DuckDNS)
+# Cove — build locally, deploy to EC2 (DuckDNS)
 # Single subdomain, path-based routing
 # Run from: infra/ directory in PowerShell
 # ─────────────────────────────────────────────────
@@ -139,7 +139,7 @@ MIN_ANDROID_VERSION_CODE=0
 # SMTP_PORT=587
 # SMTP_USER=
 # SMTP_PASS=
-# SMTP_FROM=SafeCircle <alerts@yourdomain.com>
+# SMTP_FROM=Cove <alerts@yourdomain.com>
 
 ENVEOF
   echo '.env created'

@@ -21,11 +21,11 @@ Uri? smsFallbackUri({
 }
 
 String smsFallbackText(String name, Map<String, dynamic>? location) {
-  final who = name.trim().isEmpty ? 'SOS from a SafeCircle user.' : 'SOS from ${name.trim()}.';
+  final who = name.trim().isEmpty ? 'SOS from a Cove user.' : 'SOS from ${name.trim()}.';
   final lat = location?['lat'];
   final lng = location?['lng'];
   final where = lat is num && lng is num
       ? ' My location: https://www.google.com/maps/search/?api=1&query=$lat,$lng.'
       : '';
-  return '$who$where Sent from SafeCircle.';
+  return '$who$where Sent from Cove.';
 }

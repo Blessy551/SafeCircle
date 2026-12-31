@@ -7,6 +7,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/page_header.dart';
 import '../../services/outbox/outbox_service.dart';
+import '../../services/trip_socket/trip_socket.dart';
 
 /// The check-in question with its answers. "Safe" ends the trip, which needs the PIN, so the host
 /// asks for it in [onSafe]. The other answers are queued through the outbox (idempotent by id).
@@ -25,22 +26,31 @@ class CheckinPanel extends ConsumerStatefulWidget {
 }
 
 class _CheckinPanelState extends ConsumerState<CheckinPanel> {
-  static const _windowSeconds = 120;
-  int _secondsLeft = _windowSeconds;
+  /// The usual time to answer. Trips at unusual hours get less.
+  static const _defaultWindow = Duration(minutes: 2);
+
+  late final Duration _window = switch (ref.read(activeTripProvider)?['checkinWindowMs']) {
+    final num ms when ms > 0 => Duration(milliseconds: ms.round()),
+    _ => _defaultWindow,
+  };
+  late DateTime _endsAt;
   Timer? _timer;
   String? _sending;
   String? _error;
 
+  int get _secondsLeft {
+    final left = (_endsAt.difference(DateTime.now()).inMilliseconds / 1000).ceil();
+    return left.clamp(0, _window.inSeconds);
+  }
+
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return;
-      if (_secondsLeft <= 0) {
-        t.cancel();
-      } else {
-        setState(() => _secondsLeft--);
-      }
+    // The panel may open late or again. The server's own deadline wins once it is known.
+    final known = ref.read(tripSocketProvider).checkinEndsAt;
+    _endsAt = known != null && known.isAfter(DateTime.now()) ? known : DateTime.now().add(_window);
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
     });
   }
 
@@ -110,6 +120,12 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
     final s = ref.watch(stringsProvider);
     final busy = _sending != null;
     final noMoreTime = ref.watch(extensionsUsedUpProvider);
+    final trip = ref.watch(activeTripProvider);
+    // Started without a destination, so there is no place to have reached.
+    final roaming = trip != null && trip['destination'] == null;
+    ref.listen(tripSocketProvider.select((t) => t.checkinEndsAt), (_, next) {
+      if (next != null) setState(() => _endsAt = next);
+    });
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -123,7 +139,7 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
               const Eyebrow('Check-in'),
               const SizedBox(height: 6),
               Text(
-                s.checkinPrompt,
+                roaming ? 'Are you safe?' : s.checkinPrompt,
                 style: AppFonts.display(const TextStyle(
                   fontSize: 28,
                   height: 1.12,
@@ -135,6 +151,8 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
               Text(
                 noMoreTime
                     ? 'You have already asked for more time twice. Confirm with your PIN to mark arrived, or ask for help.'
+                    : roaming
+                    ? 'Confirm with your PIN to end the trip, or let your circle know you are still out.'
                     : 'Confirm with your PIN to mark arrived, or let your circle know you need more time.',
                 style: AppFonts.body(const TextStyle(fontSize: 13.5, height: 1.4, color: AppTokens.inkMuted)),
               ),
@@ -172,7 +190,7 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(99),
                       child: LinearProgressIndicator(
-                        value: _secondsLeft / _windowSeconds,
+                        value: _secondsLeft / _window.inSeconds,
                         minHeight: 6,
                         color: AppTokens.accent,
                         backgroundColor: Colors.white.withValues(alpha: 0.2),

@@ -80,7 +80,7 @@ describe('an unanswered check-in', () => {
     expect(await TimerModel.countDocuments({ tripId, type: { $nin: ['trip_expire', 'trip_stale'] }, status: 'pending' })).toBe(0);
     const sent = await AlertModel.find({ tripId, reason: { $ne: 'trip_started' } });
     expect(sent.map((a) => [a.reason, a.channel, a.to])).toEqual([['missed_checkin', 'email', 'nani@example.com']]);
-    expect(sent[0].subject).toBe('SafeCircle: Riya did not answer a check-in');
+    expect(sent[0].subject).toBe('Cove: Riya did not answer a check-in');
     expect(sent[0].body).toContain('This is not an SOS.');
     expect(await SosEventModel.countDocuments({ tripId })).toBe(0);
     expect((await kinds(mom)).some((n) => n.kind === 'sos')).toBe(false);

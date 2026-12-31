@@ -3,6 +3,7 @@ import { registerCheckinAgent } from './checkinAgent.js';
 import { registerDispatcherAgent } from './dispatcherAgent.js';
 import { registerFamilyAgent } from './familyAgent.js';
 import { registerRiskAgent, setExpectedCellsResolver } from './riskAgent.js';
+import { registerStallAgent } from './stallAgent.js';
 import { registerTimerHandler } from '../timers/worker.js';
 import { getExpectedCellsForTrip, recordTripRouteProfile } from '../modules/routes/routes.service.js';
 import { checkStaleTrip, expireTrip, isTransitionConflict } from '../modules/trips/trips.service.js';
@@ -16,6 +17,7 @@ export function registerAgents(): void {
 
   setExpectedCellsResolver(getExpectedCellsForTrip);
   registerRiskAgent();
+  registerStallAgent();
   registerCheckinAgent();
   registerDispatcherAgent();
   registerFamilyAgent();

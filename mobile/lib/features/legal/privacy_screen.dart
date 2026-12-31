@@ -53,7 +53,7 @@ class PrivacyScreen extends ConsumerWidget {
     return switch (b.kind) {
       PolicyKind.title => Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: HeroCard(eyebrow: 'Safe Circle', title: b.text),
+          child: HeroCard(eyebrow: 'Cove', title: b.text),
         ),
       PolicyKind.heading => Padding(
           padding: const EdgeInsets.only(top: 20, bottom: 8),

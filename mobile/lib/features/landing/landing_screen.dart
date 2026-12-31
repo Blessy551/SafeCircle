@@ -247,7 +247,7 @@ class _BrandMark extends StatelessWidget {
         const BrandMark(size: 34),
         const SizedBox(width: 10),
         Flexible(
-          child: Text('Safe Circle',
+          child: Text('Cove',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: _serif(20, color: color)),
@@ -401,7 +401,7 @@ class _Hero extends StatelessWidget {
       decoration: AppTheme.heroDecoration(HeroTone.aqua),
       child: Stack(
         children: [
-          const Positioned(top: 0, right: 0, child: KolamMotif(size: 48, onDark: false)),
+          const Positioned(top: 0, right: 0, child: LogoMotif(size: 48, onDark: false)),
           copy,
         ],
       ),
@@ -814,7 +814,7 @@ class _Footer extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Text(
-            'SafeCircle is a safety companion for students. Share your trips with the people you trust and reach help fast if something feels wrong.',
+            'Cove is a safety companion for students. Share your trips with the people you trust and reach help fast if something feels wrong.',
             style: _inter(15, color: linkColor),
           ),
         ),
@@ -870,7 +870,7 @@ class _Footer extends StatelessWidget {
               const SizedBox(height: 48),
               Container(height: 1, color: Colors.white.withValues(alpha: 0.15)),
               const SizedBox(height: 20),
-              Text('${DateTime.now().year} SafeCircle', style: _inter(13, color: linkColor)),
+              Text('${DateTime.now().year} Cove', style: _inter(13, color: linkColor)),
             ],
           ),
         ),
