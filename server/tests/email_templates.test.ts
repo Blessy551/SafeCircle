@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderEmailContent, renderVerificationEmail } from '../src/alerts/templates.js';
+import { renderEmailContent, renderSmsBody, renderVerificationEmail } from '../src/alerts/templates.js';
 
 const base = {
   name: 'Riya',
@@ -56,6 +56,10 @@ describe('HTML alert emails', () => {
     const arrived = renderEmailContent('all_clear', { ...base, endReason: 'arrived' });
     expect(arrived.text).toContain('Riya has arrived safely.');
     expect(arrived.html).not.toContain('<a ');
+    const sosEnded = { ...base, endReason: 'sos_ended' as const };
+    expect(renderEmailContent('all_clear', sosEnded).text).toContain('has ended the SOS and is marked safe');
+    expect(renderSmsBody('all_clear', sosEnded)).toMatch(/^SafeCircle: .* has ended the SOS and is marked safe/);
+
     const cancelled = renderEmailContent('all_clear', { ...base, endReason: 'cancelled' });
     expect(cancelled.text).toContain('Riya has ended the trip and is marked safe.');
     expect(cancelled.text).not.toContain('arrived');

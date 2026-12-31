@@ -164,7 +164,9 @@ export async function notifyFollowers(
   const text =
     silent
       ? `Silent SOS: ${name} may be in danger. Do not call or text them.`
-      : NOTICE_TEXT[kind](name, trip.destination.label);
+      : kind === 'arrived' && trip.emergencySosId
+        ? `${name} ended the SOS and is marked safe.`
+        : NOTICE_TEXT[kind](name, trip.destination.label);
   const news = { text, readAt: null, createdAt: new Date() };
   const followerIds = followers.map((id) => new mongoose.Types.ObjectId(id));
   const saved = await NotificationModel.bulkWrite(
@@ -497,7 +499,7 @@ export async function activityFeed(userId: string) {
       }
       if (trip.endedAt && (trip.status === 'arrived' || trip.status === 'cancelled' || trip.status === 'expired')) {
         const ended = {
-          arrived: `${who} arrived safely at ${trip.destination.label}.`,
+          arrived: trip.emergencySosId ? `${who} ended the SOS and is marked safe.` : `${who} arrived safely at ${trip.destination.label}.`,
           cancelled: `${who} cancelled the trip.`,
           expired: `The trip ended without ${who} confirming arrival.`,
         }[trip.status];

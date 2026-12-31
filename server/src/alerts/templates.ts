@@ -12,7 +12,19 @@ export interface TemplateContext {
   /** The duress PIN was used: a call could tell the person with them that help is coming. */
   silent?: boolean;
   /** How the trip ended, for the all-clear wording. */
-  endReason?: 'arrived' | 'cancelled';
+  endReason?: 'arrived' | 'cancelled' | 'sos_ended';
+}
+
+/** One sentence for the end of a trip, the same in email and SMS. */
+function allClearLine(ctx: TemplateContext): string {
+  switch (ctx.endReason) {
+    case 'cancelled':
+      return `${ctx.name} has ended the trip and is marked safe. You no longer need to follow this trip.`;
+    case 'sos_ended':
+      return `${ctx.name} has ended the SOS and is marked safe. You do not need to do anything more.`;
+    default:
+      return `${ctx.name} has arrived safely. You no longer need to follow this trip.`;
+  }
 }
 
 export interface EmailContent {
@@ -45,7 +57,7 @@ export function renderSmsBody(reason: AlertReason, ctx: TemplateContext): string
         `SafeCircle: ${ctx.name} missed a check-in at ${ctx.time}. Please check on them: ${ctx.link}`,
       );
     case 'all_clear':
-      return clampSms(`${ctx.name} has arrived safely. You no longer need to follow this trip.`);
+      return clampSms(`SafeCircle: ${allClearLine(ctx)}`);
     case 'trip_started':
       return clampSms(`SafeCircle: ${ctx.name} started a trip at ${ctx.time}. Follow live: ${ctx.link}`);
     case 'still_unconfirmed':
@@ -317,10 +329,8 @@ export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): E
       );
     }
     case 'all_clear': {
-      const arrived = ctx.endReason !== 'cancelled';
-      const line = arrived
-        ? `${ctx.name} has arrived safely. You no longer need to follow this trip.`
-        : `${ctx.name} has ended the trip and is marked safe. You no longer need to follow this trip.`;
+      const arrived = (ctx.endReason ?? 'arrived') === 'arrived';
+      const line = allClearLine(ctx);
       return email(
         arrived ? `SafeCircle All-Clear: ${ctx.name} arrived safely` : `SafeCircle All-Clear: ${ctx.name} is marked safe`,
         { heading: arrived ? `${ctx.name} arrived safely` : `${ctx.name} is marked safe`, tone: 'safe', paragraphs: [line], buttons: [] },

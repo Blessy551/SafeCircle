@@ -6,9 +6,16 @@ export interface SummaryInput {
   reason: AlertReason;
   destinationLabel: string;
   minutesAgo?: number;
+  /** An SOS with no trip: there is no destination to name. */
+  emergency?: boolean;
 }
 
 function templateSummary(input: SummaryInput): string {
+  if (input.emergency) {
+    if (input.reason === 'sos') return `${input.name} triggered an SOS.`;
+    if (input.reason === 'all_clear') return `${input.name} ended the SOS and is marked safe.`;
+    if (input.reason === 'sos_reminder') return `The SOS from ${input.name} is still open.`;
+  }
   switch (input.reason) {
     case 'sos':
       return `${input.name} triggered an SOS while heading to ${input.destinationLabel}.`;

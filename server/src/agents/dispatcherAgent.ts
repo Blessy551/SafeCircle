@@ -1,7 +1,7 @@
 import { stillTrue } from '../alerts/alertWorker.js';
 import type { AlertChannel, AlertReason } from '../alerts/alerts.model.js';
 import { AlertModel } from '../alerts/alerts.model.js';
-import { renderEmailContent, renderSmsBody } from '../alerts/templates.js';
+import { renderEmailContent, renderSmsBody, type TemplateContext } from '../alerts/templates.js';
 import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { logger } from '../lib/logger.js';
@@ -107,7 +107,8 @@ export async function handleAlertRequested(payload: AlertRequest): Promise<void>
   const last = await lastKnownLocation(trip);
   const location = last ? { lat: last.lat, lng: last.lng } : null;
   const phone = user?.phone ?? null;
-  const endReason: 'arrived' | 'cancelled' = trip.status === 'cancelled' ? 'cancelled' : 'arrived';
+  const emergency = Boolean(trip.emergencySosId);
+  const endReason: TemplateContext['endReason'] = emergency ? 'sos_ended' : trip.status === 'cancelled' ? 'cancelled' : 'arrived';
 
   const timeStr = formatIst(new Date());
   const summary =
@@ -116,6 +117,7 @@ export async function handleAlertRequested(payload: AlertRequest): Promise<void>
       name: userName,
       reason: payload.reason,
       destinationLabel: trip.destination.label,
+      emergency,
     }));
 
   const windowKey = payload.windowKey ?? 'default';
@@ -169,7 +171,9 @@ export async function handleAlertRequested(payload: AlertRequest): Promise<void>
       html: email.html,
       idempotencyKey: `${key}:email`,
     });
-    if (SMS_REASONS.has(payload.reason) && r.phone) {
+    // The all-clear goes by SMS to those who got the SOS by SMS, not after a missed check-in.
+    const bySms = SMS_REASONS.has(payload.reason) || (payload.reason === 'all_clear' && !payload.emailOnlyPeople);
+    if (bySms && r.phone) {
       docs.push({ ...base, channel: 'sms', to: r.phone, body: renderSmsBody(payload.reason, ctx), idempotencyKey: `${key}:sms` });
     }
   }

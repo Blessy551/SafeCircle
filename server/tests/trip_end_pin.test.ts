@@ -287,7 +287,7 @@ describe('ending a trip with the duress PIN', () => {
     const old = (await TripModel.findById(tripId))!;
     expect(old.status).toBe('arrived');
     expect(old.duress).toBeNull();
-    await vi.waitFor(async () => expect(await AlertModel.countDocuments({ tripId, reason: 'all_clear' })).toBe(1));
+    await vi.waitFor(async () => expect(await AlertModel.countDocuments({ tripId, reason: 'all_clear' })).toBe(2));
   });
 
   it('opens a new trip for an SOS pressed after a fake end', async () => {
@@ -383,7 +383,7 @@ describe('home safety confirmation', () => {
     expect((await TripModel.findById(trip._id))?.status).toBe('arrived');
     await vi.waitFor(async () => expect(await AlertModel.countDocuments({
       tripId: trip._id, reason: 'all_clear',
-    })).toBe(1));
+    })).toBe(2));
   });
 
   it('closes a visible SOS too, so followers stop seeing it', async () => {
