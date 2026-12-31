@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:safecircle/features/settings/settings_screen.dart';
 import 'package:safecircle/features/trip/trip_permission_flow.dart';
 import 'package:safecircle/services/foreground/foreground_service.dart';
 import 'package:safecircle/services/permissions/trip_permissions.dart';
@@ -34,6 +36,10 @@ class _FakeGateway implements PermissionGateway {
     return true;
   }
 
+  @override
+  Future<bool> notificationsAllowed() async => snap.notificationsGranted;
+  @override
+  Future<void> openNotificationSettings() async => log.add('openNotificationSettings');
   @override
   Future<void> openBatterySettings() async => log.add('openBattery');
   @override
@@ -124,6 +130,73 @@ void main() {
       expect(await run(tester, g, ['Not now']), isFalse);
       expect(g.log, isEmpty);
     });
+  });
+
+  group('offerNotificationsOnce', () {
+    Future<void> offer(WidgetTester tester, _FakeGateway g, {bool mayShow = true, String? tap}) async {
+      late BuildContext ctx;
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+        ctx = c;
+        return const SizedBox();
+      })));
+      final done = offerNotificationsOnce(ctx, g, mayShow: () => mayShow);
+      await tester.pumpAndSettle();
+      if (tap != null) {
+        await tester.tap(find.text(tap));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Allow notifications'), findsNothing);
+      await done;
+    }
+
+    testWidgets('someone who refused location is still asked, once', (tester) async {
+      final g = _FakeGateway(_fresh.copyWith(location: LocationAccess.deniedForever));
+      await offer(tester, g, tap: 'Continue');
+      expect(g.log, ['requestNotifications', 'markNotifications']);
+    });
+
+    testWidgets('it can be skipped, without the system prompt, and counts as asked', (tester) async {
+      final g = _FakeGateway(_fresh);
+      await offer(tester, g, tap: 'Skip');
+      expect(g.log, ['markNotifications']);
+    });
+
+    testWidgets('nobody is asked when they are on or were offered before', (tester) async {
+      for (final snap in [_fresh.copyWith(notificationsGranted: true), _fresh.copyWith(notificationsOffered: true)]) {
+        final g = _FakeGateway(snap);
+        await offer(tester, g);
+        expect(g.log, isEmpty);
+      }
+    });
+
+    testWidgets('it waits for next time while an SOS, check-in or fake call is open', (tester) async {
+      final g = _FakeGateway(_fresh);
+      await offer(tester, g, mayShow: false);
+      expect(g.log, isEmpty);
+    });
+  });
+
+  testWidgets('Settings shows if notifications are on, again after a visit to the system settings', (tester) async {
+    tester.view.physicalSize = const Size(900, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final g = _FakeGateway(_fresh);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [permissionGatewayProvider.overrideWithValue(g)],
+      child: const MaterialApp(home: SettingsScreen()),
+    ));
+    await tester.pump();
+    Finder row(String state) => find.descendant(of: find.widgetWithText(ListTile, 'Notifications'), matching: find.text(state));
+    expect(row('Off'), findsOneWidget);
+    await tester.tap(find.text('Notifications'));
+    expect(g.log, ['openNotificationSettings']);
+
+    g.snap = _fresh.copyWith(notificationsGranted: true);
+    for (final state in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump();
+    expect(row('On'), findsOneWidget);
   });
 
   test('the trip notification names the destination', () {

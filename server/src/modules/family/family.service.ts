@@ -12,7 +12,8 @@ import { SosEventModel } from '../sos/sosEvents.model.js';
 import { type ITrip, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
 import { getStatusLabel } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from '../share/responderAck.model.js';
-import { NotificationModel, type NotificationKind, type TripNotificationKind } from './family.model.js';
+import { NotificationModel, type NotificationKind, noticeStillTrue, type TripNotificationKind } from './family.model.js';
+import { pushNotices } from './noticePush.service.js';
 
 const CONTACT_GAP_MS = 120_000;
 const RECENT_MS = 12 * 60 * 60 * 1000;
@@ -160,8 +161,9 @@ export async function notifyFollowers(
       ? `Silent SOS: ${name} may be in danger. Do not call or text them.`
       : NOTICE_TEXT[kind](name, trip.destination.label);
   const news = { text, readAt: null, createdAt: new Date() };
-  await NotificationModel.bulkWrite(
-    followers.map((id) => new mongoose.Types.ObjectId(id)).map((uid) => ({
+  const followerIds = followers.map((id) => new mongoose.Types.ObjectId(id));
+  const saved = await NotificationModel.bulkWrite(
+    followerIds.map((uid) => ({
       updateOne: {
         filter: { userId: uid, kind, tripId: trip._id },
         // These can happen again on the same trip, and each time is news. This also lets a
@@ -173,13 +175,23 @@ export async function notifyFollowers(
       },
     })),
   );
+  pushNotices(
+    REPEATABLE.has(kind)
+      ? (await NotificationModel.find({ userId: { $in: followerIds }, kind, tripId: trip._id }).select('_id')).map((n) => n._id as mongoose.Types.ObjectId)
+      : insertedIds(saved),
+  );
+}
+
+/** The notices an upsert added. One that was already there is not news. */
+function insertedIds(result: { upsertedIds: Record<number, unknown> }): mongoose.Types.ObjectId[] {
+  return Object.values(result.upsertedIds) as mongoose.Types.ObjectId[];
 }
 
 /** Tells the traveller that their circle now knows they did not answer. */
 export async function notifyMissedOwnCheckin(tripId: string): Promise<void> {
   const trip = await TripModel.findById(tripId).select('userId duress');
   if (!trip || trip.duress) return;
-  await NotificationModel.updateOne(
+  const saved = await NotificationModel.findOneAndUpdate(
     { userId: trip.userId, kind: 'missed_checkin', tripId: trip._id },
     {
       $set: {
@@ -189,15 +201,16 @@ export async function notifyMissedOwnCheckin(tripId: string): Promise<void> {
       },
       $setOnInsert: { fromUserId: trip.userId },
     },
-    { upsert: true },
+    { upsert: true, new: true },
   );
+  pushNotices([saved._id as mongoose.Types.ObjectId]);
 }
 
 /** Reminds the traveller that their SOS is still open. Never under duress: it would show the SOS. */
 export async function notifySosStillOpen(tripId: string): Promise<void> {
   const trip = await TripModel.findById(tripId).select('userId duress');
   if (!trip || trip.duress) return;
-  await NotificationModel.updateOne(
+  const saved = await NotificationModel.updateOne(
     { userId: trip.userId, kind: 'sos_still_open', tripId: trip._id },
     {
       $setOnInsert: {
@@ -209,6 +222,7 @@ export async function notifySosStillOpen(tripId: string): Promise<void> {
     },
     { upsert: true },
   );
+  if (saved.upsertedId) pushNotices([saved.upsertedId]);
 }
 
 /** Tells the removed person, and the people still in the circle, that someone was removed. */
@@ -225,10 +239,11 @@ export async function notifyMemberRemoved(circleId: string, userId: string): Pro
     readAt: null,
     createdAt,
   });
-  await NotificationModel.insertMany([
+  const saved = await NotificationModel.insertMany([
     notice(userId, `You were removed from "${circle.name}".`),
     ...memberIds(circle).map((id) => notice(id, `${user.name} was removed from "${circle.name}".`)),
   ]);
+  pushNotices(saved.map((n) => n._id as mongoose.Types.ObjectId));
 }
 
 const RESPONSE_NOTICE: Record<ResponseKind, { kind: NotificationKind; text: (name: string) => string }> = {
@@ -249,7 +264,7 @@ export async function notifyContactResponse(
   if (!trip || trip.duress) return;
   const contact = new mongoose.Types.ObjectId(contactId);
   const { kind, text } = RESPONSE_NOTICE[response];
-  await NotificationModel.updateOne(
+  const saved = await NotificationModel.updateOne(
     { userId: trip.userId, kind, tripId: trip._id, contactId: contact },
     {
       $setOnInsert: {
@@ -266,6 +281,7 @@ export async function notifyContactResponse(
     },
     { upsert: true },
   );
+  if (saved.upsertedId) pushNotices([saved.upsertedId]);
 }
 
 // Derived on read so recovery, revocation and escalation immediately remove the notice.
@@ -300,16 +316,7 @@ export async function listNotifications(userId: string) {
   const ids = recent.flatMap(n => n.tripId ? [n.tripId] : []);
   const trips = ids.length ? await TripModel.find({ _id: { $in: ids } }).select('status duress') : [];
   const byId = new Map(trips.map(t => [String(t._id), t]));
-  const items = recent.filter(n => {
-    const trip = byId.get(String(n.tripId));
-    switch (n.kind) {
-      case 'sos': return trip?.status === 'sos';
-      case 'sos_still_open': return trip?.status === 'sos' && !trip.duress;
-      case 'missed_checkin': return trip?.status === 'alert';
-      case 'buddy_nudge': return trip?.status === 'checkin_due' || trip?.status === 'alert';
-      default: return true;
-    }
-  });
+  const items = recent.filter(n => noticeStillTrue(n.kind, byId.get(String(n.tripId))));
   const notices = await connectionNotices(userId);
   const notifications = [...notices, ...items.map((n) => ({
       // Changes when the same notice becomes news again, so the app shows its banner again.
@@ -390,7 +397,7 @@ export async function notifyFamilyOfResponse(
   const text = FAN_OUT_TEXT[kind](responderName, owner?.name ?? 'them');
   const { kind: noticeKind } = RESPONSE_NOTICE[kind];
   const responder = new mongoose.Types.ObjectId(responderId);
-  await NotificationModel.bulkWrite(
+  const saved = await NotificationModel.bulkWrite(
     recipients.map((id) => ({
       updateOne: {
         filter: { userId: new mongoose.Types.ObjectId(id), kind: noticeKind, tripId: trip._id, contactId: responder },
@@ -410,6 +417,7 @@ export async function notifyFamilyOfResponse(
       },
     })),
   );
+  pushNotices(insertedIds(saved));
 }
 
 const ACTIVITY_WINDOW_MS = 48 * 60 * 60 * 1000;
@@ -497,7 +505,7 @@ export async function activityFeed(userId: string) {
 export async function notifyCircleInvite(circleId: string, inviteeId: string, inviterId: string): Promise<void> {
   const [circle, inviter] = await Promise.all([CircleModel.findById(circleId).select('name'), UserModel.findById(inviterId).select('name')]);
   if (!circle || !inviter) return;
-  await NotificationModel.create({
+  const saved = await NotificationModel.create({
     userId: new mongoose.Types.ObjectId(inviteeId),
     kind: 'circle_invite',
     fromUserId: inviter._id,
@@ -506,6 +514,7 @@ export async function notifyCircleInvite(circleId: string, inviteeId: string, in
     readAt: null,
     createdAt: new Date(),
   });
+  pushNotices([saved._id as mongoose.Types.ObjectId]);
 }
 
 /** Tells the owner and the other members that someone joined or left. */
@@ -516,7 +525,7 @@ export async function notifyCircleChange(circleId: string, userId: string, chang
   if (recipients.length === 0) return;
   const text = change === 'joined' ? `${user.name} joined "${circle.name}".` : `${user.name} left "${circle.name}".`;
   const createdAt = new Date();
-  await NotificationModel.insertMany(
+  const saved = await NotificationModel.insertMany(
     recipients.map((id) => ({
       userId: new mongoose.Types.ObjectId(id),
       kind: change === 'joined' ? ('circle_joined' as const) : ('circle_left' as const),
@@ -527,4 +536,5 @@ export async function notifyCircleChange(circleId: string, userId: string, chang
       createdAt,
     })),
   );
+  pushNotices(saved.map((n) => n._id as mongoose.Types.ObjectId));
 }

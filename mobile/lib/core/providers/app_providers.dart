@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../services/api/api_client.dart';
 import '../../services/location/location_service.dart';
 import '../../services/outbox/outbox_service.dart';
+import '../../services/push/push_service.dart';
 import '../../services/shake/shake_service.dart';
 import '../../services/sos/sos_recipients_cache.dart';
 import '../../services/web/web_bridge.dart';
@@ -190,6 +191,8 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
 /// The user chose to sign out: nothing unsent stays on the phone. Callers warn first when
 /// [OutboxService.hasPendingSos] is true.
 Future<void> signOutAndClearDevice(WidgetRef ref) async {
+  // First, while the session still works. Never waited for, so it cannot hold up signing out.
+  ref.read(pushServiceProvider)?.forgetOnServer();
   await ref.read(outboxServiceProvider).clear();
   await ref.read(authProvider.notifier).logout();
 }

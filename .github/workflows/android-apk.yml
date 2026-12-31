@@ -41,7 +41,8 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
+          # Android lint crashes on Java 17 when it reads firebase_core.
+          java-version: 21
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

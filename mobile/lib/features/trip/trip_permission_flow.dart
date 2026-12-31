@@ -41,6 +41,21 @@ Future<bool> runTripPermissionFlow(BuildContext context, PermissionGateway gatew
   }
 }
 
+/// Offers notifications to someone the flow above never got to ask, for example because they
+/// skipped location or only follow other people's trips. Shares the flow's flag, so nobody is asked
+/// twice. [mayShow] is false while something more important is on screen; then it waits for next time.
+Future<void> offerNotificationsOnce(
+  BuildContext context,
+  PermissionGateway gateway, {
+  required bool Function() mayShow,
+}) async {
+  final snap = await gateway.snapshot();
+  if (snap.notificationsGranted || snap.notificationsOffered) return;
+  if (!context.mounted || !mayShow()) return;
+  if (await _show(context, _circleNotifications) == true) await gateway.requestNotifications();
+  await gateway.markNotificationsOffered();
+}
+
 Future<bool?> _show(BuildContext context, _Disclosure d) {
   return Navigator.of(context).push<bool>(
     MaterialPageRoute(fullscreenDialog: true, builder: (_) => _DisclosurePage(disclosure: d)),
@@ -99,6 +114,14 @@ const _notifications = _Disclosure(
   title: 'Allow trip notifications',
   body: 'SafeCircle shows a notification while a trip is running, so you always know your location is '
       'being shared. It also uses notifications for check-ins. Without them you may miss a check-in.',
+  primary: 'Continue',
+  secondary: 'Skip',
+);
+
+const _circleNotifications = _Disclosure(
+  icon: LucideIcons.bell,
+  title: 'Allow notifications',
+  body: 'SafeCircle tells you when someone in your circle needs help, even when the app is closed.',
   primary: 'Continue',
   secondary: 'Skip',
 );

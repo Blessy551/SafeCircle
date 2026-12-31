@@ -18,6 +18,7 @@ import '../../core/widgets/map_credit.dart';
 import '../../core/widgets/page_header.dart';
 import '../../services/location/position_within.dart';
 import '../../services/permissions/trip_permissions.dart';
+import '../fakecall/fake_call_scheduler.dart';
 import '../onboarding/onboarding_state.dart';
 import '../trip/trip_actions.dart';
 import '../trip/trip_permission_flow.dart';
@@ -74,12 +75,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         }
       }
     }
+    await _offerNotifications();
     // The guided tour follows the permission screens, once per device, never during a trip.
     if (mounted && ref.read(activeTripProvider) == null) {
       unawaited(ref.read(tourProvider.notifier).startIfNew());
     }
     if (mounted) await _locate();
   }
+
+  Future<void> _offerNotifications() async {
+    final gateway = ref.read(permissionGatewayProvider);
+    if (gateway == null || !mounted) return;
+    try {
+      await offerNotificationsOnce(context, gateway, mayShow: _nothingUrgent);
+    } catch (e) {
+      debugPrint('Could not offer notifications: $e');
+    }
+  }
+
+  /// Home itself is in front: no SOS, check-in, fake call or trip.
+  bool _nothingUrgent() =>
+      mounted &&
+      GoRouter.of(context).routerDelegate.currentConfiguration.lastOrNull?.matchedLocation == '/home' &&
+      ref.read(activeTripProvider) == null &&
+      !ref.read(checkinDueProvider) &&
+      !ref.read(sosInProgressProvider).value &&
+      !ref.read(fakeCallProvider).ringPending;
 
   @override
   void dispose() {

@@ -16,7 +16,7 @@ Play counts data as "shared" only when it goes to a third party. Sending a trip 
 | User IDs | Yes | No | Account and circle membership | Required | `server/src/modules/circles/circles.model.ts` |
 | Other info: names, emails and phones of email-only people | Yes (legacy only, no new ones) | No | Send them alerts about your trips | Optional | `server/src/modules/circles/circles.model.ts` (`emailOnly`). TODO: pick the Play category ("Other info" is my guess) |
 | App activity: check-ins, SOS events, responses | Yes | No | App functionality | Required for those features | `server/src/modules/checkins/`, `server/src/modules/share/responderAck.model.ts` |
-| Device or other IDs | No (only if push is added, A3) | No | | | |
+| Device or other IDs | Yes: the Firebase Cloud Messaging token (Android) | No (Google delivers the notifications for us, as a service provider) | App functionality: notifications about SOS, trips and circles | Required while signed in | `mobile/lib/services/push/push_service.dart`, `server/src/modules/devices/devices.model.ts` |
 
 All of it: encrypted in transit (HTTPS through Caddy, `infra/Caddyfile`). Users can ask for deletion: yes, in the app (Settings, Delete account) and on the web at `https://safecircle-app.duckdns.org/delete-account` (`server/src/modules/auth/accountDeletion.service.ts`). Data is not used for ads or analytics.
 
@@ -45,10 +45,11 @@ Demo video (Play asks for a link, for example an unlisted YouTube video). Record
 | ACCESS_COARSE_LOCATION | Requested together with fine location, as Android requires |
 | FOREGROUND_SERVICE | Keep the trip running with the screen off |
 | FOREGROUND_SERVICE_LOCATION | The foreground service type for the above (Android 14+) |
-| POST_NOTIFICATIONS | The trip notification and check-ins (Android 13+) |
+| POST_NOTIFICATIONS | The trip notification, check-ins, and notifications about SOS, trips and circles (Android 13+) |
 | VIBRATE | SOS countdown, check-ins and alerts |
 | WAKE_LOCK | Keep the CPU awake during a trip so locations and shake detection keep running |
 | ACCESS_NETWORK_STATE | Notice when the phone is back online, to send queued locations and SOS (connectivity_plus) |
+| com.google.android.c2dm.permission.RECEIVE | Receive push notifications (added by Firebase Cloud Messaging) |
 
 Not requested on purpose: ACCESS_BACKGROUND_LOCATION, SEND_SMS, USE_FULL_SCREEN_INTENT, SCHEDULE_EXACT_ALARM, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (the app opens the battery settings screen instead).
 
@@ -115,7 +116,11 @@ Build versionCode: ____
 | Trip with the screen off for 30 min (no gap over 60 s in the followers' map) | | | | |
 | Same, with the app swiped away from Recents | | | | |
 | Shake SOS with the screen off during a trip | | | | |
-| Push received with the app swiped away (only if A3 is done) | | | | |
+| SOS push received with the app swiped away, with sound, and a tap opens the person | | | | |
+| SOS push received after the phone was idle for an hour with the screen off | | | | |
+| Traveller's own push on the lock screen says only "Open SafeCircle to check your trip." | | | | |
+| After the duress PIN: no push on the traveller's phone, the silent text on the followers' phones | | | | |
+| No push after signing out | | | | |
 | Offline SOS opens a filled-in SMS (airplane mode, then the SOS arrives once back online) | | | | |
 | Fake call rings on the lock screen during a trip | | | | |
 | Delete account (in the app) | | | | |

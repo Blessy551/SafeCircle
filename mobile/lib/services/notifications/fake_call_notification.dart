@@ -23,8 +23,10 @@ bool appInBackground() {
 class LocalFakeCallNotifier implements FakeCallNotifier {
   static const _id = 7001;
   static const channelId = 'safecircle_fake_call';
-  final _plugin = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;
+
+  LocalFakeCallNotifier(this._plugin);
 
   Future<void> init() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;

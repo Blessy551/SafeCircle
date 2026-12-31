@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -95,6 +96,8 @@ abstract class PermissionGateway {
   Future<PermissionSnapshot> snapshot();
   Future<LocationAccess> requestLocation();
   Future<bool> requestNotifications();
+  Future<bool> notificationsAllowed();
+  Future<void> openNotificationSettings();
   Future<void> openBatterySettings();
   Future<void> openAppSettings();
   Future<void> openLocationSettings();
@@ -119,8 +122,7 @@ class AndroidPermissionGateway implements PermissionGateway {
     return PermissionSnapshot(
       locationServiceOn: await Geolocator.isLocationServiceEnabled(),
       location: _access(await Geolocator.checkPermission()),
-      notificationsGranted:
-          await FlutterForegroundTask.checkNotificationPermission() == NotificationPermission.granted,
+      notificationsGranted: await notificationsAllowed(),
       notificationsOffered: prefs.getBool(_notificationsKey) ?? false,
       batteryExempt: await FlutterForegroundTask.isIgnoringBatteryOptimizations,
       batteryOffered: prefs.getBool(_batteryKey) ?? false,
@@ -133,6 +135,17 @@ class AndroidPermissionGateway implements PermissionGateway {
   @override
   Future<bool> requestNotifications() async =>
       await FlutterForegroundTask.requestNotificationPermission() == NotificationPermission.granted;
+
+  @override
+  Future<bool> notificationsAllowed() async =>
+      await FlutterForegroundTask.checkNotificationPermission() == NotificationPermission.granted;
+
+  @override
+  Future<void> openNotificationSettings() async {
+    await FlutterLocalNotificationsPlugin()
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.openAppNotificationSettings();
+  }
 
   /// Opens the system list of apps that may ignore battery optimisation. This needs no
   /// permission, unlike the direct prompt, which Play restricts.
