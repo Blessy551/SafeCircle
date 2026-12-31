@@ -45,10 +45,11 @@ Demo video (Play asks for a link, for example an unlisted YouTube video). Record
 | ACCESS_COARSE_LOCATION | Requested together with fine location, as Android requires |
 | FOREGROUND_SERVICE | Keep the trip running with the screen off |
 | FOREGROUND_SERVICE_LOCATION | The foreground service type for the above (Android 14+) |
-| POST_NOTIFICATIONS | The trip notification and check-ins (Android 13+) |
+| POST_NOTIFICATIONS | The trip notification, check-ins, and notifications about SOS, trips and circles (Android 13+) |
 | VIBRATE | SOS countdown, check-ins and alerts |
 | WAKE_LOCK | Keep the CPU awake during a trip so locations and shake detection keep running |
 | ACCESS_NETWORK_STATE | Notice when the phone is back online, to send queued locations and SOS (connectivity_plus) |
+| com.google.android.c2dm.permission.RECEIVE | Receive push notifications (added by Firebase Cloud Messaging) |
 
 Not requested on purpose: ACCESS_BACKGROUND_LOCATION, SEND_SMS, USE_FULL_SCREEN_INTENT, SCHEDULE_EXACT_ALARM, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (the app opens the battery settings screen instead).
 
