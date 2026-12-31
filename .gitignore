@@ -1,6 +1,9 @@
 *.pem
 .mongo-admin
 .location-key.sha256
+# Firebase service-account keys: never commit
+*firebase-adminsdk*.json
+*service-account*.json
 # Env
 .env
 .env.*

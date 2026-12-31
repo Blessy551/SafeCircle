@@ -1,11 +1,13 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/providers/app_providers.dart';
+import 'core/providers/family_providers.dart';
 import 'core/layout/breakpoints.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/app_shell.dart';
@@ -34,15 +36,27 @@ import 'features/update/app_update.dart';
 import 'features/fakecall/fake_call_scheduler.dart';
 import 'services/foreground/foreground_service.dart';
 import 'services/notifications/fake_call_notification.dart';
+import 'services/push/firebase_push_messaging.dart';
+import 'services/push/push_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   ForegroundTripService.init();
 
-  final fakeCallNotifier = LocalFakeCallNotifier();
+  final notifications = FlutterLocalNotificationsPlugin();
+  final fakeCallNotifier = LocalFakeCallNotifier(notifications);
   await fakeCallNotifier.init();
   final container = ProviderContainer(
-    overrides: [fakeCallNotifierProvider.overrideWithValue(fakeCallNotifier)],
+    overrides: [
+      fakeCallNotifierProvider.overrideWithValue(fakeCallNotifier),
+      // Android only: the website never starts Firebase.
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+        pushServiceProvider.overrideWith((ref) {
+          final push = PushService(ref.watch(apiClientProvider), FirebasePushMessaging(notifications));
+          ref.onDispose(push.dispose);
+          return push;
+        }),
+    ],
   );
   await container.read(apiClientProvider).loadTokens();
   await container.read(outboxServiceProvider).init();
@@ -64,6 +78,9 @@ Future<void> main() async {
   // Only the web landing page uses Inter. The app never waits on a font download, which on a
   // weak signal would hold back the first screen, and the SOS button, by up to 3 seconds.
   if (kIsWeb) await _prewarmFonts();
+
+  // Not awaited: Firebase must never hold back the first screen or the SOS button.
+  unawaited(container.read(pushServiceProvider)?.start());
 
   runApp(
     UncontrolledProviderScope(
@@ -123,6 +140,7 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
   late final GoRouter _router = _buildRouter();
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<void>? _expiredSub;
+  final _pushSubs = <StreamSubscription<void>>[];
 
   @override
   void initState() {
@@ -133,6 +151,22 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
         const SnackBar(content: Text('Your session expired. Sign in again.')),
       );
     });
+    final push = ref.read(pushServiceProvider);
+    if (push == null) return;
+    // After the first frame the router is ready, and main() has already restored the session.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _pushSubs
+        ..add(push.received.listen((_) => unawaited(ref.read(notificationsProvider.notifier).refresh())))
+        ..add(push.taps.listen(_onPushTap));
+    });
+  }
+
+  Future<void> _onPushTap(Map<String, dynamic> data) async {
+    unawaited(ref.read(notificationsProvider.notifier).refresh());
+    var auth = ref.read(authProvider);
+    if (auth.loading) auth = await ref.read(authProvider.notifier).stream.firstWhere((a) => !a.loading);
+    if (mounted) openPush(_router, data, auth);
   }
 
   GoRouter _buildRouter() {
@@ -209,6 +243,9 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
   @override
   void dispose() {
     _expiredSub?.cancel();
+    for (final sub in _pushSubs) {
+      sub.cancel();
+    }
     _router.dispose();
     _authChanges.dispose();
     super.dispose();
@@ -216,7 +253,10 @@ class _SafeCircleAppState extends ConsumerState<SafeCircleApp> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(authProvider, (_, __) => _authChanges.value++);
+    ref.listen(authProvider, (_, next) {
+      _authChanges.value++;
+      ref.read(pushServiceProvider)?.onAuth(signedIn: next.authenticated);
+    });
     ref.listen(updateRequiredProvider, (_, __) => _authChanges.value++);
     ref.listen(welcomeSeenProvider, (_, __) => _authChanges.value++);
     final highContrast = ref.watch(highContrastProvider);

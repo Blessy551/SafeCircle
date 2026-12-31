@@ -18,6 +18,7 @@ import 'pin_setup_screen.dart';
 import '../../core/widgets/nav_pill_room.dart';
 import '../../core/widgets/pin_gate_dialog.dart';
 import '../../services/api/api_client.dart';
+import '../../services/permissions/trip_permissions.dart';
 import '../../services/sos/sos_sender.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -281,6 +282,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
             ),
+            if (ref.watch(permissionGatewayProvider) case final gateway?) ...[
+              const SizedBox(height: 16),
+              _Card(
+                accent: AppTokens.sky,
+                padding: const EdgeInsets.all(16),
+                decoration: AppTheme.cardDecoration(highContrast: highContrast),
+                child: _NotificationsRow(gateway: gateway),
+              ),
+            ],
             const SizedBox(height: 16),
             _Card(
               accent: AppTokens.lilac,
@@ -409,6 +419,65 @@ class _ProfileCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Whether the phone lets SafeCircle show notifications. Only the system settings can change that.
+class _NotificationsRow extends StatefulWidget {
+  final PermissionGateway gateway;
+
+  const _NotificationsRow({required this.gateway});
+
+  @override
+  State<_NotificationsRow> createState() => _NotificationsRowState();
+}
+
+class _NotificationsRowState extends State<_NotificationsRow> {
+  /// Null until the phone has answered.
+  bool? _on;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Back from the system settings, the answer may have changed.
+    _lifecycle = AppLifecycleListener(onResume: _read);
+    _read();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _read() async {
+    try {
+      final on = await widget.gateway.notificationsAllowed();
+      if (mounted) setState(() => _on = on);
+    } catch (e) {
+      debugPrint('Could not read the notification setting: $e');
+    }
+  }
+
+  Future<void> _open() async {
+    try {
+      await widget.gateway.openNotificationSettings();
+    } catch (e) {
+      debugPrint('Could not open the notification settings: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      title: const Text('Notifications'),
+      trailing: Text(
+        switch (_on) { true => 'On', false => 'Off', null => '' },
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      onTap: _open,
     );
   }
 }

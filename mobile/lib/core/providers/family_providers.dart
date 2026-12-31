@@ -136,6 +136,21 @@ void openNotice(GoRouter router, Map<String, dynamic> notice, String? myId) {
   }
 }
 
+/// Pages a tapped push must not replace: an SOS countdown, a check-in and a fake call.
+const _keepOpenPaths = {'/sos-countdown', '/checkin', '/fake-call'};
+
+/// Opens what a tapped push is about, the same place its banner would. The push stays in the
+/// Alerts list, so nothing is lost when one of the pages above is open.
+void openPush(GoRouter router, Map<String, dynamic> data, AuthState auth) {
+  final config = router.routerDelegate.currentConfiguration;
+  if (_keepOpenPaths.contains(config.lastOrNull?.matchedLocation ?? config.uri.path)) return;
+  if (!auth.authenticated) {
+    router.go('/login');
+  } else if ((data['fromUserId'] as String? ?? '').isNotEmpty) {
+    openNotice(router, data, auth.user?['id'] as String?);
+  }
+}
+
 /// Short written status, never color alone.
 String personStatusText(Map<String, dynamic> person) {
   final trip = person['trip'] as Map<String, dynamic>?;

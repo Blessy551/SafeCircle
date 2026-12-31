@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Firebase Android config: identifies the app, not a secret"
+paths = ['''^mobile/android/app/google-services\.json$''']

@@ -45,6 +45,13 @@
         <meta-data
             android:name="com.safecircle.TRIP_NOTIFICATION_ICON"
             android:resource="@drawable/ic_stat_safecircle" />
+        <!-- Push notifications: the channel for one that names none, and the white small icon. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="safecircle_updates" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_safecircle" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

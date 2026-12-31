@@ -1,6 +1,6 @@
 # SafeCircle privacy policy
 
-Last updated: 19 December 2026. Contact: slipstream.dev.40839@gmail.com.
+Last updated: 31 December 2026. Contact: slipstream.dev.40839@gmail.com.
 
 SafeCircle lets you share a trip with the people in your circles and send an SOS to them. This policy says what the app collects, why, where it goes and how long it is kept. It describes the website (traveller app and live trip page) and the Android app.
 
@@ -39,6 +39,7 @@ The Android app asks for location only while you use it, and keeps sharing durin
 - Service providers that run SafeCircle:
   - Amazon Web Services (AWS), Mumbai region (ap-south-1): hosts the server and database. If AWS email and text messages are turned on, alerts are sent through Amazon SES and SNS.
   - Brevo (SMTP): sends alert and verification emails. TODO: confirm which provider is live in production (Brevo SMTP or Amazon SES).
+  - Google Firebase Cloud Messaging (Android app only): delivers notifications to your phone. Google receives a device token that identifies the app on your phone, and the text of each notification. We delete the token when you sign out or delete your account.
   - Google Gemini: only if turned on, the one-line alert summary (your name, the kind of alert and the destination name) is sent to Google to be reworded. TODO: confirm whether this is enabled in production.
   - Map services, which receive coordinates or search text from our server: OpenStreetMap Nominatim, Photon (komoot), the FOSSGIS routing service (routing.openstreetmap.de), and public Overpass API servers (overpass-api.de, overpass.private.coffee, overpass.kumi.systems, maps.mail.ru).
   - Your device loads map images directly from OpenStreetMap's tile servers and fonts from Google Fonts, which see your IP address.
