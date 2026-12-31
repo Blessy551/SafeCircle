@@ -29,6 +29,7 @@ export interface IUser extends Document {
   emailVerified: boolean;
   emailCode?: IEmailCode;
   passwordReset?: IEmailCode;
+  pinReset?: IEmailCode;
   duressPinHash?: string | null;
   safePinHash?: string | null;
   pinFailedAttempts: number;
@@ -70,6 +71,7 @@ const userSchema = new Schema<IUser>(
     emailVerified: { type: Boolean, default: false, required: true },
     emailCode: { type: emailCodeSchema, default: undefined },
     passwordReset: { type: emailCodeSchema, default: undefined },
+    pinReset: { type: emailCodeSchema, default: undefined },
     duressPinHash: { type: String, default: null },
     safePinHash: { type: String, default: null },
     pinFailedAttempts: { type: Number, default: 0 },

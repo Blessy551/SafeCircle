@@ -29,6 +29,13 @@ export const resetPasswordSchema = forgotPasswordSchema.extend({
   password: newPassword,
 });
 
+export const forgotPinSchema = z.object({ password: z.string().min(1, 'Password is required').max(128) });
+
+export const resetPinSchema = forgotPinSchema.extend({
+  code: emailedCode,
+  safePin: z.string().regex(/^\d{4,6}$/, 'PIN must be 4 to 6 digits'),
+});
+
 export const refreshSchema = z.object({
   refreshToken: z.string().min(1, 'Refresh token is required'),
 });

@@ -225,6 +225,15 @@ export function renderPasswordResetEmail(code: string): EmailContent {
   );
 }
 
+export function renderPinResetEmail(code: string): EmailContent {
+  return codeEmail(
+    'Your SafeCircle PIN code',
+    code,
+    'choose a new safe PIN',
+    'If you did not ask for this, someone may be using your account. Your PIN stays the same. Never share this code.',
+  );
+}
+
 export function renderEmailContent(reason: AlertReason, ctx: TemplateContext): EmailContent {
   const live = (label: string, kind: ButtonKind): Button => ({ label, href: ctx.link, kind });
   const maps: Button[] = ctx.location

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { sendEmail } from '../../alerts/alertWorker.js';
-import { type EmailContent, renderPasswordResetEmail, renderVerificationEmail } from '../../alerts/templates.js';
+import { type EmailContent, renderPasswordResetEmail, renderPinResetEmail, renderVerificationEmail } from '../../alerts/templates.js';
 import { type Env, env } from '../../config/env.js';
 import { AppError } from '../../lib/errors.js';
 import { logger } from '../../lib/logger.js';
@@ -33,8 +33,8 @@ export function requireEmailService(e: Pick<Env, 'NODE_ENV' | 'ALERT_PROVIDER'> 
   }
 }
 
-/** Where a code is kept: one proves the address, the other allows a new password. */
-type CodeField = 'emailCode' | 'passwordReset';
+/** Where a code is kept: to prove the address, to choose a new password, or a new safe PIN. */
+type CodeField = 'emailCode' | 'passwordReset' | 'pinReset';
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
@@ -171,6 +171,37 @@ export async function resetPasswordWithCode(user: IUser | null, code: string, pa
     'INVALID_RESET_CODE',
     'That code is wrong or has expired. After 5 wrong tries you need a new code.',
   );
+}
+
+export const pinCodeNotSent = () =>
+  new AppError(502, 'EMAIL_NOT_SENT', 'We could not send the email. Please try again later.');
+export const wrongPinCode = () =>
+  new AppError(400, 'INVALID_RESET_CODE', 'That code is wrong or has expired. After 5 wrong tries you need a new code.');
+
+/** Emails a signed-in user a code for choosing a new safe PIN. Older codes stop working. */
+export async function sendPinResetCode(user: IUser): Promise<string | undefined> {
+  requireEmailService();
+  const code = newCode();
+  const codeHash = await bcrypt.hash(code, 10);
+  const now = new Date();
+  if (!(await storeCode(user, 'pinReset', codeHash, now))) {
+    throw new AppError(429, 'RESEND_TOO_SOON', 'Too many codes sent. Wait a few minutes and try again.');
+  }
+  if (!(await emailCode(user, 'pinReset', codeHash, now, renderPinResetEmail(code)))) throw pinCodeNotSent();
+  return codeShownInApp() ? code : undefined;
+}
+
+/** Saves the new safe PIN if the code is right, and unlocks the PIN. The code works once. */
+export async function resetPinWithCode(user: IUser, code: string, safePinHash: string): Promise<void> {
+  const tried = await takeTry(user, 'pinReset');
+  if (tried && (await bcrypt.compare(code, tried.hash))) {
+    const done = await UserModel.updateOne(
+      { _id: user._id, 'pinReset.hash': tried.hash },
+      { $set: { safePinHash, pinFailedAttempts: 0, pinLockedUntil: null }, $unset: { pinReset: 1 } },
+    );
+    if (done.modifiedCount > 0) return;
+  }
+  throw wrongPinCode();
 }
 
 async function whyNotSent({ _id }: IUser, now: Date): Promise<AppError> {

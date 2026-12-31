@@ -173,6 +173,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(user: res['user'] as Map<String, dynamic>);
   }
 
+  /// Emails a code for choosing a new safe PIN. Returns the code itself only from a local
+  /// development server with no email service.
+  Future<String?> forgotPin(String password) async {
+    final res = await _api.request('POST', '/me/pin/forgot', body: {'password': password});
+    return res['devCode'] as String?;
+  }
+
+  Future<void> resetPin(String password, String code, String safePin) async {
+    final res = await _api.request('POST', '/me/pin/reset', body: {'password': password, 'code': code, 'safePin': safePin});
+    state = state.copyWith(user: res['user'] as Map<String, dynamic>);
+  }
+
   Future<void> refreshMe() async {
     final res = await _api.request('GET', '/me');
     state = state.copyWith(user: res['user'] as Map<String, dynamic>);
