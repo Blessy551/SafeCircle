@@ -10,6 +10,11 @@ import { SesAlertProvider } from './ses.provider.js';
 import { SmtpAlertProvider } from './smtp.provider.js';
 import { SnsAlertProvider } from './sns.provider.js';
 
+/**
+ * How long one send may take before another poll picks the alert up. Must be longer than the mail
+ * timeouts in smtp.provider.ts, or a slow server gets the same message twice.
+ */
+export const CLAIM_MS = 120_000;
 const BACKOFF_MS = [5000, 15000, 45000, 45000, 45000];
 const MAX_ATTEMPTS = 5;
 /** Safety news keeps trying through a longer outage: five quick tries, then every 5 minutes. */
@@ -17,8 +22,8 @@ const LATE_BACKOFF_MS = 5 * 60 * 1000;
 const MAX_SAFETY_ATTEMPTS = 80; // a little over 6 hours
 
 /**
- * Whether an alert that has been failing for minutes is still true. After the quick tries the
- * trip has often moved on, and old news could contradict newer news.
+ * Whether an alert that did not go out at once is still true. The trip may have moved on by the
+ * next try, and old news could contradict newer news.
  */
 export function stillTrue(reason: AlertReason, status: string): boolean {
   if (reason === 'sos' || reason === 'sos_reminder') return status === 'sos';
@@ -68,7 +73,7 @@ export async function processDueAlerts(now = new Date()): Promise<number> {
 
   while (true) {
     // Atomically claim a due alert by pushing nextAttemptAt into the future temporarily
-    const claimUntil = new Date(now.getTime() + 60_000);
+    const claimUntil = new Date(Math.max(now.getTime(), Date.now()) + CLAIM_MS);
     const alert = await AlertModel.findOneAndUpdate(
       {
         status: { $in: ['pending', 'retry'] },
@@ -100,7 +105,7 @@ export async function processDueAlerts(now = new Date()): Promise<number> {
       }
     }
 
-    if (alert.attempts >= MAX_ATTEMPTS) {
+    if (alert.attempts > 0) {
       const trip = await TripModel.findById(alert.tripId).select('status');
       if (!trip || !stillTrue(alert.reason, trip.status)) {
         await AlertModel.updateOne({ _id: alert._id }, { $set: { status: 'skipped', lastError: 'out_of_date' } });
