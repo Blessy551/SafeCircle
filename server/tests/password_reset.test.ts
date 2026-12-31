@@ -5,6 +5,7 @@ import type { AlertPayload } from '../src/alerts/provider.js';
 import { createApp } from '../src/app.js';
 import { DEMO_DOMAIN } from '../src/lib/demo.js';
 import { UserModel } from '../src/modules/auth/auth.model.js';
+import { DeviceTokenModel } from '../src/modules/devices/devices.model.js';
 import { registerUser, setupTestDb } from './setup.js';
 
 setupTestDb();
@@ -50,6 +51,14 @@ const signUp = async () => {
 };
 
 describe('forgot password', () => {
+  it('stops notices to phones that were signed in before', async () => {
+    const old = await signUp();
+    await request(app).post('/me/devices').set('Authorization', `Bearer ${old.accessToken}`).send({ token: 'lost-phone' }).expect(204);
+    await forgot();
+    expect((await reset(lastCode())).status).toBe(200);
+    expect(await DeviceTokenModel.countDocuments()).toBe(0);
+  });
+
   it('the emailed code sets a new password, signs in and ends older sessions', async () => {
     const old = await signUp();
     await request(app).put('/me').set('Authorization', `Bearer ${old.accessToken}`).send({ safePin: '1234' }).expect(200);

@@ -5,6 +5,7 @@ import { DEMO_DOMAIN, isDemoEmail } from '../../lib/demo.js';
 import { AppError } from '../../lib/errors.js';
 import { newUuid, sha256 } from '../../lib/ids.js';
 import { type IRefreshTokenEntry, type IUser, UserModel } from './auth.model.js';
+import { DeviceTokenModel } from '../devices/devices.model.js';
 import { checkCode, resetPasswordWithCode, sendCode, sendResetCode } from './emailCode.service.js';
 
 const BCRYPT_ROUNDS = 10;
@@ -153,6 +154,8 @@ export async function forgotPassword(email: string): Promise<{ devCode?: string 
 export async function resetPassword(input: { email: string; code: string; password: string }): Promise<Session> {
   const user = await findForReset(input.email);
   await resetPasswordWithCode(user, input.code, await bcrypt.hash(input.password, BCRYPT_ROUNDS));
+  // Every phone is signed out, so none may keep getting notices. This one registers again.
+  await DeviceTokenModel.deleteMany({ userId: user!._id });
   return issueSession(String(user!._id));
 }
 
@@ -204,6 +207,7 @@ export async function refreshTokens(
   if (!match || !stillAccepted(user.refreshTokens, match, now)) {
     // Unknown token, or one whose replacement is in use: treat it as stolen and end every session.
     await UserModel.updateOne({ _id: user._id }, { $set: { refreshTokens: [] } });
+    await DeviceTokenModel.deleteMany({ userId: user._id });
     throw new AppError(401, 'INVALID_REFRESH_TOKEN', 'Session is no longer valid. Please sign in again.');
   }
 
