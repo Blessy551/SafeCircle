@@ -123,6 +123,8 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
     final trip = ref.watch(activeTripProvider);
     // Started without a destination, so there is no place to have reached.
     final roaming = trip != null && trip['destination'] == null;
+    // Asked on the way after a long stop, so arriving is not the question.
+    final stalled = ref.watch(tripSocketProvider.select((t) => t.checkinStalled));
     ref.listen(tripSocketProvider.select((t) => t.checkinEndsAt), (_, next) {
       if (next != null) setState(() => _endsAt = next);
     });
@@ -139,7 +141,7 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
               const Eyebrow('Check-in'),
               const SizedBox(height: 6),
               Text(
-                roaming ? 'Are you safe?' : s.checkinPrompt,
+                roaming || stalled ? 'Are you safe?' : s.checkinPrompt,
                 style: AppFonts.display(const TextStyle(
                   fontSize: 28,
                   height: 1.12,
@@ -153,6 +155,8 @@ class _CheckinPanelState extends ConsumerState<CheckinPanel> {
                     ? 'You have already asked for more time twice. Confirm with your PIN to mark arrived, or ask for help.'
                     : roaming
                     ? 'Confirm with your PIN to end the trip, or let your circle know you are still out.'
+                    : stalled
+                    ? 'You have been in one place for a while. Confirm with your PIN to end the trip, or let your circle know you are still on the way.'
                     : 'Confirm with your PIN to mark arrived, or let your circle know you need more time.',
                 style: AppFonts.body(const TextStyle(fontSize: 13.5, height: 1.4, color: AppTokens.inkMuted)),
               ),

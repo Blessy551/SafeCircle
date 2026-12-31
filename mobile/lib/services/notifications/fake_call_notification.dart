@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Shows a ringing heads-up notification for a fake call that comes due while Cove is not
 /// on screen. Tapping it opens the app, which is already on the ringing /fake-call screen.
@@ -53,6 +54,7 @@ class LocalFakeCallNotifier implements FakeCallNotifier {
             channelId,
             'Fake calls',
             channelDescription: 'Rings when a fake call you scheduled comes due.',
+            color: AppTokens.navy,
             importance: Importance.max,
             priority: Priority.max,
             category: AndroidNotificationCategory.call,

@@ -10,7 +10,7 @@ import { circleIdsOf, sosPeopleFor, tripRecipients, tripViewerIds } from '../tri
 import { type KnownLocation, lastKnownLocation, recentRoute } from '../locations/positions.service.js';
 import { SosEventModel } from '../sos/sosEvents.model.js';
 import { type ITrip, OPEN_STATUSES, TripModel } from '../trips/trips.model.js';
-import { getStatusLabel } from '../trips/trips.service.js';
+import { getStatusLabel, isStallCheckin } from '../trips/trips.service.js';
 import { ResponderAckModel, type ResponseKind } from '../share/responderAck.model.js';
 import { NotificationModel, type NotificationKind, noticeStillTrue, type TripNotificationKind } from './family.model.js';
 import { pushNotices } from './noticePush.service.js';
@@ -221,11 +221,11 @@ export async function notifyMissedOwnCheckin(tripId: string): Promise<void> {
   pushNotices([saved._id as mongoose.Types.ObjectId]);
 }
 
-/** Asks the traveller "Did you reach safely?" with sound, also when the app is closed. */
+/** Asks the traveller "Did you reach safely?", or "Are you safe?" after a stall, with sound, also when the app is closed. */
 export async function notifyCheckinDue(tripId: string): Promise<void> {
-  const trip = await TripModel.findById(tripId).select('userId duress destination');
+  const trip = await TripModel.findById(tripId).select('userId duress destination activeCheckinId');
   if (!trip || trip.duress) return;
-  const question = trip.destination ? 'Did you reach safely?' : 'Are you safe?';
+  const question = trip.destination && !(await isStallCheckin(trip)) ? 'Did you reach safely?' : 'Are you safe?';
   const saved = await NotificationModel.findOneAndUpdate(
     { userId: trip.userId, kind: 'checkin_due', tripId: trip._id },
     {

@@ -34,6 +34,7 @@ import 'features/trip/live_trip_screen.dart';
 import 'features/trip/start_trip_screen.dart';
 import 'features/update/app_update.dart';
 import 'features/fakecall/fake_call_scheduler.dart';
+import 'features/fakecall/fake_call_voice_license.dart';
 import 'services/foreground/foreground_service.dart';
 import 'services/notifications/fake_call_notification.dart';
 import 'services/push/firebase_push_messaging.dart';
@@ -42,6 +43,7 @@ import 'services/push/push_service.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   ForegroundTripService.init();
+  registerFakeCallVoiceLicense();
 
   final notifications = FlutterLocalNotificationsPlugin();
   final fakeCallNotifier = LocalFakeCallNotifier(notifications);

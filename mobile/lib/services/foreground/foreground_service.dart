@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import '../../core/theme/app_theme.dart';
 
 /// The trip's one Android foreground service (type location). It runs no task of its own: it keeps
 /// the process, and with it the main isolate and its location stream, alive while a trip runs.
@@ -61,8 +62,11 @@ class ForegroundTripService {
       result = await FlutterForegroundTask.startService(
         notificationTitle: title,
         notificationText: text,
-        // The white Cove mark; the colour launcher icon would show as a white square.
-        notificationIcon: const NotificationIcon(metaDataName: 'com.safecircle.TRIP_NOTIFICATION_ICON'),
+        // The white Cove mark on navy, like the app icon; the launcher icon itself would show as a white square.
+        notificationIcon: const NotificationIcon(
+          metaDataName: 'com.safecircle.TRIP_NOTIFICATION_ICON',
+          backgroundColor: AppTokens.navy,
+        ),
       );
     }
     if (result is ServiceRequestFailure) {

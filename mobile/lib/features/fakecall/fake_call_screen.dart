@@ -3,7 +3,6 @@ import '../../core/navigation/go_home.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_tts/flutter_tts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -16,15 +15,8 @@ import 'fake_call_scheduler.dart';
 /// leaving this screen.
 enum _Phase { setup, ringing, inCall }
 
-/// What the caller says once answered. Gaps let the user "reply" out loud.
-const _script = [
-  'Hi, where are you right now?',
-  'Okay. Stay on the line with me, I am leaving now.',
-  'I can see where you are. I will be there in about five minutes.',
-  'Keep walking towards the main road, where it is bright.',
-  'Are you still there? Talk to me.',
-  'Good. I am almost there. Do not hang up.',
-];
+/// Replies loop from this line, so the caller does not greet the user again mid-call.
+const _repeatFrom = 3;
 
 class FakeCallScreen extends ConsumerStatefulWidget {
   const FakeCallScreen({super.key});
@@ -36,7 +28,7 @@ class FakeCallScreen extends ConsumerStatefulWidget {
 class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
   final _callerCtrl = TextEditingController(text: 'Mom');
   final _ring = AudioPlayer();
-  final _tts = FlutterTts();
+  final _voice = AudioPlayer();
   Duration _delay = Duration.zero;
   _Phase _phase = _Phase.setup;
   Duration _talkTime = Duration.zero;
@@ -61,9 +53,6 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
   void initState() {
     super.initState();
     _ring.setReleaseMode(ReleaseMode.loop);
-    _tts.awaitSpeakCompletion(true);
-    _tts.setSpeechRate(0.45);
-    _tts.setPitch(1.0);
     _countdownTick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && ref.read(fakeCallProvider).dueAt != null) setState(() {});
     });
@@ -116,10 +105,27 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
       if (mounted) setState(() => _talkTime += const Duration(seconds: 1));
     });
     await Future.delayed(const Duration(milliseconds: 900));
-    for (var i = 0; id == _callId && mounted; i = (i + 1) % _script.length) {
-      if (!_muted) await _tts.speak(_script[i]);
+    if (!mounted) return;
+    final clips = ref.read(fakeCallVoiceProvider).clips;
+    for (var i = 0; id == _callId && mounted; i = i + 1 < clips.length ? i + 1 : _repeatFrom) {
+      if (!_muted) await _say(clips[i]);
       // Pause so it sounds like a conversation, not a recording.
       await Future.delayed(Duration(seconds: 4 + (i % 3)));
+    }
+  }
+
+  /// Plays one line and returns when it ends or is cut off by mute or hang-up.
+  Future<void> _say(String clip) async {
+    final done = _voice.onPlayerStateChanged.firstWhere(
+      (s) => s == PlayerState.completed || s == PlayerState.stopped,
+      orElse: () => PlayerState.stopped,
+    );
+    try {
+      await _voice.play(AssetSource(clip));
+      await done.timeout(const Duration(seconds: 15));
+    } catch (e) {
+      // The call screen carries on in silence, which still gives the user a reason to leave.
+      debugPrint('Fake call clip $clip did not play: $e');
     }
   }
 
@@ -128,7 +134,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
     _tick?.cancel();
     _vibrate?.cancel();
     _ring.stop();
-    _tts.stop();
+    _voice.stop();
   }
 
   void _hangUp() {
@@ -156,6 +162,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
     _stopAll();
     _countdownTick?.cancel();
     _ring.dispose();
+    _voice.dispose();
     _callerCtrl.dispose();
     super.dispose();
   }
@@ -249,7 +256,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
                           size: 64,
                           onTap: () {
                             setState(() => _muted = !_muted);
-                            if (_muted) _tts.stop();
+                            if (_muted) _voice.stop();
                           },
                         ),
                         _roundButton(
@@ -317,6 +324,7 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
     final s = ref.watch(stringsProvider);
     final dueAt = ref.watch(fakeCallProvider).dueAt;
     final waiting = dueAt != null;
+    final voice = ref.watch(fakeCallVoiceProvider);
     final tripRunning = ref.watch(activeTripProvider) != null;
 
     return Scaffold(
@@ -336,6 +344,22 @@ class _FakeCallScreenState extends ConsumerState<FakeCallScreen> {
               controller: _callerCtrl,
               enabled: !waiting,
               decoration: const InputDecoration(labelText: 'Caller name'),
+            ),
+            const SizedBox(height: 16),
+            const Text('Voice', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final v in FakeCallVoice.values)
+                  ChoiceChip(
+                    label: Text(v.label),
+                    selected: voice == v,
+                    showCheckmark: false,
+                    onSelected: waiting ? null : (_) => ref.read(fakeCallVoiceProvider.notifier).state = v,
+                  ),
+              ],
             ),
             const SizedBox(height: 16),
             const Text('Ring after', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
